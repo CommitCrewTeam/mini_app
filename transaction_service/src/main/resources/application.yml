@@ -1,0 +1,6 @@
+server:
+  port: 6014
+
+spring:
+  application:
+    name: transaction_service

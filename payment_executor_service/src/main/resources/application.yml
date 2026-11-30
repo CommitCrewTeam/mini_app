@@ -1,0 +1,6 @@
+server:
+  port: 6015
+
+spring:
+  application:
+    name: payment_executor_service
