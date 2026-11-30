@@ -5,6 +5,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.cloud.openfeign.EnableFeignClients;
 
 @SpringBootApplication
+@org.springframework.scheduling.annotation.EnableScheduling
 @EnableFeignClients(basePackages = "com.miniecommerce.order.adapter.outbound.rest")
 public class OrderServiceApplication {
 

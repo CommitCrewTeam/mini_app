@@ -1,0 +1,6 @@
+server:
+  port: 6006
+
+spring:
+  application:
+    name: payment_order_service

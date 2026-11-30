@@ -17,7 +17,7 @@ public class PhoneJpaEntity {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) public Long id;
     @Column(nullable = false) public String key;
     @JdbcTypeCode(SqlTypes.JSON) @Column(columnDefinition = "jsonb", nullable = false) public Map<String, Object> detail;
-    @Column(nullable = false) public boolean active;
+    @Column(nullable = false) public boolean active = true;
     @Column(nullable = false) public int stock;
     @Version @Column(nullable = false) public Long version;
 }

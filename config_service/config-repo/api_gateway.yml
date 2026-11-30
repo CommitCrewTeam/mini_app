@@ -23,10 +23,18 @@ spring:
           uri: ${ORDER_SERVICE_URL:http://localhost:6005}
           predicates:
             - Path=/order_service/api/v1/**
-        - id: payment_service
-          uri: ${PAYMENT_SERVICE_URL:http://localhost:6006}
+        - id: transaction_service
+          uri: ${TRANSACTION_SERVICE_URL:http://localhost:6014}
           predicates:
-            - Path=/payment_service/api/v1/**
+            - Path=/transaction_service/api/v1/**
+        - id: payment_order_service
+          uri: ${PAYMENT_ORDER_SERVICE_URL:http://localhost:6006}
+          predicates:
+            - Path=/payment_order_service/api/v1/**
+        - id: payment_executor_service
+          uri: ${PAYMENT_EXECUTOR_SERVICE_URL:http://localhost:6015}
+          predicates:
+            - Path=/payment_executor_service/api/v1/**
         - id: shipping_service
           uri: ${SHIPPING_SERVICE_URL:http://localhost:6007}
           predicates:

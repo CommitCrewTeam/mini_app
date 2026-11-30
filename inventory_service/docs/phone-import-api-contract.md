@@ -147,7 +147,7 @@ Pixel 8,"{""color"":""blue""}",0
 
 | Mode | Điều kiện key | Khi approve thành công |
 |---|---|---|
-| `CREATE` | Chưa tồn tại trong phone | Tạo phone với key đã chuẩn hóa, detail và quantity (thành stock) từ CSV; `active=false` bất kể CSV |
+| `CREATE` | Chưa tồn tại trong phone | Tạo phone với key đã chuẩn hóa, detail và quantity (thành stock) từ CSV; `active=true` bất kể CSV |
 | `UPDATE` | Đã tồn tại | Thay toàn bộ detail; giữ stock, key và active hiện tại |
 | `RESTOCK` | Đã tồn tại | Cộng quantity từ CSV vào stock hiện tại; giữ detail, key và active |
 
@@ -234,7 +234,7 @@ Approve trả HTTP `202` và job execution ID. Sau khi import `APPROVE_SUCCEEDED
 curl.exe -i "http://localhost:6004/api/v1/phones"
 ```
 
-Mong đợi có `iphone 15` stock `10`, `galaxy s24` stock `5`, `pixel 8` stock `0`; detail tương ứng CSV. Cả ba phone có `active=false`.
+Mong đợi có `iphone 15` stock `10`, `galaxy s24` stock `5`, `pixel 8` stock `0`; detail tương ứng CSV. Cả ba phone có `active=true`.
 
 ### Case 2: UPDATE — thay detail, giữ stock
 

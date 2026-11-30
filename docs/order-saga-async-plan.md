@@ -232,3 +232,54 @@ Chỉ dùng chung envelope/tiện ích kỹ thuật trong `common` nếu phù h�
 | Ngày | Kết quả | Kiểm chứng |
 |---|---|---|
 | 2026-11-05 | Tạo kế hoạch theo kiến trúc đã thống nhất; chưa sửa code nghiệp vụ | Đối chiếu cấu trúc và luồng hiện có trong repo |
+
+## 10. Implementation: Order -> Inventory (2026-12-01)
+
+Implemented this one-way slice; the full saga in sections 3-7 remains planned.
+
+```text
+POST order
+  -> local JPA transaction: orders + order_items + 2 order_outbox rows
+  -> return PENDING
+OrderOutboxPublisher
+  -> separate relay transaction, SELECT ... FOR UPDATE SKIP LOCKED
+  -> Kafka ACK -> published_at; failure -> capped exponential backoff
+  -> order.placed (existing notification contract)
+  -> inventory.commands (ReserveStock v1, Kafka key = orderId)
+Inventory listener
+  -> Redis completed-key lookup
+  -> local R2DBC transaction: unique reservation + locked stock updates + reservation items
+  -> DB commit -> Redis completed key (7 days) -> Kafka offset commit
+```
+
+### Contract and guarantees
+
+Example `inventory.commands` payload:
+
+```json
+{"messageId":"stable-uuid","orderId":"order-uuid","schemaVersion":1,"items":[{"phoneId":1,"quantity":2}]}
+```
+
+`productId` on the order request must be a positive numeric Inventory `phone.id`, represented as a string. Duplicate item IDs are combined with overflow checking. A reservation uses `phone.stock` as available stock: reserving subtracts it once and records held quantities in `stock_reservation_item`. Unknown/inactive phones or insufficient stock produce a durable `REJECTED` reservation without any stock mutation.
+
+Delivery is **at least once**, with **at most one committed stock reservation per order**. Outbox replay keeps the message ID and serialized payload. A crash after broker ACK but before DB commit can resend the message. Kafka producer idempotence alone does not cover that window.
+
+Redis key: `inventory:reserve-stock:v1:<base64url(orderId)>`; value: SHA-256 of order ID and canonical aggregated items. Only completed DB transactions populate Redis. Same key with different items is rejected. Redis is a fast completed-result cache, not the transaction authority: the permanent `stock_reservation.order_id` primary key protects concurrent deliveries, expiry, Redis outages, and a new message ID for the same order. `message_id` is also unique. Do not delete reservation records while commands can be replayed.
+
+The relay locks one row in its own transaction while waiting for ACK (15-second wait, producer delivery timeout 10 seconds). Multiple instances skip claimed rows; process failure releases DB locks. It never holds the order creation transaction while contacting Kafka. Backoff is capped at 300 seconds; batch size is 50. Inspect `order_outbox.attempts`, `last_error`, `next_attempt_at`, and `published_at` for delivery state.
+
+The consumer uses group `inventory-reserve-stock-v1`, disables auto commit, and commits per record only after its blocking listener returns from the reactive transaction. Exceptions retry indefinitely with a one-second delay; invalid/poison commands block their partition until operators correct the cause. There is no automatic DLQ discard. A durable business rejection is a processed command, not a transient failure.
+
+### Scope and operations
+
+This slice does not implement Inventory replies, Order status transitions, payment, stock commit/release/expiry, or HTTP POST idempotency. Orders remain PENDING, and held stock stays reserved until a later explicit release/commit implementation. Repeating POST creates a new order; the idempotency key here belongs to the Order -> Inventory command. Existing order.placed notifications remain compatible but their own consumer deduplication is outside this change.
+
+Apply both services' Liquibase migrations on startup. Provision `inventory.commands` from `kafka_gitops/topics.local.yaml`. Both services use `KAFKA_BOOTSTRAP_SERVERS`, `KAFKA_TOPIC_INVENTORY_COMMANDS`, `REDIS_HOST`, and `REDIS_PORT` (Redis is used by Inventory for this flow). No running development database was migrated as part of implementation.
+
+Run from repository root (Docker required):
+
+```powershell
+.\gradlew.bat :order_service:test :inventory_service:test
+```
+
+New tests use real PostgreSQL and Redis containers; Kafka ACK/failure is mocked in relay tests. Coverage includes order/outbox atomicity, failed outbox insert, broker failure and stable replay, failure after ACK, competing relays, concurrent duplicate reservations, competing orders, all-or-nothing multi-item updates, changed-payload conflicts, and Redis cache loss. A live Kafka end-to-end test is not part of this suite.

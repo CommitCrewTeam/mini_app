@@ -6,10 +6,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.miniecommerce.auth.adapter.outbound.persistence.AuthEntity;
-import com.miniecommerce.auth.adapter.outbound.persistence.AuthJpaRepository;
-import com.miniecommerce.auth.adapter.outbound.persistence.RoleEntity;
-import com.miniecommerce.auth.adapter.outbound.persistence.RoleJpaRepository;
+import com.miniecommerce.auth.adapter.outbound.persistence.auth.AuthEntity;
+import com.miniecommerce.auth.adapter.outbound.persistence.auth.AuthJpaRepository;
+import com.miniecommerce.auth.adapter.outbound.persistence.auth.RoleEntity;
+import com.miniecommerce.auth.adapter.outbound.persistence.auth.RoleJpaRepository;
 
 import lombok.RequiredArgsConstructor;
 

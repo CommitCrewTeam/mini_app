@@ -281,3 +281,8 @@ downstream services are reachable and return active rows.
 - Domain naming follows DDD role suffixes: `OrderAggregateRoot` (aggregate),
   `OrderItem` (domain entity), `MoneyValue` (value object); the JPA row mappings
   use a separate `OrderEntity`/`OrderItemEntity` in the persistence adapter.
+## Inventory reservation update (2026-12-01)
+
+Order creation now writes transactional outbox messages for `order.placed` and `inventory.commands`; it no longer sends Kafka inside the order transaction. The response remains PENDING. `productId` must be a positive numeric Inventory `phone.id` string (for example `"1"`); the old `"p-1"` examples above are illustrative and are no longer valid inventory identifiers.
+
+Inventory reserves asynchronously and deduplicates by order ID with Redis plus a durable database key. This does not deduplicate repeated HTTP POST requests. Inventory replies and subsequent order status transitions are not implemented in this slice. See `docs/order-saga-async-plan.md`, section 10, for delivery guarantees and tests.

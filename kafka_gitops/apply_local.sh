@@ -127,8 +127,17 @@ parse_topics_file() {
   done < "$TOPICS_FILE"
 }
 
+docker_compose() {
+  local compose_path="$COMPOSE_FILE"
+  if command -v cygpath >/dev/null 2>&1; then
+    # Docker Desktop needs a Windows host path; container paths must stay POSIX.
+    compose_path="$(cygpath -am "$COMPOSE_FILE")"
+  fi
+  MSYS_NO_PATHCONV=1 docker compose -f "$compose_path" "$@"
+}
+
 kafka() {
-  docker compose -f "$COMPOSE_FILE" exec -T kafka "$@"
+  docker_compose exec -T kafka "$@"
 }
 
 wait_for_kafka() {
@@ -272,7 +281,7 @@ if [[ "$VALIDATE_ONLY" == "true" ]]; then
 fi
 
 if [[ "$SKIP_START" != "true" ]]; then
-  docker compose -f "$COMPOSE_FILE" up -d kafka kafka_ui
+  docker_compose up -d kafka kafka_ui
 fi
 
 wait_for_kafka

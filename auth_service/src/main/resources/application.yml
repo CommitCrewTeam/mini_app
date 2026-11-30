@@ -14,6 +14,23 @@ spring:
     open-in-view: false
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
+  batch:
+    job:
+      enabled: false
+    jdbc:
+      initialize-schema: always
+
+app:
+  temp-file:
+    directory: ${AUTH_IMPORT_DIRECTORY:./data/auth-imports}
+  account:
+    currency: ${AUTH_ACCOUNT_CURRENCY:VND}
+  account-import:
+    chunk-size: ${AUTH_IMPORT_CHUNK_SIZE:500}
+  batch-import:
+    worker-count: ${AUTH_IMPORT_WORKERS:2}
+    queue-capacity: ${AUTH_IMPORT_QUEUE:10}
+    shutdown-wait-seconds: 30
 
 security:
   jwt:

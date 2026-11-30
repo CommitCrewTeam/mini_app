@@ -15,7 +15,7 @@ Gateway listens on `http://localhost:6002`. Its port and routes are configured l
 | auth_service | 6003 |
 | inventory_service | 6004 |
 | order_service | 6005 |
-| payment_service | 6006 |
+| payment_order_service | 6006 |
 | shipping_service | 6007 |
 | product_service | 6008 |
 | user_service | 6009 |
@@ -23,6 +23,8 @@ Gateway listens on `http://localhost:6002`. Its port and routes are configured l
 | pricing_service | 6011 |
 | notification_service | 6012 |
 | analytics_service | 6013 |
+| transaction_service | 6014 |
+| payment_executor_service | 6015 |
 
 seed_service is a command-line job (`web-application-type: none`), so it has no HTTP port or gateway route. Infrastructure ports (Postgres, Redis, Kafka) stay unchanged.
 
@@ -34,7 +36,7 @@ Examples:
 - `http://localhost:6002/auth_service/api/v1/users/{userId}/roles`
 - `http://localhost:6002/inventory_service/api/v1/phones/imports`
 - `http://localhost:6002/order_service/api/v1/orders`
-- `http://localhost:6002/payment_service/api/v1/payment-methods`
+- `http://localhost:6002/payment_order_service/api/v1/orders`
 - `http://localhost:6002/shipping_service/api/v1/shipping-methods`
 - `http://localhost:6002/product_service/api/v1/cache-demo/products/{id}`
 

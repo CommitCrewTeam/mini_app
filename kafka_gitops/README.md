@@ -2,6 +2,14 @@
 
 `topics.local.yaml` is the local source-of-truth for Kafka topics.
 
+On Windows, start Docker Desktop, open Git Bash in `kafka_gitops`, and run:
+
+```bash
+bash apply_local.sh
+```
+
+The script converts the host Compose path for Docker Desktop and preserves Linux paths inside the container. No manual `MSYS_NO_PATHCONV` setting is needed.
+
 Run on Linux from the repository root:
 
 ```bash

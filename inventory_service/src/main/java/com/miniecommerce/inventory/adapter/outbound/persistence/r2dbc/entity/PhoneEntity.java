@@ -14,7 +14,7 @@ public class PhoneEntity {
     @Version
     private Long version;
     private Json detail;
-    private boolean active;
+    private boolean active = true;
     private int stock;
 
     public PhoneEntity() {
