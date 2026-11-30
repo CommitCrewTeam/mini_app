@@ -1,4 +1,4 @@
-package com.miniecommerce.auth.adapter.outbound.persistence;
+package com.miniecommerce.auth.adapter.outbound.persistence.auth;
 
 import java.util.Optional;
 import java.util.UUID;

@@ -2,7 +2,7 @@ package com.miniecommerce.auth.adapter.outbound.persistence.mapper;
 
 import org.springframework.stereotype.Component;
 
-import com.miniecommerce.auth.adapter.outbound.persistence.AuthEntity;
+import com.miniecommerce.auth.adapter.outbound.persistence.auth.AuthEntity;
 import com.miniecommerce.auth.domain.Auth;
 
 /**

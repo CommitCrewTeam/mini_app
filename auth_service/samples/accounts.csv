@@ -1,0 +1,5 @@
+username,password,balance,active
+alice,Password123,100000,true
+bob,Password123,0,true
+carol,Password123,50000,false
+dave,Password123,,true

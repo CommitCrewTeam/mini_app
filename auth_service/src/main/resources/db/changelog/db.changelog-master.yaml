@@ -15,3 +15,7 @@ databaseChangeLog:
       file: db/changelog/changes/007-seed-access-control.yaml
   - include:
       file: db/changelog/changes/008-add-super-admin-role.yaml
+  - include:
+      file: db/changelog/changes/009-create-account-balance.yaml
+  - include:
+      file: db/changelog/changes/010-create-ledger-transaction.yaml
