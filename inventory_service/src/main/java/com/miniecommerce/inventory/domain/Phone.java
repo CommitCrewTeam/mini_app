@@ -18,7 +18,7 @@ public class Phone {
     private Long version;
     private String key;
     private Map<String, Object> detail;
-    private boolean active;
+    private boolean active = true;
     private int stock;
 
     public Phone() {
@@ -32,9 +32,9 @@ public class Phone {
         this.stock = stock;
     }
 
-    /** Imported phones start inactive until explicitly activated. */
+    /** Imported phones are active by default. */
     public static Phone fromImport(String key, Map<String, Object> detail, int quantity) {
-        Phone phone = new Phone(null, key, detail, false, quantity);
+        Phone phone = new Phone(null, key, detail, true, quantity);
         phone.validate();
         return phone;
     }
@@ -48,7 +48,7 @@ public class Phone {
      * warnings. The change is applied to the snapshot in place so optimistic locking still
      * detects changes made after this snapshot was read.</p>
      *
-     * <p>For CREATE no snapshot exists and a brand-new inactive Phone is built from the draft.</p>
+     * <p>For CREATE no snapshot exists and a brand-new active Phone is built from the draft.</p>
      */
     public static Phone prepareImportChange(
             ImportMode mode, PhoneDraft draft, Phone snapshot, boolean warningSkip) {

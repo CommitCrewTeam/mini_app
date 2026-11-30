@@ -2,6 +2,28 @@ server:
   port: 6004
 
 spring:
+  config:
+    import: "configserver:${CONFIG_URL:http://localhost:6001}"
+  cloud:
+    config:
+      username: ${CONFIG_USER:config}
+      password: ${CONFIG_PASSWORD:config-dev-password}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      enable-auto-commit: false
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      max-poll-records: 10
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+    listener:
+      ack-mode: record
   batch:
     job:
       enabled: false
@@ -27,6 +49,8 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      timeout: 500ms
+      connect-timeout: 2s
 
 security:
   jwt:
@@ -34,6 +58,10 @@ security:
     secret: ${JWT_SECRET:mini-ecommerce-auth-dev-secret-key-change-me}
 
 app:
+  kafka:
+    topics:
+      inventory-commands: ${KAFKA_TOPIC_INVENTORY_COMMANDS:inventory.commands}
+      saga-replies: ${KAFKA_TOPIC_SAGA_REPLIES:saga.replies}
   phone-import:
     directory: ${PHONE_IMPORT_DIRECTORY:./data/phone-imports}
     max-bytes: ${PHONE_IMPORT_MAX_BYTES:20971520}

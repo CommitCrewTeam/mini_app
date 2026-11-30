@@ -1,0 +1,2 @@
+không viết intergration test , unit test khi chưa yêu cầu
+dự án học tập , liquibase k viết compentation script, sửa thẳng script cũ

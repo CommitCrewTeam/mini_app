@@ -26,6 +26,7 @@ databaseChangeLog:
               - column:
                   name: active
                   type: BOOLEAN
+                  defaultValueBoolean: true
                   constraints:
                     nullable: false
               - column:

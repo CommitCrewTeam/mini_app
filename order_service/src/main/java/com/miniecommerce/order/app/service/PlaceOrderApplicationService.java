@@ -39,9 +39,7 @@ public class PlaceOrderApplicationService implements CreateOrderUseCase {
         command.items().forEach(item ->
                 order.addItem(item.productId(), item.quantity(), MoneyValue.of(item.unitPrice())));
 
-         if (!placeOrderDomainService.crossDomainValidate(order)) {
-            throw new AppException(ErrorCode.BAD_REQUEST, "Order failed cross-domain validation");
-        }
+
         OrderAggregateRoot saved = saveOrderPort.save(order);
         publishOrderEventPort.publishOrderCreated(toOrderPlacedEvent(saved));
         return saved;

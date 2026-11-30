@@ -14,6 +14,8 @@ java {
 }
 
 dependencies {
+    implementation 'org.springframework.cloud:spring-cloud-starter-config'
+    implementation 'org.springframework.kafka:spring-kafka'
     implementation project(':common')
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springframework.boot:spring-boot-starter-data-r2dbc'
@@ -48,12 +50,20 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
+dependencyManagement {
+    imports {
+        mavenBom 'org.springframework.cloud:spring-cloud-dependencies:2023.0.3'
+    }
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
+    // Unit/database tests do not depend on a running Config Server.
+    systemProperty 'spring.cloud.config.enabled', 'false'
     // PostgreSQL rejects the legacy JVM zone id (Asia/Saigon) used by the host.
     systemProperty 'user.timezone', 'UTC'
 }

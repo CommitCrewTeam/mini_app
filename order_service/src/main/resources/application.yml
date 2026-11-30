@@ -7,8 +7,19 @@ spring:
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: 5000
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    consumer:
+      group-id: ${KAFKA_CONSUMER_GROUP:order_service}
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -47,3 +58,6 @@ app:
   kafka:
     topics:
       order-placed: ${KAFKA_TOPIC_ORDER_PLACED:order.placed}
+      inventory-commands: ${KAFKA_TOPIC_INVENTORY_COMMANDS:inventory.commands}
+      saga-replies: ${KAFKA_TOPIC_SAGA_REPLIES:saga.replies}
+      payment-commands: ${KAFKA_TOPIC_PAYMENT_COMMANDS:payment.commands}

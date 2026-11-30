@@ -28,7 +28,7 @@ review01-galaxy-s24,"{""name"":""Galaxy S24"",""color"":""gray""}",5
 - `detail`: chuỗi JSON object hợp lệ; `{}` cũng hợp lệ. Các thuộc tính như name, color, storage chỉ là dữ liệu mẫu, không phải schema bắt buộc. Trong CSV, bọc JSON bằng dấu nháy kép và escape mỗi dấu `"` thành `""` như ví dụ.
 - `quantity`: số nguyên từ 0 đến 2147483647. Giá trị 0 là hợp lệ, không xếp vào invalid.
 - Cả ba mode hiện đều yêu cầu parse được `detail` và `quantity`, kể cả khi không sử dụng trường đó để cập nhật.
-- `CREATE`: key chưa tồn tại; tạo Phone với `stock = quantity`, `active = false`, ID do server sinh.
+- `CREATE`: key chưa tồn tại; tạo Phone với `stock = quantity`, `active = true`, ID do server sinh.
 - `UPDATE`: key đã tồn tại; thay toàn bộ `detail`, giữ stock và active.
 - `RESTOCK`: key đã tồn tại; cộng quantity vào stock, giữ detail và active.
 - Duplicate key trong cùng import hoặc sai điều kiện tồn tại của mode làm draft INVALID.
@@ -40,7 +40,7 @@ review01-galaxy-s24,"{""name"":""Galaxy S24"",""color"":""gray""}",5
 
 ### A. CREATE thành công và quantity bằng 0
 
-Tạo `01-create-valid.csv` gồm 3 điện thoại, stock lần lượt 10, 5 và 0. Dùng prefix key `review01-` để dễ nhận diện. Hướng dẫn upload CREATE, đợi VALIDATE_SUCCEEDED, approve, đợi APPROVE_SUCCEEDED rồi kiểm tra Phone được tạo với stock đúng và active=false.
+Tạo `01-create-valid.csv` gồm 3 điện thoại, stock lần lượt 10, 5 và 0. Dùng prefix key `review01-` để dễ nhận diện. Hướng dẫn upload CREATE, đợi VALIDATE_SUCCEEDED, approve, đợi APPROVE_SUCCEEDED rồi kiểm tra Phone được tạo với stock đúng và active=true.
 
 ### B. UPDATE và RESTOCK thành công
 

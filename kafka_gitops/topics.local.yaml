@@ -11,5 +11,6 @@ defaults:
 
 topics:
   - name: order.placed
-  - name: inventory.trukho
+  - name: inventory.commands
+
 
