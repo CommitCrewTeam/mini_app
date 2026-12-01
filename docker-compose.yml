@@ -1,55 +1,73 @@
+
 services:
+  # PostgreSQL server + automatic database initialization
   postgres:
     image: postgres:16
     container_name: mini_ecommerce_postgres
     restart: unless-stopped
-    command: ["sh", "-c", "apt-get update -qq && apt-get install -y -qq tzdata && ln -sf /usr/share/zoneinfo/Asia/Ho_Chi_Minh /usr/share/zoneinfo/Asia/Saigon && exec docker-entrypoint.sh postgres"]
+    command:
+      - sh
+      - -c
+      - |
+        apt-get update -qq
+        apt-get install -y -qq tzdata
+        ln -sf /usr/share/zoneinfo/Asia/Ho_Chi_Minh /usr/share/zoneinfo/Asia/Saigon
+
+        docker-entrypoint.sh postgres &
+        POSTGRES_PID=$!
+
+        until pg_isready -h 127.0.0.1 -U ecommerce_user -d postgres; do
+          sleep 2
+        done
+
+        for db in \
+          inventory_service \
+          order_service \
+          transaction_service \
+          payment_order_service \
+          payment_worker_service \
+          shipping_service \
+          pricing_service \
+          notification_service \
+          seed_service \
+          auth_service \
+          product_service
+        do
+          exists=$$(psql -h 127.0.0.1 -U ecommerce_user -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$$db'")
+
+          if [ "$$exists" != "1" ]; then
+            createdb -h 127.0.0.1 -U ecommerce_user "$$db"
+            echo "Created database: $$db"
+          else
+            echo "Database already exists: $$db"
+          fi
+        done
+
+        wait $$POSTGRES_PID
+
     environment:
       POSTGRES_USER: ecommerce_user
       POSTGRES_PASSWORD: ecommerce_password
       POSTGRES_DB: postgres
       TZ: UTC
       PGTZ: UTC
+
     ports:
       - "5432:5432"
+
     volumes:
       - postgres_data:/var/lib/postgresql/data
+
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ecommerce_user -d postgres"]
       interval: 10s
       timeout: 5s
       retries: 5
+
     networks:
       - mini_ecommerce_network
 
-  postgres_init:
-    image: postgres:latest
-    container_name: mini_ecommerce_postgres_init
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      PGPASSWORD: ecommerce_password
-    command:
-      - sh
-      - -c
-      - |
-        psql -h postgres -U ecommerce_user -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'plan_service'" | grep -q 1 || createdb -h postgres -U ecommerce_user plan_service
-        psql -h postgres -U ecommerce_user -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'inventory_service'" | grep -q 1 || createdb -h postgres -U ecommerce_user inventory_service
-        psql -h postgres -U ecommerce_user -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'order_service'" | grep -q 1 || createdb -h postgres -U ecommerce_user order_service
-        psql -h postgres -U ecommerce_user -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'transaction_service'" | grep -q 1 || createdb -h postgres -U ecommerce_user transaction_service
-        psql -h postgres -U ecommerce_user -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'payment_order_service'" | grep -q 1 || createdb -h postgres -U ecommerce_user payment_order_service
-        psql -h postgres -U ecommerce_user -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'payment_executor_service'" | grep -q 1 || createdb -h postgres -U ecommerce_user payment_executor_service
-        psql -h postgres -U ecommerce_user -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'shipping_service'" | grep -q 1 || createdb -h postgres -U ecommerce_user shipping_service
-        psql -h postgres -U ecommerce_user -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'pricing_service'" | grep -q 1 || createdb -h postgres -U ecommerce_user pricing_service
-        psql -h postgres -U ecommerce_user -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'notification_service'" | grep -q 1 || createdb -h postgres -U ecommerce_user notification_service
-        psql -h postgres -U ecommerce_user -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'analytics_service'" | grep -q 1 || createdb -h postgres -U ecommerce_user analytics_service
-        psql -h postgres -U ecommerce_user -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'user_service'" | grep -q 1 || createdb -h postgres -U ecommerce_user user_service
-        psql -h postgres -U ecommerce_user -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'seed_service'" | grep -q 1 || createdb -h postgres -U ecommerce_user seed_service
-        psql -h postgres -U ecommerce_user -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'auth_service'" | grep -q 1 || createdb -h postgres -U ecommerce_user auth_service
-    networks:
-      - mini_ecommerce_network
-
+  # Redis
   redis:
     image: redis:latest
     container_name: mini_ecommerce_redis
@@ -64,6 +82,7 @@ services:
     networks:
       - mini_ecommerce_network
 
+  # Kafka
   kafka:
     image: apache/kafka:latest
     container_name: mini_ecommerce_kafka
@@ -87,6 +106,7 @@ services:
     networks:
       - mini_ecommerce_network
 
+  # Kafka UI
   kafka_ui:
     image: provectuslabs/kafka-ui:latest
     container_name: mini_ecommerce_kafka_ui

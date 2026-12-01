@@ -33,7 +33,7 @@ import java.util.stream.Stream;
  * Bảo vệ user_service bằng JWT do auth_service phát hành.
  * <p>
  * Service tự verify chữ ký/hạn của token (không phụ thuộc kết quả từ gateway),
- * sau đó dùng roles/permissions trong token cho {@code @PreAuthorize}.
+ * sau đó ánh xạ roles/permissions trong token thành authorities.
  * Secret phải trùng với {@code security.jwt.secret} của auth_service.
  */
 @Configuration

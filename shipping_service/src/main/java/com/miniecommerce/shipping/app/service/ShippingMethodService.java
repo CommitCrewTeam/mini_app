@@ -1,5 +1,6 @@
 package com.miniecommerce.shipping.app.service;
 
+import com.miniecommerce.common.anotation.flow.FlowStep;
 import com.miniecommerce.shipping.app.port.inbound.ListShippingMethodsUseCase;
 import com.miniecommerce.shipping.app.port.outbound.ShippingMethodRepository;
 import com.miniecommerce.shipping.domain.ShippingMethod;
@@ -19,6 +20,9 @@ public class ShippingMethodService implements ListShippingMethodsUseCase {
 
     @Override
     @Transactional(readOnly = true)
+    @FlowStep(
+      flow = "preview-order",
+      id = "shipping.active-methods")
     public List<ShippingMethod> listActive() {
         return repository.findActive();
     }

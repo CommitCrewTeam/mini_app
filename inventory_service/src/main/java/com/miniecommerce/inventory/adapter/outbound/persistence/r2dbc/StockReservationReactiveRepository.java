@@ -1,0 +1,39 @@
+package com.miniecommerce.inventory.adapter.outbound.persistence.r2dbc;
+
+import com.miniecommerce.inventory.adapter.outbound.persistence.r2dbc.entity.StockReservationEntity;
+import org.springframework.data.r2dbc.repository.Modifying;
+import org.springframework.data.r2dbc.repository.Query;
+import org.springframework.data.repository.reactive.ReactiveCrudRepository;
+import org.springframework.data.repository.query.Param;
+import reactor.core.publisher.Mono;
+
+public interface StockReservationReactiveRepository
+    extends ReactiveCrudRepository<StockReservationEntity, String> {
+
+  @Query(
+      """
+      INSERT INTO stock_reservation(order_id, message_id, fingerprint, status)
+      VALUES (:orderId, :messageId, :fingerprint, 'PROCESSING')
+      ON CONFLICT (order_id) DO NOTHING
+      RETURNING order_id, message_id, fingerprint, status
+      """)
+  Mono<StockReservationEntity> insertIfAbsent(
+      @Param("orderId") String orderId,
+      @Param("messageId") String messageId,
+      @Param("fingerprint") String fingerprint);
+
+  @Modifying
+  @Query(
+      """
+      INSERT INTO stock_reservation_item(order_id, phone_id, quantity)
+      VALUES (:orderId, :phoneId, :quantity)
+      """)
+  Mono<Void> addItem(
+      @Param("orderId") String orderId,
+      @Param("phoneId") long phoneId,
+      @Param("quantity") int quantity);
+
+  @Modifying
+  @Query("UPDATE stock_reservation SET status = :status WHERE order_id = :orderId")
+  Mono<Void> updateStatus(@Param("orderId") String orderId, @Param("status") String status);
+}

@@ -1,0 +1,206 @@
+@startuml order-sequence
+title Order sequence - current implementation (2026-12-05)
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+
+actor "User" as User
+boundary "Frontend" as FE
+participant "API Gateway" as GW
+participant "order_service" as Order
+database "Order DB" as ODB
+queue "Kafka" as Kafka
+participant "notification_service" as Notification
+participant "inventory_service" as Inventory
+database "Inventory DB" as IDB
+participant "payment_order_service" as Payment
+participant "transaction_service" as Tx
+participant "auth_service\nBalance / Ledger" as Auth
+participant "payment_worker_service" as Worker
+participant "SkippedPaymentPartnerAdapter\n(local bypass)" as Partner
+
+legend left
+  ->  HTTP call or local operation
+  --> Response
+  ->> Asynchronous Kafka delivery
+  Red notes: missing steps in current implementation
+  Payment steps below are advanced by separate polling jobs.
+  Intermediate states persist across polling cycles.
+endlegend
+
+== Optional checkout preview ==
+opt Preview requested
+  FE -> GW: POST /order_service/api/v1/orders/preview
+  GW -> Order: POST /api/v1/orders/preview
+  Order -> Order: Fetch inventory, shipping methods and\npayment methods concurrently (Mono.zip)
+  Order --> GW: Items, availability, methods, subtotal
+  GW --> FE: Preview response
+end
+
+== Create order ==
+User -> FE: Place order
+FE -> GW: POST /order_service/api/v1/orders
+GW -> Order: POST /api/v1/orders
+Order -> Order: Validate request and account UUID,\nitems, quantities and positive total
+note right of Order
+  unitPrice and shippingFee come from the request.
+  Create does not revalidate prices against a pricing service.
+end note
+group Local database transaction
+  Order -> ODB: INSERT orders (PENDING) + order_items
+  Order -> ODB: INSERT order_outbox\n(order.placed, inventory.reserve_stock.command)
+  ODB --> Order: COMMIT
+end
+Order --> GW: Order response (orderId, PENDING)
+GW --> FE: Order response (orderId, PENDING)
+note over FE,Order
+  Response does not wait for stock reservation or payment.
+  Invalid requests fail before a successful commit.
+end note
+
+== Asynchronous stock reservation ==
+loop Outbox relay (default delay: 1 second)
+  Order -> ODB: Read unpublished outbox entries
+  Order ->> Kafka: order.placed / inventory.reserve_stock.command
+  Kafka --> Order: Publish acknowledgement
+  Order -> ODB: Mark published; on failure retain for retry
+end
+Kafka ->> Notification: order.placed
+Notification -> Notification: Log notification (stub)
+Kafka ->> Inventory: inventory.reserve_stock.command
+Inventory -> Inventory: Check Redis fingerprint;\nfall back to durable DB deduplication
+note right of Inventory
+  Same cached payload: skip duplicate.
+  Conflicting payload: reject.
+  Below: uncached command processing.
+end note
+group Local inventory transaction
+  Inventory -> IDB: Create/find reservation by orderId\nand lock product rows in ID order
+  alt Insufficient stock or inactive product
+    Inventory -> IDB: Save REJECTED; COMMIT without decrement
+  else Stock available
+    Inventory -> IDB: Decrement stock; save reservation items\nand RESERVED; COMMIT
+  end
+end
+alt Reservation REJECTED
+  note over Order,Inventory #FFDDDD
+    No rejection reply is published.
+    Order stays PENDING; payment is not created.
+  end note
+else Reservation RESERVED
+  Inventory ->> Kafka: inventory.reserve_stock.reply (RESERVED)
+  Kafka --> Inventory: Publish acknowledgement
+  note right of Inventory
+    Publish before caching success so failed publication
+    can be retried without decrementing stock again.
+  end note
+end
+Inventory -> Inventory: Cache fingerprint (TTL: 7 days)
+
+== Payment starts only after RESERVED reply ==
+opt Stock reservation succeeded
+  Kafka ->> Order: inventory.reserve_stock.reply (RESERVED)
+  Order -> ODB: INSERT order_payment (PENDING)\nON CONFLICT DO NOTHING
+
+  loop Order payment tracking (default delay: 1 second)
+    Order -> ODB: Read unfinished order_payment rows
+    alt Local payment status is PENDING
+      Order -> Payment: Create payment order (idempotent by orderId)
+    else Local payment status is nonterminal
+      Order -> Payment: Find payment by orderId
+    end
+    Payment --> Order: Current PaymentView
+    Order -> ODB: Mirror status into order_payment
+  end
+
+  note over Payment,Worker
+    Separate jobs advance payment order, transaction and execution.
+    Calls between payment services use HTTP, not Kafka.
+    Sequence below shows logical progression across job iterations.
+  end note
+
+  == Hold funds ==
+  Payment -> Tx: Create transaction
+  Tx --> Payment: HOLD_PENDING
+  Tx -> Auth: HOLD funds (idempotent operation key)
+  Auth --> Tx: Hold result
+  Payment -> Tx: Poll transaction
+  Tx --> Payment: HELD or FAILED
+
+  alt Hold failed
+    Payment -> Payment: Save FAILED
+  else Hold succeeded
+    Payment -> Payment: Save PAYMENT_PENDING
+    Payment -> Worker: Create payment attempt (idempotent by orderId)
+    Worker --> Payment: Attempt status
+    Payment -> Payment: Save PROCESSING for pending/sent attempt
+    Worker -> Worker: Persist SENT before submission
+    Worker -> Partner: Submit payment
+    Partner --> Worker: SUCCEEDED / FAILED / unknown outcome
+    note right of Partner
+      External calls are skipped; local adapter returns SUCCEEDED immediately.
+      Failure and unknown branches exist in the workflow.
+    end note
+
+    loop While attempt is SENT or UNKNOWN
+      Worker -> Partner: Query payment status
+      Partner --> Worker: SUCCEEDED / FAILED / UNKNOWN
+      Worker -> Worker: Persist result
+    end
+    loop Payment order polls execution until terminal result
+      Payment -> Worker: Find attempt by orderId
+      Worker --> Payment: Current execution status
+      Payment -> Payment: Persist PROCESSING / UNKNOWN\nor POST_PENDING / RELEASE_PENDING
+    end
+
+    alt Partner succeeded
+      Payment -> Tx: Request posting (POST_PENDING)
+      Tx --> Payment: Current transaction status
+      Tx -> Auth: POST held funds (idempotent operation key)
+      Auth --> Tx: Posting result / ledger transaction ID
+      loop Until posting completes
+        Payment -> Tx: Request posting / read current state
+        Tx --> Payment: POST_PENDING or SUCCEEDED
+      end
+      Payment -> Payment: Save SUCCEEDED
+    else Partner failed
+      Payment -> Tx: Request release (RELEASE_PENDING)
+      Tx --> Payment: Current transaction status
+      Tx -> Auth: RELEASE held funds (idempotent operation key)
+      Auth --> Tx: Release result
+      loop Until release completes
+        Payment -> Tx: Request release / read current state
+        Tx --> Payment: RELEASE_PENDING or FAILED
+      end
+      Payment -> Payment: Save FAILED
+    end
+  end
+
+  == Mirror final payment result ==
+  Order -> Payment: Poll payment by orderId
+  Payment --> Order: SUCCEEDED or FAILED
+  Order -> ODB: UPDATE order_payment.status
+  note over Order,ODB #FFDDDD
+    orders.status remains PENDING.
+    confirm() / cancel() are not called by this workflow.
+  end note
+  note over Order,Inventory #FFDDDD
+    No stock release on payment failure.
+    No pending-order expiry / stock compensation job.
+    RELEASE above releases funds only, not inventory.
+  end note
+end
+
+== Payment lookup ==
+opt Client requests payment status
+  FE -> GW: GET /order_service/api/v1/orders/{id}/payment
+  GW -> Order: GET /api/v1/orders/{id}/payment
+  Order -> Payment: Find payment by orderId
+  Payment --> Order: PaymentView
+  Order --> GW: Payment response
+  GW --> FE: Payment response
+end
+
+@enduml

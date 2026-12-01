@@ -32,3 +32,6 @@ Xem log:
 ```bash
 docker compose logs -f
 ```
+```bash
+taskkill //PID $(netstat -ano | grep ':6014' | grep LISTENING | awk '{print $5}' | head -1) //F
+```

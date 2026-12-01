@@ -26,7 +26,7 @@ databaseChangeLog:
                   type: VARCHAR(32)
                   constraints:
                     nullable: false
-                    checkConstraint: "status IN ('PENDING','CONFIRMED','CANCELLED')"
+                    checkConstraint: "status IN ('PENDING','AWAITING_PAYMENT','PAYMENT_PROCESSING','CONFIRMED','CANCELLED')"
               - column:
                   name: shipping_fee
                   type: BIGINT

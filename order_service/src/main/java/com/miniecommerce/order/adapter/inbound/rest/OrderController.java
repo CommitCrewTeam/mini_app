@@ -30,14 +30,14 @@ public class OrderController {
     }
 
     @PostMapping
-    public ApiResponse<OrderResponse> placeOrder(@RequestBody OrderRequest request) {
+    public reactor.core.publisher.Mono<ApiResponse<OrderResponse>> placeOrder(@jakarta.validation.Valid @RequestBody OrderRequest request) {
         CreateOrderCommand command = orderRestMapper.toCommand(request);
-        return ApiResponse.success(orderRestMapper.toResponse(createOrderUseCase.placeOrder(command)));
+        return createOrderUseCase.placeOrder(command).map(orderRestMapper::toResponse).map(ApiResponse::success);
     }
 
     @PostMapping("/preview")
-    public ApiResponse<OrderPreviewResponse> previewOrder(@RequestBody OrderRequest request) {
-        return ApiResponse.success(orderRestMapper.toPreviewResponse(
-                previewOrderUseCase.preview(orderRestMapper.toPreviewCommand(request))));
+    public reactor.core.publisher.Mono<ApiResponse<OrderPreviewResponse>> previewOrder(@jakarta.validation.Valid @RequestBody OrderRequest request) {
+        return previewOrderUseCase.preview(orderRestMapper.toPreviewCommand(request))
+                .map(orderRestMapper::toPreviewResponse).map(ApiResponse::success);
     }
 }

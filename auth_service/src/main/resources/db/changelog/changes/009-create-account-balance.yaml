@@ -25,6 +25,12 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
+                  name: held_amount
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
                   name: version
                   type: BIGINT
                   defaultValueNumeric: 0
@@ -43,3 +49,273 @@ databaseChangeLog:
             referencedColumnNames: id
             constraintName: fk_account_balance_account
             onDelete: CASCADE
+
+  # All default accounts are seeded here; no Java startup account initializer.
+  # Master data: a stable receiver for local order payments, without login access.
+  # Separate from table creation so existing databases also receive this seed.
+  - changeSet:
+      id: 009-seed-order-settlement-account
+      author: tuan
+      changes:
+        - sql:
+            sql: |
+              INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
+              VALUES ('00000000-0000-4000-8000-000000000001', 'order_settlement',
+                      '!NO_LOGIN_SETTLEMENT', false, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+              ON CONFLICT (id) DO NOTHING;
+              INSERT INTO account_balance (account_id, currency, balance, held_amount, version, updated_at)
+              VALUES ('00000000-0000-4000-8000-000000000001', 'VND', 0, 0, 0, CURRENT_TIMESTAMP)
+              ON CONFLICT (account_id) DO NOTHING;
+
+  - changeSet:
+      id: 009-seed-superadmin-account
+      author: tuan
+      changes:
+        - sql:
+            sql: |
+              -- Local learning default: superadmin / strongpass (BCrypt).
+              -- Preserve existing account UUID, password and activation state.
+              INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
+              VALUES ('00000000-0000-4000-8000-000000000002', 'superadmin',
+                      '$2a$10$9CaOfL4tj39fQQAsBCFwoOExvDdbjzeVFK6AEyirW3fIIwOHzz/Py',
+                      true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+              ON CONFLICT (username) DO NOTHING;
+              INSERT INTO account_roles (role_id, account_id)
+              SELECT r.id, a.id FROM roles r CROSS JOIN auth_accounts a
+              WHERE r.code = 'ROLE_SUPER_ADMIN' AND a.username = 'superadmin'
+              ON CONFLICT DO NOTHING;
+              INSERT INTO account_balance (account_id, currency, balance, held_amount, version, updated_at)
+              SELECT id, 'VND', 0, 0, 0, CURRENT_TIMESTAMP
+              FROM auth_accounts WHERE username = 'superadmin'
+              ON CONFLICT (account_id) DO NOTHING;
+
+  - changeSet:
+      id: 009-seed-demo-customer
+      author: tuan
+      changes:
+        - sql:
+            sql: |
+              -- Local learning login: customer / customer123 (BCrypt).
+              INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
+              VALUES ('00000000-0000-4000-8000-000000000003', 'customer',
+                      '$2a$10$35y1vZp4FrVSuHOUQxZxdO3vUbw1R05L/akbMzAgfQTDxUF6yfd1O',
+                      true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+              ON CONFLICT (username) DO NOTHING;
+              INSERT INTO account_roles (role_id, account_id)
+              SELECT r.id, a.id FROM roles r CROSS JOIN auth_accounts a
+              WHERE r.code = 'ROLE_CUSTOMER' AND a.username = 'customer'
+              ON CONFLICT DO NOTHING;
+              INSERT INTO account_balance (account_id, currency, balance, held_amount, version, updated_at)
+              SELECT id, 'VND', 50000, 0, 0, CURRENT_TIMESTAMP
+              FROM auth_accounts WHERE username = 'customer'
+              ON CONFLICT (account_id) DO NOTHING;
+
+  - changeSet:
+      id: 009-seed-demo-customer-1
+      author: tuan
+      changes:
+        - sql:
+            sql: |
+              -- Local learning login: customer1 / customer123 (BCrypt).
+              INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
+              VALUES ('00000000-0000-4000-8000-000000000004', 'customer1',
+                      '$2b$10$zqjfoduHPHt2fZed6K7WDOSsURO.kc.KI76GECOsKLn0QVKmYl.W.',
+                      true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+              ON CONFLICT (username) DO NOTHING;
+              INSERT INTO account_roles (role_id, account_id)
+              SELECT r.id, a.id FROM roles r CROSS JOIN auth_accounts a
+              WHERE r.code = 'ROLE_CUSTOMER' AND a.username = 'customer1'
+              ON CONFLICT DO NOTHING;
+              INSERT INTO account_balance (account_id, currency, balance, held_amount, version, updated_at)
+              SELECT id, 'VND', 50000, 0, 0, CURRENT_TIMESTAMP
+              FROM auth_accounts WHERE username = 'customer1'
+              ON CONFLICT (account_id) DO NOTHING;
+
+  - changeSet:
+      id: 009-seed-demo-customer-2
+      author: tuan
+      changes:
+        - sql:
+            sql: |
+              -- Local learning login: customer2 / customer123 (BCrypt).
+              INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
+              VALUES ('00000000-0000-4000-8000-000000000005', 'customer2',
+                      '$2b$10$zqjfoduHPHt2fZed6K7WDOSsURO.kc.KI76GECOsKLn0QVKmYl.W.',
+                      true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+              ON CONFLICT (username) DO NOTHING;
+              INSERT INTO account_roles (role_id, account_id)
+              SELECT r.id, a.id FROM roles r CROSS JOIN auth_accounts a
+              WHERE r.code = 'ROLE_CUSTOMER' AND a.username = 'customer2'
+              ON CONFLICT DO NOTHING;
+              INSERT INTO account_balance (account_id, currency, balance, held_amount, version, updated_at)
+              SELECT id, 'VND', 50000, 0, 0, CURRENT_TIMESTAMP
+              FROM auth_accounts WHERE username = 'customer2'
+              ON CONFLICT (account_id) DO NOTHING;
+
+  - changeSet:
+      id: 009-seed-demo-customer-3
+      author: tuan
+      changes:
+        - sql:
+            sql: |
+              -- Local learning login: customer3 / customer123 (BCrypt).
+              INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
+              VALUES ('00000000-0000-4000-8000-000000000006', 'customer3',
+                      '$2b$10$zqjfoduHPHt2fZed6K7WDOSsURO.kc.KI76GECOsKLn0QVKmYl.W.',
+                      true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+              ON CONFLICT (username) DO NOTHING;
+              INSERT INTO account_roles (role_id, account_id)
+              SELECT r.id, a.id FROM roles r CROSS JOIN auth_accounts a
+              WHERE r.code = 'ROLE_CUSTOMER' AND a.username = 'customer3'
+              ON CONFLICT DO NOTHING;
+              INSERT INTO account_balance (account_id, currency, balance, held_amount, version, updated_at)
+              SELECT id, 'VND', 50000, 0, 0, CURRENT_TIMESTAMP
+              FROM auth_accounts WHERE username = 'customer3'
+              ON CONFLICT (account_id) DO NOTHING;
+
+  - changeSet:
+      id: 009-seed-demo-customer-4
+      author: tuan
+      changes:
+        - sql:
+            sql: |
+              -- Local learning login: customer4 / customer123 (BCrypt).
+              INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
+              VALUES ('00000000-0000-4000-8000-000000000007', 'customer4',
+                      '$2b$10$zqjfoduHPHt2fZed6K7WDOSsURO.kc.KI76GECOsKLn0QVKmYl.W.',
+                      true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+              ON CONFLICT (username) DO NOTHING;
+              INSERT INTO account_roles (role_id, account_id)
+              SELECT r.id, a.id FROM roles r CROSS JOIN auth_accounts a
+              WHERE r.code = 'ROLE_CUSTOMER' AND a.username = 'customer4'
+              ON CONFLICT DO NOTHING;
+              INSERT INTO account_balance (account_id, currency, balance, held_amount, version, updated_at)
+              SELECT id, 'VND', 50000, 0, 0, CURRENT_TIMESTAMP
+              FROM auth_accounts WHERE username = 'customer4'
+              ON CONFLICT (account_id) DO NOTHING;
+
+  - changeSet:
+      id: 009-seed-demo-customer-5
+      author: tuan
+      changes:
+        - sql:
+            sql: |
+              -- Local learning login: customer5 / customer123 (BCrypt).
+              INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
+              VALUES ('00000000-0000-4000-8000-000000000008', 'customer5',
+                      '$2b$10$zqjfoduHPHt2fZed6K7WDOSsURO.kc.KI76GECOsKLn0QVKmYl.W.',
+                      true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+              ON CONFLICT (username) DO NOTHING;
+              INSERT INTO account_roles (role_id, account_id)
+              SELECT r.id, a.id FROM roles r CROSS JOIN auth_accounts a
+              WHERE r.code = 'ROLE_CUSTOMER' AND a.username = 'customer5'
+              ON CONFLICT DO NOTHING;
+              INSERT INTO account_balance (account_id, currency, balance, held_amount, version, updated_at)
+              SELECT id, 'VND', 50000, 0, 0, CURRENT_TIMESTAMP
+              FROM auth_accounts WHERE username = 'customer5'
+              ON CONFLICT (account_id) DO NOTHING;
+
+  - changeSet:
+      id: 009-seed-demo-rich-1
+      author: tuan
+      changes:
+        - sql:
+            sql: |
+              -- Local learning login: rich1 / rich123 (BCrypt).
+              INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
+              VALUES ('00000000-0000-4000-8000-000000000009', 'rich1',
+                      '$2b$10$BJBFzAijIpyvYn/3ui6zhu18TEgSuiHrRtNnfJ2XJKk6FEelWTVta',
+                      true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+              ON CONFLICT (username) DO NOTHING;
+              INSERT INTO account_roles (role_id, account_id)
+              SELECT r.id, a.id FROM roles r CROSS JOIN auth_accounts a
+              WHERE r.code = 'ROLE_CUSTOMER' AND a.username = 'rich1'
+              ON CONFLICT DO NOTHING;
+              INSERT INTO account_balance (account_id, currency, balance, held_amount, version, updated_at)
+              SELECT id, 'VND', 10000000, 0, 0, CURRENT_TIMESTAMP
+              FROM auth_accounts WHERE username = 'rich1'
+              ON CONFLICT (account_id) DO NOTHING;
+
+  - changeSet:
+      id: 009-seed-demo-rich-2
+      author: tuan
+      changes:
+        - sql:
+            sql: |
+              -- Local learning login: rich2 / rich123 (BCrypt).
+              INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
+              VALUES ('00000000-0000-4000-8000-000000000010', 'rich2',
+                      '$2b$10$BJBFzAijIpyvYn/3ui6zhu18TEgSuiHrRtNnfJ2XJKk6FEelWTVta',
+                      true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+              ON CONFLICT (username) DO NOTHING;
+              INSERT INTO account_roles (role_id, account_id)
+              SELECT r.id, a.id FROM roles r CROSS JOIN auth_accounts a
+              WHERE r.code = 'ROLE_CUSTOMER' AND a.username = 'rich2'
+              ON CONFLICT DO NOTHING;
+              INSERT INTO account_balance (account_id, currency, balance, held_amount, version, updated_at)
+              SELECT id, 'VND', 10000000, 0, 0, CURRENT_TIMESTAMP
+              FROM auth_accounts WHERE username = 'rich2'
+              ON CONFLICT (account_id) DO NOTHING;
+
+  - changeSet:
+      id: 009-seed-demo-rich-3
+      author: tuan
+      changes:
+        - sql:
+            sql: |
+              -- Local learning login: rich3 / rich123 (BCrypt).
+              INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
+              VALUES ('00000000-0000-4000-8000-000000000011', 'rich3',
+                      '$2b$10$BJBFzAijIpyvYn/3ui6zhu18TEgSuiHrRtNnfJ2XJKk6FEelWTVta',
+                      true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+              ON CONFLICT (username) DO NOTHING;
+              INSERT INTO account_roles (role_id, account_id)
+              SELECT r.id, a.id FROM roles r CROSS JOIN auth_accounts a
+              WHERE r.code = 'ROLE_CUSTOMER' AND a.username = 'rich3'
+              ON CONFLICT DO NOTHING;
+              INSERT INTO account_balance (account_id, currency, balance, held_amount, version, updated_at)
+              SELECT id, 'VND', 10000000, 0, 0, CURRENT_TIMESTAMP
+              FROM auth_accounts WHERE username = 'rich3'
+              ON CONFLICT (account_id) DO NOTHING;
+
+  - changeSet:
+      id: 009-seed-demo-rich-4
+      author: tuan
+      changes:
+        - sql:
+            sql: |
+              -- Local learning login: rich4 / rich123 (BCrypt).
+              INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
+              VALUES ('00000000-0000-4000-8000-000000000012', 'rich4',
+                      '$2b$10$BJBFzAijIpyvYn/3ui6zhu18TEgSuiHrRtNnfJ2XJKk6FEelWTVta',
+                      true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+              ON CONFLICT (username) DO NOTHING;
+              INSERT INTO account_roles (role_id, account_id)
+              SELECT r.id, a.id FROM roles r CROSS JOIN auth_accounts a
+              WHERE r.code = 'ROLE_CUSTOMER' AND a.username = 'rich4'
+              ON CONFLICT DO NOTHING;
+              INSERT INTO account_balance (account_id, currency, balance, held_amount, version, updated_at)
+              SELECT id, 'VND', 10000000, 0, 0, CURRENT_TIMESTAMP
+              FROM auth_accounts WHERE username = 'rich4'
+              ON CONFLICT (account_id) DO NOTHING;
+
+  - changeSet:
+      id: 009-seed-demo-rich-5
+      author: tuan
+      changes:
+        - sql:
+            sql: |
+              -- Local learning login: rich5 / rich123 (BCrypt).
+              INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
+              VALUES ('00000000-0000-4000-8000-000000000013', 'rich5',
+                      '$2b$10$BJBFzAijIpyvYn/3ui6zhu18TEgSuiHrRtNnfJ2XJKk6FEelWTVta',
+                      true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+              ON CONFLICT (username) DO NOTHING;
+              INSERT INTO account_roles (role_id, account_id)
+              SELECT r.id, a.id FROM roles r CROSS JOIN auth_accounts a
+              WHERE r.code = 'ROLE_CUSTOMER' AND a.username = 'rich5'
+              ON CONFLICT DO NOTHING;
+              INSERT INTO account_balance (account_id, currency, balance, held_amount, version, updated_at)
+              SELECT id, 'VND', 10000000, 0, 0, CURRENT_TIMESTAMP
+              FROM auth_accounts WHERE username = 'rich5'
+              ON CONFLICT (account_id) DO NOTHING;

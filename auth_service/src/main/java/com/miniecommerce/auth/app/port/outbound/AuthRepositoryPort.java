@@ -1,5 +1,6 @@
 package com.miniecommerce.auth.app.port.outbound;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -13,4 +14,6 @@ public interface AuthRepositoryPort {
   Auth save(Auth auth);
 
   Optional<Auth> findById(UUID id);
+
+  List<Auth> findAll();
 }

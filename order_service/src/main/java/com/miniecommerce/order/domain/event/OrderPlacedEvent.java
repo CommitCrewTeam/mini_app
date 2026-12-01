@@ -1,7 +1,6 @@
 package com.miniecommerce.order.domain.event;
 
 import com.miniecommerce.order.domain.OrderStatus;
-
 import java.time.Instant;
 import java.util.List;
 

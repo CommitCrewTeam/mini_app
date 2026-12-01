@@ -1,68 +1,101 @@
 package com.miniecommerce.order.app.service;
 
+import com.miniecommerce.common.anotation.flow.FlowTransport;
+import com.miniecommerce.common.anotation.flow.FlowNext;
+import com.miniecommerce.common.anotation.flow.FlowStep;
 import com.miniecommerce.order.app.command.PreviewOrderCommand;
 import com.miniecommerce.order.app.port.inbound.PreviewOrderUseCase;
-import com.miniecommerce.order.app.port.outbound.InventoryPort;
-import com.miniecommerce.order.app.port.outbound.PaymentMethodPort;
-import com.miniecommerce.order.app.port.outbound.ShippingMethodPort;
+import com.miniecommerce.order.adapter.outbound.client.InventoryClient;
+import com.miniecommerce.order.adapter.outbound.client.PaymentMethodClient;
+import com.miniecommerce.order.adapter.outbound.client.ShippingClient;
 import com.miniecommerce.order.domain.InventoryItem;
 import com.miniecommerce.order.domain.OrderPreview;
 import com.miniecommerce.order.domain.PaymentOption;
 import com.miniecommerce.order.domain.PreviewItem;
 import com.miniecommerce.order.domain.ShippingOption;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.miniecommerce.order.adapter.outbound.client.dto.*;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
+import java.util.HashMap;
+import java.util.Map;
+import java.time.Duration;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 @Service
 public class PreviewOrderApplicationService implements PreviewOrderUseCase {
 
-    private final InventoryPort inventoryPort;
-    private final ShippingMethodPort shippingMethodPort;
-    private final PaymentMethodPort paymentMethodPort;
+    private final InventoryClient inventoryClient;
+    private final ShippingClient shippingClient;
+    private final PaymentMethodClient paymentClient;
 
-    public PreviewOrderApplicationService(InventoryPort inventoryPort,
-                                          ShippingMethodPort shippingMethodPort,
-                                          PaymentMethodPort paymentMethodPort) {
-        this.inventoryPort = inventoryPort;
-        this.shippingMethodPort = shippingMethodPort;
-        this.paymentMethodPort = paymentMethodPort;
+    public PreviewOrderApplicationService(InventoryClient inventoryClient,
+                                          ShippingClient shippingClient,
+                                          PaymentMethodClient paymentClient) {
+        this.inventoryClient = inventoryClient;
+        this.shippingClient = shippingClient;
+        this.paymentClient = paymentClient;
     }
 
     @Override
-    @Transactional(readOnly = true)
-    public OrderPreview preview(PreviewOrderCommand command) {
-        List<String> productIds = command.items().stream()
-                .map(PreviewOrderCommand.Item::productId)
-                .toList();
+    @FlowStep(
+      flow = "preview-order",
+      id = "order.preview",
+      next = {
+          @FlowNext(step = "inventory.preview-items", via = FlowTransport.HTTP, when = "Concurrent lookup"),
+          @FlowNext(step = "shipping.active-methods", via = FlowTransport.HTTP, when = "Concurrent lookup"),
+          @FlowNext(step = "payment-order.active-methods", via = FlowTransport.HTTP, when = "Concurrent lookup")
+      })
+    public Mono<OrderPreview> preview(PreviewOrderCommand command) {
+        var ids = command.items().stream().map(PreviewOrderCommand.Item::productId).toList();
+        return Mono.zip(loadInventory(ids),
+                loadShippingOptions(), loadPaymentOptions()).map(result -> {
+            var items = buildItems(command.items(), result.getT1());
+            long subtotal = computeSubtotal(items);
+            return new OrderPreview(command.customerId(), items, result.getT2(), result.getT3(), subtotal, subtotal);
+        });
+    }
 
-        CompletableFuture<List<InventoryItem>> inventoryFuture =
-                CompletableFuture.supplyAsync(() -> inventoryPort.getItemsForOrderPreview(productIds));
+    private Mono<List<InventoryItem>> loadInventory(List<String> ids) {
+        if (ids.isEmpty()) return Mono.just(List.of());
+        return Mono.fromCallable(() -> inventoryClient.getPhones(String.join(",", ids)))
+            .subscribeOn(Schedulers.boundedElastic())
+            .timeout(Duration.ofSeconds(5))
+            .map(response -> {
+                Map<String, PhoneDto> phones = new HashMap<>();
+                if (response.getData() != null) {
+                    response.getData().forEach(phone -> phones.put(phone.id().toString(), phone));
+                }
+                return ids.stream().map(id -> {
+                    var phone = phones.get(id);
+                    return new InventoryItem(id, phone == null ? null : phone.name(),
+                        phone == null ? null : phone.detail(), phone != null && phone.active(),
+                        phone == null ? 0 : phone.stock());
+                }).toList();
+            });
+    }
 
-        CompletableFuture<List<PreviewItem>> itemsFuture =
-                inventoryFuture.thenApply(items -> buildItems(command.items(), items));
+    private Mono<List<ShippingOption>> loadShippingOptions() {
+        return Mono.fromCallable(shippingClient::findActive)
+            .subscribeOn(Schedulers.boundedElastic())
+            .timeout(Duration.ofSeconds(5))
+            .map(response -> response.getData() == null ? List.of() : response.getData().stream()
+                .filter(ShippingMethodDto::active)
+                .map(dto -> new ShippingOption(dto.code(), dto.name(),
+                    dto.baseFee() == null ? 0L : dto.baseFee().longValue()))
+                .toList());
+    }
 
-        CompletableFuture<List<ShippingOption>> shippingFuture =
-                CompletableFuture.supplyAsync(shippingMethodPort::findActive);
-        CompletableFuture<List<PaymentOption>> paymentFuture =
-                CompletableFuture.supplyAsync(paymentMethodPort::findActive);
-
-        CompletableFuture.allOf(itemsFuture, shippingFuture, paymentFuture).join();
-
-        List<PreviewItem> items = itemsFuture.join();
-        long subtotal = computeSubtotal(items);
-        long totalAmount = subtotal;
-
-        return new OrderPreview(
-                command.customerId(),
-                items,
-                shippingFuture.join(),
-                paymentFuture.join(),
-                subtotal,
-                totalAmount);
+    private Mono<List<PaymentOption>> loadPaymentOptions() {
+        return Mono.fromCallable(paymentClient::findActive)
+            .subscribeOn(Schedulers.boundedElastic())
+            .timeout(Duration.ofSeconds(5))
+            .map(response -> response.getData() == null ? List.of() : response.getData().stream()
+                .filter(PaymentMethodDto::active)
+                .map(dto -> new PaymentOption(dto.code(), dto.name()))
+                .toList());
     }
 
     private List<PreviewItem> buildItems(List<PreviewOrderCommand.Item> requestedItems, List<InventoryItem> inventoryItems) {

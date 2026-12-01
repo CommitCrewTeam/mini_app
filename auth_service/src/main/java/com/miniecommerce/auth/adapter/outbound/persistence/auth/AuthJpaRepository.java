@@ -1,5 +1,6 @@
 package com.miniecommerce.auth.adapter.outbound.persistence.auth;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -15,4 +16,8 @@ public interface AuthJpaRepository extends JpaRepository<AuthEntity, UUID> {
   @Override
   @EntityGraph(attributePaths = {"roles", "roles.permissions"})
   Optional<AuthEntity> findById(UUID id);
+
+  @Override
+  @EntityGraph(attributePaths = {"roles", "roles.permissions"})
+  List<AuthEntity> findAll();
 }
