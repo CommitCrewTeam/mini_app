@@ -33,16 +33,21 @@ public class PlaceOrderApplicationService implements CreateOrderUseCase {
 
     @Override
     @Transactional
-    public OrderAggregateRoot placeOrder(CreateOrderCommand command) {
+    public reactor.core.publisher.Mono<OrderAggregateRoot> placeOrder(CreateOrderCommand command) {
+        try { UUID.fromString(command.customerId()); }
+        catch (RuntimeException error) { throw new AppException(ErrorCode.BAD_REQUEST, "accountId must be an auth account UUID"); }
+        if (command.items() == null || command.items().isEmpty())
+            throw new AppException(ErrorCode.BAD_REQUEST, "Order must contain items");
         OrderAggregateRoot order = OrderAggregateRoot.create(
                 command.customerId(), MoneyValue.of(command.shippingFee()));
         command.items().forEach(item ->
                 order.addItem(item.productId(), item.quantity(), MoneyValue.of(item.unitPrice())));
 
 
-        OrderAggregateRoot saved = saveOrderPort.save(order);
-        publishOrderEventPort.publishOrderCreated(toOrderPlacedEvent(saved));
-        return saved;
+        if (order.totalAmount().getAmount() <= 0)
+            throw new AppException(ErrorCode.BAD_REQUEST, "Payment amount must be positive");
+        return saveOrderPort.save(order).flatMap(saved ->
+                publishOrderEventPort.publishOrderCreated(toOrderPlacedEvent(saved)).thenReturn(saved));
     }
 
     private OrderPlacedEvent toOrderPlacedEvent(OrderAggregateRoot order) {

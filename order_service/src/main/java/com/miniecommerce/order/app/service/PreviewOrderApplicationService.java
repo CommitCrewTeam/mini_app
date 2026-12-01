@@ -33,36 +33,14 @@ public class PreviewOrderApplicationService implements PreviewOrderUseCase {
     }
 
     @Override
-    @Transactional(readOnly = true)
-    public OrderPreview preview(PreviewOrderCommand command) {
-        List<String> productIds = command.items().stream()
-                .map(PreviewOrderCommand.Item::productId)
-                .toList();
-
-        CompletableFuture<List<InventoryItem>> inventoryFuture =
-                CompletableFuture.supplyAsync(() -> inventoryPort.getItemsForOrderPreview(productIds));
-
-        CompletableFuture<List<PreviewItem>> itemsFuture =
-                inventoryFuture.thenApply(items -> buildItems(command.items(), items));
-
-        CompletableFuture<List<ShippingOption>> shippingFuture =
-                CompletableFuture.supplyAsync(shippingMethodPort::findActive);
-        CompletableFuture<List<PaymentOption>> paymentFuture =
-                CompletableFuture.supplyAsync(paymentMethodPort::findActive);
-
-        CompletableFuture.allOf(itemsFuture, shippingFuture, paymentFuture).join();
-
-        List<PreviewItem> items = itemsFuture.join();
-        long subtotal = computeSubtotal(items);
-        long totalAmount = subtotal;
-
-        return new OrderPreview(
-                command.customerId(),
-                items,
-                shippingFuture.join(),
-                paymentFuture.join(),
-                subtotal,
-                totalAmount);
+    public reactor.core.publisher.Mono<OrderPreview> preview(PreviewOrderCommand command) {
+        var ids = command.items().stream().map(PreviewOrderCommand.Item::productId).toList();
+        return reactor.core.publisher.Mono.zip(inventoryPort.getItemsForOrderPreview(ids),
+                shippingMethodPort.findActive(), paymentMethodPort.findActive()).map(result -> {
+            var items = buildItems(command.items(), result.getT1());
+            long subtotal = computeSubtotal(items);
+            return new OrderPreview(command.customerId(), items, result.getT2(), result.getT3(), subtotal, subtotal);
+        });
     }
 
     private List<PreviewItem> buildItems(List<PreviewOrderCommand.Item> requestedItems, List<InventoryItem> inventoryItems) {

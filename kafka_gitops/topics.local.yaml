@@ -12,5 +12,7 @@ defaults:
 topics:
   - name: order.placed
   - name: inventory.commands
-
-
+  - name: account.commands
+  - name: account.replies
+  - name: account.balance-opened
+  - name: saga.replies

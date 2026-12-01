@@ -4,6 +4,25 @@ server:
 spring:
   application:
     name: auth_service
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+        max.block.ms: 5000
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
+    consumer:
+      group-id: ${KAFKA_CONSUMER_GROUP:auth_account_saga}
+      enable-auto-commit: false
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: record
   datasource:
     url: jdbc:postgresql://localhost:5432/auth_service
     username: ecommerce_user
@@ -21,6 +40,11 @@ spring:
       initialize-schema: always
 
 app:
+  kafka:
+    topics:
+      account-commands: ${KAFKA_TOPIC_ACCOUNT_COMMANDS:account.commands}
+      account-replies: ${KAFKA_TOPIC_ACCOUNT_REPLIES:account.replies}
+      account-balance-opened: ${KAFKA_TOPIC_ACCOUNT_BALANCE_OPENED:account.balance-opened}
   temp-file:
     directory: ${AUTH_IMPORT_DIRECTORY:./data/auth-imports}
   account:

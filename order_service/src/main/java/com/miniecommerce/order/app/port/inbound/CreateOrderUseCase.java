@@ -5,5 +5,5 @@ import com.miniecommerce.order.domain.OrderAggregateRoot;
 
 public interface CreateOrderUseCase {
 
-    OrderAggregateRoot placeOrder(CreateOrderCommand command);
+    reactor.core.publisher.Mono<OrderAggregateRoot> placeOrder(CreateOrderCommand command);
 }

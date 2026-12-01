@@ -1,6 +1,23 @@
 server:
   port: 6014
-
 spring:
   application:
     name: transaction_service
+  main:
+    web-application-type: reactive
+  r2dbc:
+    url: ${R2DBC_URL:r2dbc:postgresql://localhost:5432/transaction_service}
+    username: ${DB_USER:ecommerce_user}
+    password: ${DB_PASSWORD:ecommerce_password}
+  liquibase:
+    url: ${JDBC_URL:jdbc:postgresql://localhost:5432/transaction_service}
+    user: ${DB_USER:ecommerce_user}
+    password: ${DB_PASSWORD:ecommerce_password}
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+
+app:
+  ledger:
+    url: ${LEDGER_URL:http://localhost:6016}
+    token: ${LEDGER_SERVICE_TOKEN:}
+  payment-order:
+    url: ${PAYMENT_ORDER_URL:http://localhost:6006}

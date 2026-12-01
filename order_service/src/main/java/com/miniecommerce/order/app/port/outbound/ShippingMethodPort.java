@@ -6,5 +6,5 @@ import java.util.List;
 
 public interface ShippingMethodPort {
 
-    List<ShippingOption> findActive();
+    reactor.core.publisher.Mono<List<ShippingOption>> findActive();
 }

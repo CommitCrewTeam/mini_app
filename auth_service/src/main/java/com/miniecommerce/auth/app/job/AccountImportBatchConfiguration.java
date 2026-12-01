@@ -27,8 +27,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import com.miniecommerce.auth.app.port.outbound.PasswordHasherPort;
 import com.miniecommerce.auth.domain.AccountImportPojo.AccountImportRecord;
 import com.miniecommerce.auth.domain.AccountImportPojo.AccountImportRow;
-import com.miniecommerce.auth.domain.enums.LedgerDirection;
-import com.miniecommerce.auth.domain.enums.LedgerTransactionType;
+import com.miniecommerce.auth.adapter.outbound.messaging.AccountOutbox;
+import com.miniecommerce.common.payment.AccountBalanceOpened;
 import com.miniecommerce.common.storage.FileUtil;
 
 @Configuration
@@ -58,14 +58,6 @@ public class AccountImportBatchConfiguration {
       ON CONFLICT (account_id) DO NOTHING
       """;
 
-  private static final String INSERT_LEDGER_SQL =
-      """
-      INSERT INTO ledger_transaction
-        (transaction_id, account_id, direction, amount, currency, balance_after,
-         type, idempotency_key, reference_id, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-      """;
-
   @Bean
   @StepScope
   public ItemReader<AccountImportRow> accountImportReader(
@@ -87,12 +79,14 @@ public class AccountImportBatchConfiguration {
 
   @Bean
   public ItemWriter<AccountImportRecord> accountImportWriter(
-      JdbcTemplate jdbcTemplate, @Value("${app.account.currency:VND}") String currency) {
-    return chunk -> writeAccounts(jdbcTemplate, currency, chunk);
+      JdbcTemplate jdbcTemplate, AccountOutbox outbox,
+      @Value("${app.account.currency:VND}") String currency,
+      @Value("${app.kafka.topics.account-balance-opened}") String topic) {
+    return chunk -> writeAccounts(jdbcTemplate, outbox, currency, topic, chunk);
   }
 
   private static void writeAccounts(
-      JdbcTemplate jdbcTemplate, String currency, Chunk<? extends AccountImportRecord> chunk) {
+      JdbcTemplate jdbcTemplate, AccountOutbox outbox, String currency, String topic, Chunk<? extends AccountImportRecord> chunk) {
     List<AccountImportRecord> accounts = List.copyOf(chunk.getItems());
     jdbcTemplate.batchUpdate(
         INSERT_ACCOUNT_SQL,
@@ -108,20 +102,11 @@ public class AccountImportBatchConfiguration {
           jdbcTemplate.queryForObject(SELECT_ACCOUNT_ID_SQL, UUID.class, account.username());
       long balance = account.balance();
       int inserted = jdbcTemplate.update(INSERT_BALANCE_SQL, accountId, currency, balance);
-      long amount = Math.abs(balance);
-      // The balance row is the guard: a re-imported username never books a second opening entry.
-      if (inserted == 1 && amount > 0) {
-        jdbcTemplate.update(
-            INSERT_LEDGER_SQL,
-            UUID.randomUUID(),
-            accountId,
-            (balance >= 0 ? LedgerDirection.CREDIT : LedgerDirection.DEBIT).name(),
-            amount,
-            currency,
-            balance,
-            LedgerTransactionType.IMPORT.name(),
-            "IMPORT:" + account.username(),
-            null);
+      // The opening balance and its event share the batch chunk transaction.
+      if (inserted == 1 && balance != 0) {
+        String messageId = UUID.randomUUID().toString();
+        outbox.append(messageId, accountId.toString(), topic,
+            new AccountBalanceOpened(messageId, accountId, balance, currency, 1));
       }
     }
   }

@@ -6,5 +6,5 @@ import java.util.List;
 
 public interface PaymentMethodPort {
 
-    List<PaymentOption> findActive();
+    reactor.core.publisher.Mono<List<PaymentOption>> findActive();
 }

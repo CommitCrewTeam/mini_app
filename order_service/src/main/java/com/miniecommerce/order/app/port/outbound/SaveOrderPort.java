@@ -4,5 +4,5 @@ import com.miniecommerce.order.domain.OrderAggregateRoot;
 
 public interface SaveOrderPort {
 
-    OrderAggregateRoot save(OrderAggregateRoot order);
+    reactor.core.publisher.Mono<OrderAggregateRoot> save(OrderAggregateRoot order);
 }

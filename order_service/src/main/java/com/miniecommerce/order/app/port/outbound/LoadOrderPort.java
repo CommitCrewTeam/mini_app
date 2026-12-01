@@ -6,5 +6,5 @@ import java.util.Optional;
 
 public interface LoadOrderPort {
 
-    Optional<OrderAggregateRoot> findById(String orderId);
+    reactor.core.publisher.Mono<OrderAggregateRoot> findById(String orderId);
 }

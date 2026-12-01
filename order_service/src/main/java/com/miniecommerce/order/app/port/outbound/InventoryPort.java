@@ -6,7 +6,7 @@ import java.util.List;
 
 public interface InventoryPort {
 
-    int getStock(String productId);
 
-    List<InventoryItem> getItemsForOrderPreview(List<String> productIds);
+
+    reactor.core.publisher.Mono<List<InventoryItem>> getItemsForOrderPreview(List<String> productIds);
 }

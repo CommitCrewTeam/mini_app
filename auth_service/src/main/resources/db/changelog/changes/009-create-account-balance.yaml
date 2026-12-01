@@ -25,6 +25,12 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
+                  name: held_amount
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
                   name: version
                   type: BIGINT
                   defaultValueNumeric: 0

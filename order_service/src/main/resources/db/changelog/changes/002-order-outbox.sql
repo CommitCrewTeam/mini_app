@@ -12,3 +12,10 @@ CREATE TABLE order_outbox (
     last_error text
 );
 CREATE INDEX idx_order_outbox_pending ON order_outbox(next_attempt_at, created_at) WHERE published_at IS NULL;
+
+CREATE TABLE order_payment (
+    order_id varchar(36) PRIMARY KEY REFERENCES orders(id),
+    status varchar(32) NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_order_payment_pending ON order_payment(updated_at) WHERE status NOT IN ('SUCCEEDED','FAILED');

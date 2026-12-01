@@ -1,65 +1,52 @@
 package com.miniecommerce.order.adapter.outbound.messaging;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
-
-import java.util.List;
-import java.util.concurrent.TimeUnit;
+import org.springframework.transaction.reactive.TransactionalOperator;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 @Component
 public class OrderOutboxPublisher {
-    private static final Logger log = LoggerFactory.getLogger(OrderOutboxPublisher.class);
-    private final JdbcTemplate jdbc;
+    private final DatabaseClient db;
     private final KafkaTemplate<String, String> kafka;
-    private final TransactionTemplate transactions;
+    private final TransactionalOperator tx;
 
-    public OrderOutboxPublisher(JdbcTemplate jdbc, KafkaTemplate<String, String> kafka,
-                                PlatformTransactionManager transactionManager) {
-        this.jdbc = jdbc;
+    public OrderOutboxPublisher(DatabaseClient db, KafkaTemplate<String, String> kafka, TransactionalOperator tx) {
+        this.db = db;
         this.kafka = kafka;
-        this.transactions = new TransactionTemplate(transactionManager);
+        this.tx = tx;
     }
 
-    // One row/transaction: concurrent instances skip locked rows. Crash releases the lock.
-    // This is a separate relay transaction, never the order creation transaction.
     @Scheduled(fixedDelayString = "${app.outbox.poll-delay-ms:1000}")
-    public void publishPending() {
-        for (int i = 0; i < 50; i++) {
-            Boolean found = transactions.execute(status -> publishOne());
-            if (!Boolean.TRUE.equals(found)) break;
-        }
+    public Mono<Void> publishPending() {
+        return Mono.defer(() -> Flux.range(0, 50).concatMap(index -> publishOne()).then());
     }
 
-    private boolean publishOne() {
-        List<Message> messages = jdbc.query("""
+    private Mono<Void> publishOne() {
+        return db.sql("""
                 SELECT id, aggregate_id, topic, payload FROM order_outbox
                 WHERE published_at IS NULL AND next_attempt_at <= CURRENT_TIMESTAMP
                 ORDER BY created_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
-                """, (rs, row) -> new Message(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)));
-        if (messages.isEmpty()) return false;
-        Message message = messages.getFirst();
-        try {
-            kafka.send(message.topic(), message.aggregateId(), message.payload()).get(15, TimeUnit.SECONDS);
-        } catch (Exception failure) {
-            if (failure instanceof InterruptedException) Thread.currentThread().interrupt();
-            jdbc.update("""
-                    UPDATE order_outbox SET attempts = attempts + 1,
-                    next_attempt_at = CURRENT_TIMESTAMP + make_interval(secs => LEAST(300, power(2, LEAST(attempts, 8)))::int),
-                    last_error = ? WHERE id = ?
-                    """, failure.getClass().getSimpleName(), message.id());
-            log.warn("Outbox delivery failed messageId={}; will retry", message.id(), failure);
-            return true;
-        }
-        // A failure here must roll back. Retrying the same ID after an ambiguous ACK is safe.
-        jdbc.update("UPDATE order_outbox SET published_at = CURRENT_TIMESTAMP, last_error = NULL WHERE id = ?", message.id());
-        return true;
+                """)
+            .map((r, m) -> new Message(r.get("id", String.class), r.get("aggregate_id", String.class),
+                r.get("topic", String.class), r.get("payload", String.class))).one()
+            .flatMap(message -> Mono.fromCallable(() -> kafka.send(message.topic(), message.aggregate(), message.payload()))
+                .subscribeOn(Schedulers.boundedElastic()).flatMap(Mono::fromFuture).map(sent -> true)
+                .onErrorResume(error -> db.sql("""
+                        UPDATE order_outbox SET attempts = attempts + 1,
+                        next_attempt_at = CURRENT_TIMESTAMP + make_interval(secs => LEAST(300, power(2, LEAST(attempts, 8)))::int),
+                        last_error = :error WHERE id = :id
+                        """).bind("id", message.id()).bind("error", error.getClass().getSimpleName())
+                    .fetch().rowsUpdated().thenReturn(false))
+                .flatMap(sent -> !sent ? Mono.empty() : db.sql("""
+                        UPDATE order_outbox SET published_at = CURRENT_TIMESTAMP, last_error = NULL WHERE id = :id
+                        """).bind("id", message.id()).fetch().rowsUpdated().then()))
+            .as(tx::transactional);
     }
 
-    private record Message(String id, String aggregateId, String topic, String payload) {}
+    private record Message(String id, String aggregate, String topic, String payload) {}
 }
