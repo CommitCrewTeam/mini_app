@@ -1,9 +1,15 @@
 package com.miniecommerce.order.adapter.inbound.rest.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
 import java.util.List;
 
-public record OrderRequest(String customerId, long shippingFee, List<OrderItemRequest> items) {
-
-    public record OrderItemRequest(String productId, int quantity, long unitPrice) {
-    }
+/** accountId is the auth account selected for this order's payment. */
+public record OrderRequest(
+        @JsonAlias({"account_id", "customerId"}) @NotBlank String accountId,
+        @PositiveOrZero long shippingFee,
+        @NotEmpty List<@NotNull @Valid OrderItemRequest> items) {
+    public record OrderItemRequest(@NotBlank String productId, @Positive int quantity,
+            @PositiveOrZero long unitPrice) {}
 }

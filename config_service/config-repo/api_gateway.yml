@@ -31,10 +31,10 @@ spring:
           uri: ${PAYMENT_ORDER_SERVICE_URL:http://localhost:6006}
           predicates:
             - Path=/payment_order_service/api/v1/**
-        - id: payment_executor_service
-          uri: ${PAYMENT_EXECUTOR_SERVICE_URL:http://localhost:6015}
+        - id: payment_worker_service
+          uri: ${PAYMENT_WORKER_SERVICE_URL:http://localhost:6015}
           predicates:
-            - Path=/payment_executor_service/api/v1/**
+            - Path=/payment_worker_service/api/v1/**
         - id: shipping_service
           uri: ${SHIPPING_SERVICE_URL:http://localhost:6007}
           predicates:

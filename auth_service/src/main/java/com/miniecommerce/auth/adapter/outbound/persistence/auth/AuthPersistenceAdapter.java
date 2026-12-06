@@ -1,5 +1,6 @@
 package com.miniecommerce.auth.adapter.outbound.persistence.auth;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -68,5 +69,11 @@ public class AuthPersistenceAdapter implements AuthRepositoryPort {
   @Override
   public Optional<Auth> findById(UUID id) {
     return repository.findById(id).map(mapper::toDomain);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<Auth> findAll() {
+    return repository.findAll().stream().map(mapper::toDomain).toList();
   }
 }

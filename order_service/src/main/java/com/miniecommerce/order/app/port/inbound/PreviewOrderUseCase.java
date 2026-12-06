@@ -5,5 +5,5 @@ import com.miniecommerce.order.domain.OrderPreview;
 
 public interface PreviewOrderUseCase {
 
-    OrderPreview preview(PreviewOrderCommand command);
+    reactor.core.publisher.Mono<OrderPreview> preview(PreviewOrderCommand command);
 }

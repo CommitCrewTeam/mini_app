@@ -18,14 +18,14 @@ public class OrderRestMapper {
         List<CreateOrderCommand.Item> items = request.items().stream()
                 .map(item -> new CreateOrderCommand.Item(item.productId(), item.quantity(), item.unitPrice()))
                 .toList();
-        return new CreateOrderCommand(request.customerId(), request.shippingFee(), items);
+        return new CreateOrderCommand(request.accountId(), request.shippingFee(), items);
     }
 
     public PreviewOrderCommand toPreviewCommand(OrderRequest request) {
         List<PreviewOrderCommand.Item> items = request.items().stream()
                 .map(item -> new PreviewOrderCommand.Item(item.productId(), item.quantity(), item.unitPrice()))
                 .toList();
-        return new PreviewOrderCommand(request.customerId(), items);
+        return new PreviewOrderCommand(request.accountId(), items);
     }
 
     public OrderResponse toResponse(OrderAggregateRoot order) {

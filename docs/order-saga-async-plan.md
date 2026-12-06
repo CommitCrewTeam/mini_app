@@ -31,13 +31,13 @@ Giả định giai đoạn đầu: thanh toán online. COD là nhánh nghiệp v
 
 ```text
 POST /api/orders
-  → Lưu order PENDING + saga WAITING_STOCK + outbox ReserveStock
+  → Lưu order PENDING + saga WAITING_STOCK + outbox ReserveStockCommand
   → Trả orderId + PENDING
 
-Inventory nhận ReserveStock
-  → Reserve kho + outbox StockReserved/StockRejected
+Inventory nhận ReserveStockCommand
+  → Reserve kho + outbox StockReservedEvent/StockRejected
 
-Order nhận StockReserved
+Order nhận StockReservedEvent
   → Saga WAITING_PAYMENT + outbox CreatePayment
 
 Payment tạo phiên, chờ kết quả thanh toán thực
@@ -74,7 +74,7 @@ Envelope chung:
 | occurredAt | Thời điểm tạo message |
 | payload | Dữ liệu nghiệp vụ và mã lỗi nếu có |
 
-Topic ban đầu: `inventory.commands`, `payment.commands`, `shipping.commands`, `order.saga.replies`. Sự kiện nghiệp vụ cho notification dùng topic riêng, không dùng command để báo khách hàng đã đặt thành công.
+Topic ban đầu: `inventory.reserve_stock.command`, `payment.commands`, `shipping.commands`, `inventory.reserve_stock.reply`. Sự kiện nghiệp vụ cho notification dùng topic riêng, không dùng command để báo khách hàng đã đặt thành công.
 
 Kafka key là orderId. Mỗi nhóm consumer nghiệp vụ có group ID ổn định. Không dựa vào thứ tự giữa các topic; Order vẫn kiểm tra state và command đang chờ.
 
@@ -116,7 +116,7 @@ Kafka key là orderId. Mỗi nhóm consumer nghiệp vụ có group ID ổn đ�
 
 | State hiện tại | Kết quả hợp lệ | Hành động |
 |---|---|---|
-| WAITING_STOCK | StockReserved | Lưu reservation, chuyển WAITING_PAYMENT, ghi CreatePayment |
+| WAITING_STOCK | StockReservedEvent | Lưu reservation, chuyển WAITING_PAYMENT, ghi CreatePayment |
 | WAITING_STOCK | StockRejected | Hủy đơn, kết thúc saga |
 | WAITING_PAYMENT | PaymentSucceeded | Chuyển WAITING_STOCK_COMMIT, ghi CommitReservation |
 | WAITING_PAYMENT | PaymentFailed xác định | Chuyển COMPENSATING, ghi ReleaseStock |
@@ -125,7 +125,7 @@ Kafka key là orderId. Mỗi nhóm consumer nghiệp vụ có group ID ổn đ�
 
 - Reply trùng: bỏ qua qua inbox. Cùng operation nhưng messageId mới: trả kết quả nghiệp vụ đã lưu, không làm lại side effect.
 - Reply muộn/sai command: có quy tắc riêng; không chuyển bước chỉ dựa vào messageType.
-- StockReserved đến sau khi bắt đầu hủy: bảo đảm gửi ReleaseStock.
+- StockReservedEvent đến sau khi bắt đầu hủy: bảo đảm gửi ReleaseStock.
 - Timeout là chưa biết kết quả, không tự đồng nhất với thất bại. Lưu deadline trong DB, có worker phục hồi khi restart.
 - Payment timeout: đối soát provider trước quyết định; PaymentSucceeded đến muộn sau yêu cầu hủy cần refund theo policy.
 - Nếu đã thu tiền nhưng không thể hoàn tất đơn: theo dõi refund và trả kho cho tới khi hoàn tất; lỗi kéo dài chuyển xử lý thủ công.
@@ -156,7 +156,7 @@ Hoàn thành khi: Kafka tắt vẫn lưu được order + outbox; Kafka bật l�
 ### Bước 3 — Khởi tạo saga và API theo dõi
 
 - [ ] Thêm order_sagas, state/version, expectedCommandId, deadline.
-- [ ] POST order ghi order + saga WAITING_STOCK + ReserveStock trong một transaction.
+- [ ] POST order ghi order + saga WAITING_STOCK + ReserveStockCommand trong một transaction.
 - [ ] Thêm GET `/api/orders/{id}` trả trạng thái phù hợp cho frontend và kiểm tra quyền xem đơn.
 - [ ] Thêm idempotency cho POST tạo đơn: key gắn người dùng + request fingerprint; cùng key/payload trả cùng order, khác payload bị từ chối.
 
@@ -165,7 +165,7 @@ Hoàn thành khi: gọi lại POST không tạo hai đơn; restart không mất 
 ### Bước 4 — Inventory reserve và reply
 
 - [ ] Thêm reservation, inbox, outbox và publisher tại Inventory.
-- [ ] Consume ReserveStock; reserve đủ tất cả items hoặc không reserve item nào.
+- [ ] Consume ReserveStockCommand; reserve đủ tất cả items hoặc không reserve item nào.
 - [ ] Dùng atomic update/locking phù hợp để không oversell khi nhiều đơn cạnh tranh.
 - [ ] Gom inbox + reserve + reply outbox trong một reactive transaction R2DBC; listener chỉ hoàn tất sau transaction, không subscribe fire-and-forget.
 - [ ] Chống trùng theo cả messageId và reservationId; operationId tái dùng với payload khác phải bị từ chối.
@@ -174,7 +174,7 @@ Hoàn thành khi: hai đơn tranh lượng hàng cuối không oversell; message
 
 ### Bước 5 — Order consume reply và chuyển state
 
-- [ ] Thêm inbox Order và handler StockReserved/StockRejected.
+- [ ] Thêm inbox Order và handler StockReservedEvent/StockRejected.
 - [ ] Trong cùng transaction: dedup + kiểm tra expected command/state/version + chuyển state + ghi command tiếp theo.
 - [ ] Kiểm thử Payment bằng test fixture trước khi có service thực, không báo thanh toán thành công giả trong production.
 
@@ -241,11 +241,11 @@ Implemented this one-way slice; the full saga in sections 3-7 remains planned.
 POST order
   -> local JPA transaction: orders + order_items + 2 order_outbox rows
   -> return PENDING
-OrderOutboxPublisher
+OrderOutboxPublishingJob
   -> separate relay transaction, SELECT ... FOR UPDATE SKIP LOCKED
   -> Kafka ACK -> published_at; failure -> capped exponential backoff
   -> order.placed (existing notification contract)
-  -> inventory.commands (ReserveStock v1, Kafka key = orderId)
+  -> inventory.reserve_stock.command (ReserveStockCommand v1, Kafka key = orderId)
 Inventory listener
   -> Redis completed-key lookup
   -> local R2DBC transaction: unique reservation + locked stock updates + reservation items
@@ -254,7 +254,7 @@ Inventory listener
 
 ### Contract and guarantees
 
-Example `inventory.commands` payload:
+Example `inventory.reserve_stock.command` payload:
 
 ```json
 {"messageId":"stable-uuid","orderId":"order-uuid","schemaVersion":1,"items":[{"phoneId":1,"quantity":2}]}
@@ -274,7 +274,7 @@ The consumer uses group `inventory-reserve-stock-v1`, disables auto commit, and 
 
 This slice does not implement Inventory replies, Order status transitions, payment, stock commit/release/expiry, or HTTP POST idempotency. Orders remain PENDING, and held stock stays reserved until a later explicit release/commit implementation. Repeating POST creates a new order; the idempotency key here belongs to the Order -> Inventory command. Existing order.placed notifications remain compatible but their own consumer deduplication is outside this change.
 
-Apply both services' Liquibase migrations on startup. Provision `inventory.commands` from `kafka_gitops/topics.local.yaml`. Both services use `KAFKA_BOOTSTRAP_SERVERS`, `KAFKA_TOPIC_INVENTORY_COMMANDS`, `REDIS_HOST`, and `REDIS_PORT` (Redis is used by Inventory for this flow). No running development database was migrated as part of implementation.
+Apply both services' Liquibase migrations on startup. Provision `inventory.reserve_stock.command` from `kafka_gitops/topics.local.yaml`. Both services use `KAFKA_BOOTSTRAP_SERVERS`, `KAFKA_TOPIC_RESERVE_STOCK_COMMAND`, `REDIS_HOST`, and `REDIS_PORT` (Redis is used by Inventory for this flow). No running development database was migrated as part of implementation.
 
 Run from repository root (Docker required):
 

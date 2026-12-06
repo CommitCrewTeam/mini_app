@@ -23,8 +23,7 @@ import lombok.Setter;
 import lombok.ToString;
 
 /**
- * Current balance of an account. This is only a summary of {@link LedgerTransactionEntity}; it can
- * always be rebuilt from the ledger.
+ * Authoritative account balance. Payment journal entries commit in the same auth DB transaction.
  */
 @Entity
 @Table(name = "account_balance")
@@ -51,6 +50,9 @@ public class AccountBalanceEntity {
   @ToString.Include
   @Column(name = "balance", nullable = false)
   private long balance;
+
+  @Column(name = "held_amount", nullable = false)
+  private long heldAmount;
 
   @Version
   @Column(name = "version", nullable = false)

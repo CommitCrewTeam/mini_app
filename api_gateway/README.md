@@ -24,7 +24,7 @@ Gateway listens on `http://localhost:6002`. Its port and routes are configured l
 | notification_service | 6012 |
 | analytics_service | 6013 |
 | transaction_service | 6014 |
-| payment_executor_service | 6015 |
+| payment_worker_service | 6015 |
 
 seed_service is a command-line job (`web-application-type: none`), so it has no HTTP port or gateway route. Infrastructure ports (Postgres, Redis, Kafka) stay unchanged.
 

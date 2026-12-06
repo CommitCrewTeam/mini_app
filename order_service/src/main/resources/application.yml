@@ -2,6 +2,13 @@ server:
   port: 6005
 
 spring:
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connectTimeout: 5000
+            readTimeout: 5000
   application:
     name: order_service
   kafka:
@@ -15,7 +22,10 @@ spring:
         request.timeout.ms: 5000
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    listener:
+      ack-mode: record
     consumer:
+      enable-auto-commit: false
       group-id: ${KAFKA_CONSUMER_GROUP:order_service}
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
@@ -28,15 +38,27 @@ spring:
       # exhausting servlet threads while Redis is slow or unavailable.
       timeout: ${REDIS_TIMEOUT:250ms}
       connect-timeout: ${REDIS_CONNECT_TIMEOUT:2s}
+  main:
+    web-application-type: reactive
+  batch:
+    job:
+      enabled: false
+    jdbc:
+      initialize-schema: always
   datasource:
-    url: jdbc:postgresql://localhost:5432/order_service
-    username: ecommerce_user
-    password: ecommerce_password
-  jpa:
-    hibernate:
-      ddl-auto: validate
-    open-in-view: false
+    url: ${JDBC_URL:jdbc:postgresql://localhost:5432/order_service}
+    username: ${DB_USER:ecommerce_user}
+    password: ${DB_PASSWORD:ecommerce_password}
+    hikari:
+      maximum-pool-size: 5
+  r2dbc:
+    url: ${R2DBC_URL:r2dbc:postgresql://localhost:5432/order_service}
+    username: ${DB_USER:ecommerce_user}
+    password: ${DB_PASSWORD:ecommerce_password}
   liquibase:
+    url: ${JDBC_URL:jdbc:postgresql://localhost:5432/order_service}
+    user: ${DB_USER:ecommerce_user}
+    password: ${DB_PASSWORD:ecommerce_password}
     change-log: classpath:db/changelog/db.changelog-master.yaml
 
 security:
@@ -45,6 +67,8 @@ security:
     secret: ${JWT_SECRET:mini-ecommerce-auth-dev-secret-key-change-me}
 
 app:
+  payment-order:
+    url: ${PAYMENT_ORDER_URL:http://localhost:6006}
   flash-sale:
     reservation:
       # Only used to calculate expiresAt in Redis. No Redis key TTL is set in Phase 03.
@@ -58,6 +82,6 @@ app:
   kafka:
     topics:
       order-placed: ${KAFKA_TOPIC_ORDER_PLACED:order.placed}
-      inventory-commands: ${KAFKA_TOPIC_INVENTORY_COMMANDS:inventory.commands}
-      saga-replies: ${KAFKA_TOPIC_SAGA_REPLIES:saga.replies}
-      payment-commands: ${KAFKA_TOPIC_PAYMENT_COMMANDS:payment.commands}
+      reserve-stock-command: ${KAFKA_TOPIC_RESERVE_STOCK_COMMAND:inventory.reserve_stock.command}
+      stock-reserved-event: ${KAFKA_TOPIC_STOCK_RESERVED_EVENT:inventory.reserve_stock.reply}
+      create-payment-command: ${KAFKA_TOPIC_CREATE_PAYMENT_COMMAND:payment_order.create_payment.command}

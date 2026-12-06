@@ -18,4 +18,4 @@ databaseChangeLog:
   - include:
       file: db/changelog/changes/009-create-account-balance.yaml
   - include:
-      file: db/changelog/changes/010-create-ledger-transaction.yaml
+      file: db/changelog/changes/010-account-saga.sql

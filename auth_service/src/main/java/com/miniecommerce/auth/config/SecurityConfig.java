@@ -35,7 +35,12 @@ public class SecurityConfig {
             auth ->
                 auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/**")
                     .permitAll()
+                    // Demo storefront customer picker: allow reading the customer list without login.
+                    .requestMatchers(HttpMethod.GET, "/api/v1/users")
+                    .permitAll()
                     .requestMatchers("/actuator/**")
+                    .permitAll()
+                    .requestMatchers("/internal/v1/accounts/**")
                     .permitAll()
                     .anyRequest()
                     .authenticated())

@@ -1,0 +1,46 @@
+server:
+  port: 6015
+spring:
+  application:
+    name: payment_worker_service
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: 5000
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    listener:
+      ack-mode: record
+    consumer:
+      enable-auto-commit: false
+      group-id: ${KAFKA_CONSUMER_GROUP:payment_worker_service}
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+  main:
+    web-application-type: reactive
+  r2dbc:
+    url: ${R2DBC_URL:r2dbc:postgresql://localhost:5432/payment_worker_service}
+    username: ${DB_USER:ecommerce_user}
+    password: ${DB_PASSWORD:ecommerce_password}
+  liquibase:
+    url: ${JDBC_URL:jdbc:postgresql://localhost:5432/payment_worker_service}
+    user: ${DB_USER:ecommerce_user}
+    password: ${DB_PASSWORD:ecommerce_password}
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+
+# Keep the existing database name to preserve payment attempts and idempotency records.
+# External partner integration is temporarily bypassed by SkippedPaymentPartnerAdapter.
+
+app:
+  transaction:
+    url: ${TRANSACTION_URL:http://localhost:6014}
+  kafka:
+    topics:
+      worker-command: ${KAFKA_TOPIC_PAYMENT_WORKER_COMMAND:payment_worker.execute_order.command}
+      worker-reply: ${KAFKA_TOPIC_PAYMENT_WORKER_REPLY:payment_worker.execute_order.reply}

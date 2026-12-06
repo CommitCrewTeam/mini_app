@@ -11,6 +11,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.MissingRequestValueException;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -60,6 +61,15 @@ public class GlobalExceptionHandler {
                 .status(ErrorCode.FORBIDDEN.getStatus())
                 .body(ApiResponse.error(String.valueOf(ErrorCode.FORBIDDEN.getStatus().value()),
                         "You do not have permission to perform this action"));
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ApiResponse<Void>> handleResponseStatus(ResponseStatusException ex) {
+        log.warn("HTTP error: " + ex.getMessage());
+        return ResponseEntity.status(ex.getStatusCode())
+                .headers(ex.getHeaders())
+                .body(ApiResponse.error(String.valueOf(ex.getStatusCode().value()),
+                        Optional.ofNullable(ex.getReason()).orElse("Request failed")));
     }
 
     @ExceptionHandler(Exception.class)

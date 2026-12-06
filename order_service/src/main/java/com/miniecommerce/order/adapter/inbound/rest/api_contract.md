@@ -2,7 +2,7 @@
 
 Service: `order_service`
 Base URL: `http://localhost:6005/api/v1/orders`
-Stack: Spring Web (servlet MVC) + OpenFeign + Spring Kafka
+Stack: Spring WebFlux + Spring Cloud OpenFeign + Spring Kafka
 
 All responses are wrapped in the shared `ApiResponse<T>` (from the `common` module):
 
@@ -205,7 +205,7 @@ active && stock >= quantity`. `subtotal = SUM(quantity * unitPrice)`, and
 
 If a `productId` does not resolve (unknown id or not parseable), the item
 responses with `null` name/detail, `active=false`, `stock=0`, `available=false`
-(`InventoryFeignAdapter` fills defaults); it is still included in the items list.
+(`PreviewOrderApplicationService` fills defaults); it is still included in the items list.
 
 ```json
 {
@@ -243,7 +243,24 @@ downstream services are reachable and return active rows.
 
 ## Domain rules (OrderAggregateRoot)
 
-- State machine: `PENDING --confirm()--> CONFIRMED`,
+- Payment tracking uses `orders.status`: `PENDING` (stock reservation pending) →
+  `AWAITING_PAYMENT` (publishing after stock reservation) → `PAYMENT_PROCESSING` →
+  `CONFIRMED` (payment succeeded) or `CANCELLED` (payment failed).
+  Stock-reserved handling inserts `inbox`, updates the order to `PAYMENT_PROCESSING`,
+  and inserts a JSON `PaymentCommand` into `order_outbox` in one DB transaction.
+  Any failure rolls back all three; duplicate `(consumer, event_id)` skips business processing.
+  `consumer` is a stable logical handler name shared across instances; `event_id` is the incoming
+  event UUID, preserved on redelivery. Kafka acknowledges only after the DB transaction commits.
+  A `REJECTED` stock reservation uses the same inbox transaction and changes only a `PENDING`
+  order to `CANCELLED`, without creating a payment command. Late rejection events do not
+  change orders already processing payment or in a terminal state.
+  The existing outbox job publishes to `payment_order.create_payment.command`, keyed by `orderId`, after commit.
+  Configure the topic in both services with `KAFKA_TOPIC_CREATE_PAYMENT_COMMAND`.
+  Payment-order consumes the command and persists it idempotently by `orderId`.
+  Order does not poll payment. Asynchronous completion requires a callback/event to update
+  the order's final status; that callback/event is not implemented yet.
+  Duplicate stock events and stale payment responses do not reset an order's state.
+- Manual domain transitions: `PENDING --confirm()--> CONFIRMED`,
   `PENDING --cancel()--> CANCELLED`, `CONFIRMED --cancel()--> CANCELLED`.
 - Invalid state transitions throw `AppException` with `ErrorCode.CONFLICT`
   (e.g. modifying items after `PENDING`, confirming without items, cancelling an
@@ -283,6 +300,38 @@ downstream services are reachable and return active rows.
   use a separate `OrderEntity`/`OrderItemEntity` in the persistence adapter.
 ## Inventory reservation update (2026-12-01)
 
-Order creation now writes transactional outbox messages for `order.placed` and `inventory.commands`; it no longer sends Kafka inside the order transaction. The response remains PENDING. `productId` must be a positive numeric Inventory `phone.id` string (for example `"1"`); the old `"p-1"` examples above are illustrative and are no longer valid inventory identifiers.
+Order creation now writes transactional outbox messages for `order.placed` and `inventory.reserve_stock.command`; it no longer sends Kafka inside the order transaction. The response remains PENDING. `productId` must be a positive numeric Inventory `phone.id` string (for example `"1"`); the old `"p-1"` examples above are illustrative and are no longer valid inventory identifiers.
 
 Inventory reserves asynchronously and deduplicates by order ID with Redis plus a durable database key. This does not deduplicate repeated HTTP POST requests. Inventory replies and subsequent order status transitions are not implemented in this slice. See `docs/order-saga-async-plan.md`, section 10, for delivery guarantees and tests.
+
+## Batch order import
+
+Base path: `/api/v1/orders/imports`.
+
+| Method | Path | Request | Success |
+|---|---|---|---|
+| POST | `/api/v1/orders/imports` | multipart `file` (`.csv`, max 20 MB) | 202, `data = importId` |
+| GET | `/api/v1/orders/imports?page=0&size=20` | — | 200, paged imports |
+| GET | `/api/v1/orders/imports/{importId}?page=0&size=20` | — | 200, header + draft rows |
+| POST | `/api/v1/orders/imports/{importId}/approve` | — | 202, `data = importId` |
+
+CSV header and columns:
+
+```csv
+accountId,productId,quantity,unitPrice,shippingFee
+6f2a8e9d-1e3a-4b2c-9d8f-0a1b2c3d4e5f,1,2,1000,20000
+```
+
+- One row is one single-item order. `accountId` must be an auth account UUID.
+- `productId` must be a positive numeric inventory `phone.id`.
+- `quantity > 0`, `unitPrice >= 0`, `shippingFee >= 0`.
+- The upload job validates the file into `order_batch_draft`; any bad row fails the
+  whole upload and the import becomes `UPLOAD_FAILED`.
+- Approval converts every draft into a `PENDING` order (`orders` + `order_items`,
+  `orders.batch_id = importId`) and appends `order.placed` / `inventory.reserve_stock.command`
+  outbox messages, so the regular asynchronous flow reserves stock and creates the
+  payment afterwards.
+- Import states: `UPLOAD_IN_PROGRESS`, `UPLOAD_FAILED`, `PENDING`,
+  `APPROVE_IN_PROGRESS`, `APPROVE_SUCCEEDED`, `APPROVE_FAILED`.
+- Draft states: `PENDING`, `APPROVED`, `FAILED`.
+

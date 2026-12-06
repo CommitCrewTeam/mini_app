@@ -1,2 +1,9 @@
 không viết intergration test , unit test khi chưa yêu cầu
 dự án học tập , liquibase k viết compentation script, sửa thẳng script cũ
+
+
+cái nào là event thì đưa vào domain/event,
+ cái nào là pojo thì tạo 1 file pojo(dùng trong app)  nhét vào ,
+  như source con inventory á,
+   cái nào dto thì đưa và adapter dto
+   (mấy cái trả về trả thằng domain/hoặc pojo về, dto trong dự án dùng  payload lên thôi nhé)

@@ -45,3 +45,35 @@ databaseChangeLog:
             tableName: phone
             columnNames: key
             constraintName: uk_phone_key
+
+  - changeSet:
+      id: 001-seed-demo-phones
+      author: codex
+      changes:
+        - sql:
+            sql: |
+              INSERT INTO phone (key, detail, active, stock, version)
+              SELECT 'demo-phone-' || lpad(n::text, 2, '0'),
+                     jsonb_build_object('name', 'Demo Phone ' || lpad(n::text, 2, '0'),
+                                        'price', 1000, 'currency', 'VND', 'condition', 'new'),
+                     true, 100, 0
+              FROM generate_series(1, 10) AS products(n)
+              ON CONFLICT (key) DO NOTHING;
+
+  - changeSet:
+      id: 001-update-demo-phones-stock-price
+      author: tuan
+      changes:
+        - sql:
+            sql: |
+              -- 5 sản phẩm: số lượng 100, giá 1000
+              UPDATE phone
+              SET stock = 100,
+                  detail = jsonb_set(detail, '{price}', '1000'::jsonb)
+              WHERE key IN ('demo-phone-01','demo-phone-02','demo-phone-03','demo-phone-04','demo-phone-05');
+
+              -- 5 sản phẩm: số lượng 1000, giá 10000
+              UPDATE phone
+              SET stock = 1000,
+                  detail = jsonb_set(detail, '{price}', '10000'::jsonb)
+              WHERE key IN ('demo-phone-06','demo-phone-07','demo-phone-08','demo-phone-09','demo-phone-10');

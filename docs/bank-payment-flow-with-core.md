@@ -1,3 +1,6 @@
+> Current implementation: see **10. Current implementation: balances and ledger in auth** below.
+> Earlier sequences describe the previous transaction-led flow or architectural alternatives.
+
 # Flow chuyển tiền: Transaction, Payment-order, Payment, Ledger, Account, Core
 
 Tài liệu này giả định mô hình sau, cần đối chiếu lại với hệ thống thật:
@@ -14,7 +17,7 @@ Tên service mỗi bank một kiểu. Điều cần chốt là ranh giới trác
 |---|---|---|
 | **transaction-service** | Nhận yêu cầu, validate, hạn mức, phí, điều phối: hold, tạo lệnh, nhận kết quả, post hoặc release | Không |
 | **payment-order** | Giữ lệnh thanh toán và state machine, trả "đã nhận" nhanh, là nguồn sự thật về trạng thái lệnh | Không |
-| **payment (executor)** | Làm việc với đối tác: build message, gửi NAPAS/SWIFT, nhận phản hồi, retry, timeout, đối soát | Không |
+| **payment (worker)** | Làm việc với đối tác: build message, gửi NAPAS/SWIFT, nhận phản hồi, retry, timeout, đối soát | Không |
 | **ledger-service** | Cổng duy nhất thay đổi tiền: hold, post, release, reverse; giữ journal bút toán; idempotency | Không (điều phối) |
 | **account-service** | Giữ balance (posted, held, available) | **Có** |
 | **core banking** | Sổ kế toán GL, sản phẩm phức tạp (vay, tiết kiệm, lãi), EOD; có thể là nguồn sự thật cho tài khoản truyền thống | Tùy vai trò |
@@ -31,7 +34,7 @@ sequenceDiagram
     participant L as Ledger
     participant A as Account
     participant PO as Payment-order
-    participant P as Payment (executor)
+    participant P as Payment (worker)
     participant N as NAPAS
     participant C as Core
 
@@ -131,11 +134,11 @@ Liên kết giữa các DB chỉ bằng id (`transaction_ref`, `ledger_hold_id`,
 |---|---|
 | `payment_order` | id, transaction_ref, idempotency_key UNIQUE, type, source_account, dest_bank, dest_account, dest_name, amount, fee, currency, status, route, failure_code, version, created_at, updated_at |
 | `payment_order_history` | order_id, from_status, to_status, reason, created_at |
-| `outbox`, `inbox` | Đẩy lệnh xuống executor, nhận kết quả |
+| `outbox`, `inbox` | Đẩy lệnh xuống worker, nhận kết quả |
 
 Trạng thái: `CREATED -> SUBMITTED -> SENT -> SUCCEEDED | FAILED | UNKNOWN -> (RECONCILED)`
 
-### payment (executor)
+### payment (worker)
 
 | Bảng | Nội dung |
 |---|---|
@@ -145,7 +148,7 @@ Trạng thái: `CREATED -> SUBMITTED -> SENT -> SUCCEEDED | FAILED | UNKNOWN -> 
 | `partner_config` | Endpoint, cutoff, route |
 | `outbox`, `inbox` | |
 
-Executor chỉ ghi vào bảng của mình, **không UPDATE trực tiếp** `payment_order`; kết quả báo về qua payment-order.
+Worker chỉ ghi vào bảng của mình, **không UPDATE trực tiếp** `payment_order`; kết quả báo về qua payment-order.
 
 ### ledger-service (gợi ý)
 
@@ -210,3 +213,100 @@ Mục 2 vẽ kiểu A. Cách nhận biết: account có API debit/credit chỉ l
 - Trạng thái treo (`UNKNOWN`) là chuyện bình thường, thiết kế sẵn.
 - Có đối soát nội bộ (Transaction với Ledger), đối soát ledger với account và core, và đối soát cuối ngày với NAPAS/đối tác.
 - Hệ thống nhỏ có thể gộp: một monolith module tách rõ, giữ hai bảng riêng cho order và attempt để tách dần.
+
+
+## 10. Current implementation: balances and ledger in auth
+
+Sections 1-9 above describe the earlier conceptual design. The running service flow is now:
+
+```mermaid
+sequenceDiagram
+    participant O as order_service
+    participant P as payment_order_service
+    participant T as transaction_service
+    participant A as auth_service
+    participant E as payment_worker_service
+    participant B as Partner
+    O->>P: Submit payment / poll
+    P->>T: Create transaction / poll
+    T->>A: HTTP HOLD
+    A->>A: Lock hold and balances; increase held_amount; commit
+    A-->>T: HOLD result
+    T-->>P: HELD
+    P->>E: Execute / poll
+    E->>B: Pay / query result
+    B-->>E: Result
+    E-->>P: SUCCEEDED / FAILED / UNKNOWN
+    alt Partner success
+        P->>T: POST
+        T->>A: HTTP POST
+        A->>A: One DB transaction: lock, debit/credit balances, insert journal pair, commit
+        A-->>T: Success + ledgerTxnId
+        T-->>P: SUCCEEDED
+    else Partner failure
+        P->>T: RELEASE
+        T->>A: HTTP RELEASE
+        A->>A: Lock, reduce held_amount, commit
+        A-->>T: Success
+        T-->>P: FAILED
+    else Unknown result
+        Note over P,A: Keep held funds while worker queries partner
+    end
+    P-->>O: Payment status
+```
+
+### Storage and transaction boundary
+
+The separate ledger module, HTTP route and database provisioning have been removed.
+Auth owns `account_balance`, `ledger_hold`, `ledger_operation`, `ledger_transaction`
+and `account_inbox` in the same PostgreSQL database. `account_hold` is not used.
+Ledger inbox/outbox and account outbox are unnecessary for this synchronous path;
+`account_inbox` stores the command fingerprint and committed response for retries.
+
+`AccountBalanceService.executeBalanceCommand` runs under Spring `@Transactional`:
+
+1. Deduplicate by message ID and operation key; return the original response on retry.
+2. Lock the matching `ledger_hold` with `SELECT ... FOR UPDATE` and check its payload/state.
+3. Lock source and settlement rows in `account_balance` with `ORDER BY account_id FOR UPDATE`.
+4. HOLD changes only reserved funds. RELEASE frees them without changing booked balance.
+5. POST reduces source balance/reserved funds, increases settlement balance, and inserts
+   equal DEBIT/CREDIT rows under one journal transaction ID.
+6. Store the operation, final hold state and retry response, then commit before returning HTTP.
+
+Journal writes require the caller's transaction (`Propagation.MANDATORY`). Any DB or
+journal failure rolls back all balance, journal, hold and idempotency changes together.
+The hold lock prevents simultaneous POST and RELEASE from both winning. Account locks
+serialize concurrent payments against available funds. Retry after a lost HTTP response
+returns the same journal ID without debiting or inserting journal rows twice.
+
+Opening balance import now writes its existing single-account IMPORT journal entry in
+the batch chunk transaction alongside the new balance. Only payment transfers use the
+paired DEBIT/CREDIT posting; opening import semantics are unchanged. No Kafka event is
+needed for either balance import or payment settlement.
+
+### HTTP and configuration
+
+All money commands go directly from transaction to auth synchronously. The outer
+order/payment orchestration still uses durable workers and polling.
+
+| Method | Auth path | Body |
+| --- | --- | --- |
+| POST | /internal/v1/accounts/holds | AccountCommand with action HOLD |
+| POST | /internal/v1/accounts/holds/{id}/post | AccountCommand with action POST |
+| POST | /internal/v1/accounts/holds/{id}/release | AccountCommand with action RELEASE |
+
+Use `Idempotency-Key: orderId:hold`, `orderId:post` or `orderId:release`.
+These internal demo endpoints do not require JWT or PreAuthorize. A committed result
+returns HTTP 200 with `AccountReply`; business rejection has `succeeded=false` and a
+failure code. POST success includes `ledgerTxnId`. Transaction retains POST/RELEASE
+pending on rejection for investigation instead of treating a paid partner result as failed.
+
+Transaction needs `AUTH_URL` (default `http://localhost:6003`) and
+`TRANSACTION_SETTLEMENT_ACCOUNT`. The settlement account is stored with the transaction
+so configuration changes cannot redirect an existing payment. No ledger URL/token,
+separate ledger process, or account command/reply Kafka topics are needed.
+
+Per `docs/promts/rule.txt`, the existing auth Liquibase script was edited directly.
+Use a development schema matching that script. This code change does not migrate data
+from an existing ledger database, reset databases, or alter running database schemas.
+Order confirmation, stock commit/release and fulfillment remain separate work.

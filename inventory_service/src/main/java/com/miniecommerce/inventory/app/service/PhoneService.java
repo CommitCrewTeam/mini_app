@@ -1,5 +1,6 @@
 package com.miniecommerce.inventory.app.service;
 
+import com.miniecommerce.common.anotation.flow.FlowStep;
 import com.miniecommerce.inventory.app.port.inbound.phone.PhoneUseCase;
 import com.miniecommerce.inventory.app.port.outbound.phone.PhoneRepositoryPort;
 import com.miniecommerce.inventory.domain.Phone;
@@ -35,6 +36,9 @@ public class PhoneService implements PhoneUseCase {
     }
 
     @Override
+    @FlowStep(
+      flow = "preview-order",
+      id = "inventory.preview-items")
     public Flux<Phone> getItemsForOrderPreview(List<Long> ids) {
         return phoneRepository.findByIds(ids);
     }

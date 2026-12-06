@@ -11,6 +11,10 @@ defaults:
 
 topics:
   - name: order.placed
-  - name: inventory.commands
-
+  - name: inventory.reserve_stock.command
+  - name: inventory.reserve_stock.reply
+  - name: payment_order.create_payment.command
+  - name: payment_order.create_payment.reply
+  - name: payment_worker.execute_order.command
+  - name: payment_worker.execute_order.reply
 

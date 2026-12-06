@@ -39,8 +39,3 @@ security:
     access-token-ttl: 15m
   refresh-token:
     ttl: 7d
-
-bootstrap:
-  super-admin:
-    username: superadmin
-    password: strongpass

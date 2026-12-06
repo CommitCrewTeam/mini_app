@@ -13,6 +13,7 @@ spring:
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:
+      client-id: notification-${server.port}
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
@@ -31,3 +32,10 @@ app:
   kafka:
     topics:
       order-placed: ${KAFKA_TOPIC_ORDER_PLACED:order.placed}
+
+# Show group joins, partition assignments and revocations in each instance's console.
+logging:
+  level:
+    org.apache.kafka.clients.consumer.internals.ConsumerCoordinator: DEBUG
+    org.apache.kafka.clients.consumer.internals.AbstractCoordinator: DEBUG
+    org.springframework.kafka.listener.KafkaMessageListenerContainer: INFO
