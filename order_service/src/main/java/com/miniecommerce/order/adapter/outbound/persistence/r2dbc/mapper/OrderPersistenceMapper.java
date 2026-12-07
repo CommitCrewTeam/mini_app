@@ -20,7 +20,7 @@ public interface OrderPersistenceMapper {
         LocalDateTime.ofInstant(order.getUpdatedAt(), ZoneOffset.UTC));
   }
 
-  default OrderItemEntity toEntity(String orderId, OrderItem item) {
+  default OrderItemEntity toEntity(Long orderId, OrderItem item) {
     return new OrderItemEntity(null, orderId, item.getProductId(), item.getQuantity(),
         item.getUnitPrice().getAmount());
   }

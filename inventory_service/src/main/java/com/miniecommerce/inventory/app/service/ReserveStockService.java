@@ -64,14 +64,18 @@ public class ReserveStockService {
   }
 
   @FlowStep(
-      flow = "place-order",
+      flow = "place_order",
       id = "inventory.reserve",
-      next = {@FlowNext(
-          step = "order.prepare-payment",
-          via = FlowTransport.KAFKA,
-          when = "Reservation status is RESERVED; inventory listener publishes StockReservedEvent"),
-          @FlowNext(step = "order.reject-stock", via = FlowTransport.KAFKA,
-              when = "Reservation status is REJECTED; inventory listener publishes StockReservedEvent")})
+      next = {
+        @FlowNext(
+            step = "order.prepare_payment",
+            via = FlowTransport.HTTP,
+            when = "Reservation status is RESERVED; returned in the HTTP response"),
+        @FlowNext(
+            step = "order.reject_stock",
+            via = FlowTransport.HTTP,
+            when = "Reservation status is REJECTED; returned in the HTTP response")
+      })
   public Mono<String> reserve(ReserveStockCommand command) {
     return Mono.defer(
             () -> {

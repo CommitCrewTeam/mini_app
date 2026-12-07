@@ -38,7 +38,7 @@ class CreatePaymentCommandListenerTest {
     when(manager.commit(tx)).thenReturn(Mono.empty());
     when(manager.rollback(tx)).thenReturn(Mono.empty());
     listener = new CreatePaymentCommandListener(mapper, validator, payments, inbox,
-        TransactionalOperator.create(manager), outbox, "payment_worker.execute_order.command");
+        TransactionalOperator.create(manager), outbox, "payment_worker_execute_order_command");
   }
 
   void handle() throws Exception {
@@ -53,7 +53,7 @@ class CreatePaymentCommandListenerTest {
     var order = inOrder(inbox, payments, outbox, manager);
     order.verify(inbox).insertIfAbsent("payment-order.create-payment", eventId);
     order.verify(payments).createPaymentOrder(command);
-    order.verify(outbox).append(anyString(), eq("order-1"), eq("payment_worker.execute_order.command"),
+    order.verify(outbox).append(anyString(), eq("order-1"), eq("payment_worker_execute_order_command"),
         eq("StartPaymentCommand"), eq(mapper.writeValueAsString(command)));
     order.verify(manager).commit(tx);
     verify(manager, never()).rollback(any());

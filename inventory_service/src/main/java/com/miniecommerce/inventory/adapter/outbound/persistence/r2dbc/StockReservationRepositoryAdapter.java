@@ -2,8 +2,10 @@ package com.miniecommerce.inventory.adapter.outbound.persistence.r2dbc;
 
 import com.miniecommerce.inventory.adapter.outbound.persistence.r2dbc.mapper.StockReservationPersistenceMapper;
 import com.miniecommerce.inventory.app.port.outbound.stock.StockReservationRepositoryPort;
+import com.miniecommerce.inventory.domain.InventoryFlowPojo.ReservationItem;
 import com.miniecommerce.inventory.domain.StockReservation;
 import org.springframework.stereotype.Repository;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 @Repository
@@ -51,5 +53,23 @@ public class StockReservationRepositoryAdapter implements StockReservationReposi
   @Override
   public Mono<Void> updateStatus(String orderId, String status) {
     return reservations.updateStatus(orderId, status);
+  }
+
+  @Override
+  public Mono<Boolean> transitionStatus(String orderId, String expectedStatus, String nextStatus) {
+    return reservations.updateStatusIf(orderId, expectedStatus, nextStatus)
+        .map(updated -> updated != null && updated > 0);
+  }
+
+  @Override
+  public Flux<ReservationItem> findItems(String orderId) {
+    return reservations
+        .findItems(orderId)
+        .map(item -> new ReservationItem(item.phoneId(), item.quantity()));
+  }
+
+  @Override
+  public Mono<Boolean> restockPhone(long phoneId, int quantity) {
+    return phones.restock(phoneId, quantity).map(updated -> updated != null && updated > 0);
   }
 }

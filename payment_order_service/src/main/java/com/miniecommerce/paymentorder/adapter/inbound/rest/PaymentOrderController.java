@@ -24,7 +24,7 @@ public class PaymentOrderController {
   }
 
   @GetMapping("/{id}")
-  public Mono<PaymentView> findByOrderId(@PathVariable String id) {
+  public Mono<PaymentView> findByOrderId(@PathVariable Long id) {
     return service
         .findByOrderId(id)
         .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND)));

@@ -17,15 +17,15 @@ public class PaymentOrderWorkflowService implements PaymentOrderUseCase {
     this.paymentOrderRepository = paymentOrderRepository;
   }
 
-  @FlowStep(flow = "place-order", id = "payment-order.create")
+  @FlowStep(flow = "place_order", id = "payment_order.create")
   public Mono<PaymentView> createPaymentOrder(PaymentCommand command) {
     return paymentOrderRepository
         .createIfAbsent(command, PaymentStatus.PENDING)
         .map(PaymentOrderRecord::toPaymentView);
   }
 
-  @FlowStep(flow = "place-order", id = "payment-order.find")
-  public Mono<PaymentView> findByOrderId(String orderId) {
+  @FlowStep(flow = "place_order", id = "payment_order.find")
+  public Mono<PaymentView> findByOrderId(Long orderId) {
     return paymentOrderRepository.findByOrderId(orderId).map(PaymentOrderRecord::toPaymentView);
   }
 }

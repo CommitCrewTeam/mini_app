@@ -6,5 +6,5 @@ import reactor.core.publisher.Mono;
 public interface PaymentOrderUseCase {
   Mono<PaymentView> createPaymentOrder(PaymentCommand command);
 
-  Mono<PaymentView> findByOrderId(String id);
+  Mono<PaymentView> findByOrderId(Long id);
 }

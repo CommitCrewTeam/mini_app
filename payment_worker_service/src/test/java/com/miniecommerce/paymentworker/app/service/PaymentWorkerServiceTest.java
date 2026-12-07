@@ -36,7 +36,7 @@ class PaymentWorkerServiceTest {
     when(repository.transition(anyString(), any(), anyLong(), any(), nullable(String.class), nullable(String.class))).thenReturn(Mono.just(true));
     when(outbox.append(anyString(), anyString(), anyString(), anyString(), anyString(), anyLong())).thenReturn(Mono.empty());
     service = new PaymentWorkerService(repository, partner, transaction, outbox,
-        TransactionalOperator.create(manager), new ObjectMapper(), "payment_worker.execute_order.reply");
+        TransactionalOperator.create(manager), new ObjectMapper(), "payment_worker_execute_order_reply");
   }
   PaymentAttemptRecord attempt(PaymentStatus status) {
     return new PaymentAttemptRecord(command, status, "hold-1", null);
@@ -90,7 +90,7 @@ class PaymentWorkerServiceTest {
     StepVerifier.create(service.processNextPaymentStep(attempt(pending))).verifyComplete();
     var calls = inOrder(repository, outbox, manager);
     calls.verify(repository).transition("order-1", pending, 0L, result, "hold-1", "ledger-1");
-    calls.verify(outbox).append(anyString(), eq("order-1"), eq("payment_worker.execute_order.reply"), eq("PaymentStatusChanged"), contains(result.name()), eq(1L));
+    calls.verify(outbox).append(anyString(), eq("order-1"), eq("payment_worker_execute_order_reply"), eq("PaymentStatusChanged"), contains(result.name()), eq(1L));
     calls.verify(manager).commit(tx);
   }
   @Test void replyWriteFailureRollsBackTerminalState() {

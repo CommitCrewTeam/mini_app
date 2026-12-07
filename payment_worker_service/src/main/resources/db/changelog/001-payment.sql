@@ -13,8 +13,8 @@ CREATE TABLE payment_attempt (
  created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
  updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
-CREATE INDEX idx_payment_attempt_pending ON payment_attempt(updated_at) WHERE status NOT IN ('SUCCEEDED','FAILED');
-CREATE INDEX idx_payment_attempt_due ON payment_attempt(next_check_at) WHERE status NOT IN ('SUCCEEDED','FAILED');
+CREATE INDEX idx_payment_attempt_pending ON payment_attempt(updated_at) WHERE status NOT IN ('SUCCEEDED','REVERSED','REFUNDED','FAILED');
+CREATE INDEX idx_payment_attempt_due ON payment_attempt(next_check_at) WHERE status NOT IN ('SUCCEEDED','REVERSED','REFUNDED','FAILED');
 
 CREATE TABLE payment_worker_outbox (
     id varchar(64) PRIMARY KEY,

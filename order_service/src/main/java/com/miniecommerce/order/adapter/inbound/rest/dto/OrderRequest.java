@@ -7,7 +7,7 @@ import java.util.List;
 
 /** accountId is the auth account selected for this order's payment. */
 public record OrderRequest(
-        @JsonAlias({"account_id", "customerId"}) @NotBlank String accountId,
+        @JsonAlias({"account_id", "customerId"}) @NotNull @Positive Long accountId,
         @PositiveOrZero long shippingFee,
         @NotEmpty List<@NotNull @Valid OrderItemRequest> items) {
     public record OrderItemRequest(@NotBlank String productId, @Positive int quantity,

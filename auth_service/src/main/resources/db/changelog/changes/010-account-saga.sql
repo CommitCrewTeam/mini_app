@@ -39,7 +39,7 @@ CREATE TABLE ledger_transaction (
     account_id uuid NOT NULL,
     direction varchar(6) NOT NULL CHECK (direction IN ('DEBIT','CREDIT')),
     amount bigint NOT NULL CHECK (amount > 0),
-    currency char(3) NOT NULL,
+    currency varchar(3) NOT NULL,
     balance_after bigint NOT NULL,
     type varchar(30) NOT NULL,
     idempotency_key varchar(100) NOT NULL,

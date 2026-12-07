@@ -55,10 +55,10 @@ public class PaymentOrderOutboxPublishingJob {
 
   private ProducerRecord<String, String> toKafkaRecord(OutboxMessage message) {
     var record = new ProducerRecord<String, String>(message.topic(), message.messageKey(), message.payload());
-    record.headers().add("message_id", message.id().getBytes(StandardCharsets.UTF_8));
+    record.headers().add("message_id", String.valueOf(message.id()).getBytes(StandardCharsets.UTF_8));
     record.headers().add("event_type", message.eventType().getBytes(StandardCharsets.UTF_8));
     record.headers().add("aggregate_type", message.aggregateType().getBytes(StandardCharsets.UTF_8));
-    record.headers().add("aggregate_id", message.aggregateId().getBytes(StandardCharsets.UTF_8));
+    record.headers().add("aggregate_id", String.valueOf(message.aggregateId()).getBytes(StandardCharsets.UTF_8));
     return record;
   }
 }

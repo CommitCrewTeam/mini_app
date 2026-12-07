@@ -23,7 +23,7 @@ class PaymentOrderOutboxPublishingJobTest {
   final PaymentOrderOutboxRepositoryPort outbox = mock(PaymentOrderOutboxRepositoryPort.class);
   final KafkaTemplate<String, String> kafka = mock(KafkaTemplate.class);
   final OutboxMessage message = new OutboxMessage("stable-id", "order-1", "PaymentOrder", "order-1",
-      "StartPaymentCommand", "payment_worker.execute_order.command", "{}");
+      "StartPaymentCommand", "payment_worker_execute_order_command", "{}");
   PaymentOrderOutboxPublishingJob job;
 
   @BeforeEach void setup() {
@@ -41,7 +41,7 @@ class PaymentOrderOutboxPublishingJobTest {
     when(kafka.send(any(ProducerRecord.class))).thenAnswer(invocation -> {
       ProducerRecord<String, String> record = invocation.getArgument(0);
       assertEquals("order-1", record.key());
-      assertEquals("payment_worker.execute_order.command", record.topic());
+      assertEquals("payment_worker_execute_order_command", record.topic());
       assertEquals("stable-id", new String(record.headers().lastHeader("message_id").value(), StandardCharsets.UTF_8));
       assertEquals("{}", record.value());
       verify(outbox, never()).markPublished(anyString());

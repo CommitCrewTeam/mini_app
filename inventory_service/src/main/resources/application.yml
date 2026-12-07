@@ -8,23 +8,6 @@ spring:
     config:
       username: ${CONFIG_USER:config}
       password: ${CONFIG_PASSWORD:config-dev-password}
-  kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
-    consumer:
-      group-id: ${KAFKA_CONSUMER_GROUP:inventory_service}
-      enable-auto-commit: false
-      auto-offset-reset: earliest
-      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      max-poll-records: 10
-    producer:
-      acks: all
-      key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.apache.kafka.common.serialization.StringSerializer
-      properties:
-        enable.idempotence: true
-    listener:
-      ack-mode: record
   batch:
     job:
       enabled: false
@@ -59,10 +42,6 @@ security:
     secret: ${JWT_SECRET:mini-ecommerce-auth-dev-secret-key-change-me}
 
 app:
-  kafka:
-    topics:
-      reserve-stock-command: ${KAFKA_TOPIC_RESERVE_STOCK_COMMAND:inventory.reserve_stock.command}
-      stock-reserved-event: ${KAFKA_TOPIC_STOCK_RESERVED_EVENT:inventory.reserve_stock.reply}
   phone-import:
     directory: ${PHONE_IMPORT_DIRECTORY:./data/phone-imports}
     max-bytes: ${PHONE_IMPORT_MAX_BYTES:20971520}

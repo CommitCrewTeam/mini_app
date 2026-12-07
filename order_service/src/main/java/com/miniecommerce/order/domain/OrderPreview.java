@@ -3,7 +3,7 @@ package com.miniecommerce.order.domain;
 import java.util.List;
 
 public record OrderPreview(
-        String customerId,
+        Long customerId,
         List<PreviewItem> items,
         List<ShippingOption> shippingOptions,
         List<PaymentOption> paymentOptions,

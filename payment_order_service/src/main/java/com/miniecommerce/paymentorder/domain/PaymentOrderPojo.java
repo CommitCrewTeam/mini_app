@@ -4,8 +4,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.Size;
-import java.util.UUID;
 
 /** Shared data carriers for the payment order flow. */
 public final class PaymentOrderPojo {
@@ -13,8 +11,8 @@ public final class PaymentOrderPojo {
 
     /** Stable order reference is the idempotency key at every hop; amounts are minor units. */
     public record PaymentCommand(
-            @NotBlank @Size(max = 64) String orderId,
-            @NotNull UUID sourceAccount,
+            @NotNull Long orderId,
+            @NotNull Long sourceAccountId,
             @Positive long amount,
             @Pattern(regexp = "[A-Z]{3}") @NotNull String currency) { }
 
@@ -28,8 +26,8 @@ public final class PaymentOrderPojo {
     }
 
     public record PaymentView(
-            String id, PaymentStatus status, String ledgerHoldId, String ledgerTxnId, long sagaVersion, String sagaState) {
-        public PaymentView(String id, PaymentStatus status, String ledgerHoldId, String ledgerTxnId) {
+            Long id, PaymentStatus status, String ledgerHoldId, String ledgerTxnId, long sagaVersion, String sagaState) {
+        public PaymentView(Long id, PaymentStatus status, String ledgerHoldId, String ledgerTxnId) {
             this(id, status, ledgerHoldId, ledgerTxnId, 0, null);
         }
     }

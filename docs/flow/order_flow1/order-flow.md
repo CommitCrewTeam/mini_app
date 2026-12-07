@@ -1,5 +1,7 @@
 # Luồng Order hiện tại (vẽ lại theo source)
 
+> ⚠️ **Đã lỗi thời một phần.** Xem [place-order-full-flow.md](place-order-full-flow.md) (snapshot 2026-12-07) để có flow hiện tại: inventory publish cả `REJECTED`, payment_order/transaction không còn polling job, order_service không còn bảng `order_payment`.
+
 Đối chiếu source ngày **2026-12-03**. Port là giá trị mặc định trong `application.yml`, có thể override bằng biến môi trường.
 
 > **Tóm tắt 1 dòng:** `POST /api/v1/orders` chỉ tạo đơn `PENDING` + ghi outbox rồi trả về ngay. Tồn kho và thanh toán chạy tiếp bất đồng bộ qua Kafka và các job polling. Hiện **order chưa bao giờ tự chuyển sang `CONFIRMED`/`CANCELLED`**.

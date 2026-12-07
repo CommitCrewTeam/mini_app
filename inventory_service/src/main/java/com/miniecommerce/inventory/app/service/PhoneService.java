@@ -37,8 +37,8 @@ public class PhoneService implements PhoneUseCase {
 
     @Override
     @FlowStep(
-      flow = "preview-order",
-      id = "inventory.preview-items")
+      flow = "preview_order",
+      id = "inventory.preview_items")
     public Flux<Phone> getItemsForOrderPreview(List<Long> ids) {
         return phoneRepository.findByIds(ids);
     }

@@ -81,7 +81,6 @@ app:
     url: ${PAYMENT_URL:http://localhost:6006}
   kafka:
     topics:
-      order-placed: ${KAFKA_TOPIC_ORDER_PLACED:order.placed}
-      reserve-stock-command: ${KAFKA_TOPIC_RESERVE_STOCK_COMMAND:inventory.reserve_stock.command}
-      stock-reserved-event: ${KAFKA_TOPIC_STOCK_RESERVED_EVENT:inventory.reserve_stock.reply}
+      order-placed: ${KAFKA_TOPIC_ORDER_PLACED:notification.order_placed.command}
       create-payment-command: ${KAFKA_TOPIC_CREATE_PAYMENT_COMMAND:payment_order.create_payment.command}
+      order-payment-result: ${KAFKA_TOPIC_ORDER_PAYMENT_RESULT:order.payment_result.reply}

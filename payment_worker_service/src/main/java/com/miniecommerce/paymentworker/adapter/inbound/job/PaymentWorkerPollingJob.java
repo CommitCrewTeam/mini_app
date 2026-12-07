@@ -29,10 +29,10 @@ public class PaymentWorkerPollingJob {
   @Scheduled(
       fixedDelayString = "${app.payment-worker.poll-delay-ms:${app.worker.delay-ms:1000}}")
   @FlowStep(
-      flow = "place-order",
-      id = "worker.poll",
+      flow = "place_order",
+      id = "payment_worker.poll",
       next = {
-          @FlowNext(step = "worker.process", via = FlowTransport.LOCAL, when = "For each unfinished attempt")
+          @FlowNext(step = "payment_worker.process", via = FlowTransport.LOCAL, when = "For each unfinished attempt")
       })
   public Mono<Void> processUnfinishedPaymentAttempts() {
     return Mono.defer(

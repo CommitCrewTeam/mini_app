@@ -25,13 +25,13 @@ public class OrderPersistenceAdapter implements OrderPersistencePort {
   @Override
   public Mono<OrderAggregateRoot> save(OrderAggregateRoot order) {
     return orders.insert(mapper.toEntity(order))
-        .thenMany(Flux.fromIterable(order.getItems())
-            .concatMap(item -> items.save(mapper.toEntity(order.getId(), item))))
-        .then(Mono.just(order));
+        .flatMap(saved -> Flux.fromIterable(order.getItems())
+            .concatMap(item -> items.save(mapper.toEntity(saved.id(), item)))
+            .then(Mono.fromSupplier(() -> mapper.toDomain(saved, order.getItems()))));
   }
 
   @Override
-  public Mono<OrderAggregateRoot> findById(String id) {
+  public Mono<OrderAggregateRoot> findById(Long id) {
     return orders.findById(id)
         .flatMap(row -> items.findByOrderIdOrderById(id)
             .map(mapper::toDomain)
@@ -39,7 +39,7 @@ public class OrderPersistenceAdapter implements OrderPersistencePort {
             .map(orderItems -> mapper.toDomain(row, orderItems)));
   }
   @Override
-  public Mono<Long> updateStatusIfIn(String id, OrderStatus status, List<OrderStatus> previousStatuses) {
+  public Mono<Long> updateStatusIfIn(Long id, OrderStatus status, List<OrderStatus> previousStatuses) {
     return orders.updateStatusIfIn(id, status.name(), previousStatuses.stream().map(Enum::name).toList());
   }
 }

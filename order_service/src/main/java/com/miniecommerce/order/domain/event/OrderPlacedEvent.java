@@ -6,8 +6,8 @@ import java.util.List;
 
 public record OrderPlacedEvent(
         String eventId,
-        String orderId,
-        String customerId,
+        Long orderId,
+        Long customerId,
         List<Item> items,
         long shippingFee,
         long totalAmount,

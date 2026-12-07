@@ -7,7 +7,6 @@ import com.miniecommerce.order.app.port.outbound.persistence.BlockingOrderBatchI
 import com.miniecommerce.order.domain.OrderBatchDraft;
 import com.miniecommerce.order.domain.enums.OrderBatchDraftStatus;
 import java.nio.file.Path;
-import java.util.UUID;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobExecutionListener;
@@ -122,10 +121,11 @@ public class SpringBatchOrderBatchImportJob {
                 throw new AppException(ErrorCode.BAD_REQUEST,
                         "Row " + row.rowNumber() + ": " + row.errorMessage());
             }
-            String accountId = row.accountId().trim();
+            String accountIdText = row.accountId().trim();
             String productId = row.productId().trim();
             try {
-                UUID.fromString(accountId);
+                Long accountId = Long.valueOf(accountIdText);
+                if (accountId <= 0) throw new NumberFormatException();
                 long phoneId = Long.parseLong(productId);
                 if (phoneId <= 0) throw new NumberFormatException();
                 int quantity = Integer.parseInt(row.quantity().trim());

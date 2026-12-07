@@ -1,8 +1,8 @@
 --liquibase formatted sql
 --changeset codex:001-payment_order
 CREATE TABLE payment_order (
- id varchar(64) PRIMARY KEY,
- source_account uuid NOT NULL,
+ id bigint PRIMARY KEY,
+ source_account_id bigint NOT NULL,
  amount bigint NOT NULL CHECK (amount > 0),
  currency varchar(3) NOT NULL,
  status varchar(32) NOT NULL,
@@ -17,13 +17,13 @@ CREATE INDEX idx_payment_order_pending ON payment_order(updated_at) WHERE status
 
 CREATE TABLE inbox (
     consumer varchar(100) NOT NULL,
-    event_id uuid NOT NULL,
+    event_id bigint NOT NULL,
     processed_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (consumer, event_id)
 );
 
 COMMENT ON TABLE inbox IS 'Consumer deduplication; inserted in the same transaction as payment_order before acknowledging Kafka.';
-COMMENT ON COLUMN inbox.event_id IS 'Stable UUID from the order outbox message_id Kafka header; preserved on redelivery.';
+COMMENT ON COLUMN inbox.event_id IS 'Deterministic business idempotency key (e.g. orderId).';
 
 CREATE TABLE IF NOT EXISTS payment_methods (
     id bigserial PRIMARY KEY,
@@ -33,8 +33,8 @@ CREATE TABLE IF NOT EXISTS payment_methods (
 );
 
 CREATE TABLE payment_order_outbox (
-    id varchar(64) PRIMARY KEY,
-    aggregate_id varchar(64) NOT NULL,
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    aggregate_id bigint NOT NULL,
     aggregate_type varchar(100) NOT NULL,
     topic varchar(255) NOT NULL,
     message_key varchar(255) NOT NULL,
