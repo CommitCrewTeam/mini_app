@@ -9,7 +9,7 @@ CREATE TABLE inbox (
 
 COMMENT ON TABLE inbox IS 'Dùng chung cho các consumer trong service; mỗi consumer chỉ ghi hiệu ứng nghiệp vụ một lần cho cùng event. Ghi inbox, nghiệp vụ và outbox trong cùng transaction; commit xong mới ACK broker.';
 COMMENT ON COLUMN inbox.consumer IS 'Tên logic của handler/consumer, dùng chung giữa các instance; không phải ID pod. Mỗi consumer có thể xử lý độc lập cùng một event.';
-COMMENT ON COLUMN inbox.event_id IS 'UUID của event nhận được; giữ nguyên khi retry hoặc broker giao lại, không tạo ID mới tại consumer.';
+COMMENT ON COLUMN inbox.event_id IS 'Numeric deduplication key; order.payment_result uses orderId, stable across retries.';
 COMMENT ON COLUMN inbox.processed_at IS 'Thời điểm ghi dấu xử lý; bản ghi chỉ có hiệu lực khi transaction commit. Nghiệp vụ lỗi thì inbox cũng rollback.';
 
 CREATE TABLE order_outbox (
