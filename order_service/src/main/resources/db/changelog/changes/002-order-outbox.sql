@@ -2,7 +2,7 @@
 --changeset codex:002-order-outbox
 CREATE TABLE inbox (
     consumer varchar(100) NOT NULL,
-    event_id uuid NOT NULL,
+    event_id bigint NOT NULL,
     processed_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (consumer, event_id)
 );

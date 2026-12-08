@@ -1,12 +1,13 @@
 package com.miniecommerce.order.adapter.outbound.persistence.r2dbc;
 
+import com.miniecommerce.order.adapter.outbound.persistence.r2dbc.entity.InboxEntity;
 import org.springframework.data.r2dbc.repository.Modifying;
 import org.springframework.data.r2dbc.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 import reactor.core.publisher.Mono;
 
-public interface OrderInboxReactiveRepository extends Repository<Object, Long> {
+public interface OrderInboxReactiveRepository extends Repository<InboxEntity, Long> {
 
   @Modifying
   @Query("""
