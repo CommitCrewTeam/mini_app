@@ -10,11 +10,12 @@ defaults:
     min.insync.replicas: 1
 
 topics:
-  - name: order.placed
-  - name: inventory.reserve_stock.command
-  - name: inventory.reserve_stock.reply
+  - name: notification.order_placed.command
   - name: payment_order.create_payment.command
+  # Legacy topic kept for compatibility; no current producer/consumer.
   - name: payment_order.create_payment.reply
   - name: payment_worker.execute_order.command
+    partitions: 3
   - name: payment_worker.execute_order.reply
-
+    partitions: 3
+  - name: order.payment_result.reply

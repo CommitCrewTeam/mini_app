@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 public record OrderPreviewResponse(
-        String customerId,
+        Long customerId,
         List<PreviewItemResponse> items,
         List<ShippingOptionResponse> shippingOptions,
         List<PaymentOptionResponse> paymentOptions,

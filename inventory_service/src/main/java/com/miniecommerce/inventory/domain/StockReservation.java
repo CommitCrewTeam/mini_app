@@ -7,4 +7,6 @@ public record StockReservation(
   public static final String PROCESSING = "PROCESSING";
   public static final String RESERVED = "RESERVED";
   public static final String REJECTED = "REJECTED";
+  public static final String COMMITTED = "COMMITTED";
+  public static final String RELEASED = "RELEASED";
 }

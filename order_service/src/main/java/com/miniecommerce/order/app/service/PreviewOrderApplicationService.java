@@ -41,12 +41,12 @@ public class PreviewOrderApplicationService implements PreviewOrderUseCase {
 
     @Override
     @FlowStep(
-      flow = "preview-order",
+      flow = "preview_order",
       id = "order.preview",
       next = {
-          @FlowNext(step = "inventory.preview-items", via = FlowTransport.HTTP, when = "Concurrent lookup"),
-          @FlowNext(step = "shipping.active-methods", via = FlowTransport.HTTP, when = "Concurrent lookup"),
-          @FlowNext(step = "payment-order.active-methods", via = FlowTransport.HTTP, when = "Concurrent lookup")
+          @FlowNext(step = "inventory.preview_items", via = FlowTransport.HTTP, when = "Concurrent lookup"),
+          @FlowNext(step = "shipping.active_methods", via = FlowTransport.HTTP, when = "Concurrent lookup"),
+          @FlowNext(step = "payment_order.active_methods", via = FlowTransport.HTTP, when = "Concurrent lookup")
       })
     public Mono<OrderPreview> preview(PreviewOrderCommand command) {
         var ids = command.items().stream().map(PreviewOrderCommand.Item::productId).toList();

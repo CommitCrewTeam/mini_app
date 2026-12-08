@@ -7,7 +7,7 @@ public record PaymentTransactionRecord(
     PaymentStatus status,
     String holdId,
     String ledgerTxnId,
-    java.util.UUID settlementAccount) {
+    Long settlementAccount) {
   public AccountCommand buildBalanceCommand(String action) {
     String hold =
         java.util

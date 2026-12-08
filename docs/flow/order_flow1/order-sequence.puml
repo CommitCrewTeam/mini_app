@@ -1,5 +1,12 @@
 @startuml order-sequence
-title Order sequence - current implementation (2026-12-05)
+title Order sequence - LEGACY (2026-12-05, stock path outdated)
+' Stock is now reserved synchronously over HTTP; see place-order-full-flow.md (2026-12-07).
+note across
+  <b>Đã lỗi thời ở nhánh kho.</b>
+  Order_service giờ gọi inventory_service đồng bộ qua
+  POST /internal/v1/stock-reservations; không còn inventory.reserve_stock.* qua Kafka.
+  Xem place-order-full-flow.md để có flow hiện tại.
+end note
 hide footbox
 autonumber
 skinparam shadowing false

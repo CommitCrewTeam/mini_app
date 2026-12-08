@@ -33,13 +33,21 @@ spring:
     user: ${DB_USER:ecommerce_user}
     password: ${DB_PASSWORD:ecommerce_password}
     change-log: classpath:db/changelog/db.changelog-master.yaml
+    clear-checksums: true
 
 # Keep the existing database name to preserve payment attempts and idempotency records.
-# External partner integration is temporarily bypassed by SkippedPaymentPartnerAdapter.
-
+# Partner calls are asynchronous: this service submits an operation, then partner_service
+# posts the result back to /internal/v1/payment-attempts/{orderId}/partner-callback.
 app:
   transaction:
     url: ${TRANSACTION_URL:http://localhost:6014}
+  partner:
+    url: ${PARTNER_URL:http://localhost:6016}
+    # Must be reachable from partner_service. Override when running in containers.
+    callback-base-url: ${PAYMENT_WORKER_CALLBACK_URL:http://localhost:6015}
+    # Local failure simulation switches.
+    simulate-decline: ${PARTNER_SIMULATE_DECLINE:false}
+    simulate-capture-failure: ${PARTNER_SIMULATE_CAPTURE_FAILURE:false}
   kafka:
     topics:
       worker-command: ${KAFKA_TOPIC_PAYMENT_WORKER_COMMAND:payment_worker.execute_order.command}

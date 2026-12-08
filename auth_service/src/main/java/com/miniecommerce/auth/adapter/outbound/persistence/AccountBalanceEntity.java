@@ -1,7 +1,6 @@
 package com.miniecommerce.auth.adapter.outbound.persistence;
 
 import java.time.Instant;
-import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -40,7 +39,7 @@ public class AccountBalanceEntity {
   @EqualsAndHashCode.Include
   @ToString.Include
   @Column(name = "account_id", nullable = false, updatable = false)
-  private UUID accountId;
+  private Long accountId;
 
   @JdbcTypeCode(SqlTypes.CHAR)
   @Column(name = "currency", nullable = false, length = 3)

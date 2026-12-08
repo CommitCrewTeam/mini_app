@@ -10,8 +10,8 @@ public class OrderPlacedListener {
     @KafkaListener(topics = "${app.kafka.topics.order-placed}",
             groupId = "${spring.kafka.consumer.group-id}")
     @FlowStep(
-      flow = "place-order",
-      id = "notification.order-placed")
+      flow = "place_order",
+      id = "notification.order_placed.command")
     public void onOrderPlaced(String payload) {
         System.out.println("[notification_service] received order.placed event: " + payload);
     }

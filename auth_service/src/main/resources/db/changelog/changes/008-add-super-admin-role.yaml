@@ -25,7 +25,7 @@ databaseChangeLog:
         - insert:
             tableName: roles
             columns:
-              - column: {name: id, value: 00000000-0000-0000-0000-000000000004}
+              - column: {name: id, value: 4}
               - column: {name: code, value: ROLE_SUPER_ADMIN}
               - column: {name: name, value: Chủ hệ thống / Super Admin}
               - column: {name: description, value: Chủ hệ thống với toàn quyền quản trị.}
@@ -33,24 +33,24 @@ databaseChangeLog:
               - column: {name: created_at, valueComputed: CURRENT_TIMESTAMP}
               - column: {name: updated_at, valueComputed: CURRENT_TIMESTAMP}
 
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000004}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000101}}]}
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000004}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000102}}]}
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000004}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000103}}]}
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000004}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000104}}]}
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000004}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000105}}]}
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000004}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000106}}]}
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000004}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000107}}]}
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000004}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000108}}]}
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000004}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000109}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 4}}, {column: {name: permission_id, value: 101}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 4}}, {column: {name: permission_id, value: 102}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 4}}, {column: {name: permission_id, value: 103}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 4}}, {column: {name: permission_id, value: 104}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 4}}, {column: {name: permission_id, value: 105}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 4}}, {column: {name: permission_id, value: 106}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 4}}, {column: {name: permission_id, value: 107}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 4}}, {column: {name: permission_id, value: 108}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 4}}, {column: {name: permission_id, value: 109}}]}
 
         - sql:
             splitStatements: true
             sql: |
               DELETE FROM account_roles
-              WHERE role_id = '00000000-0000-0000-0000-000000000001'
+              WHERE role_id = '1'
                 AND account_id IN (SELECT id FROM auth_accounts WHERE username = 'superadmin');
               INSERT INTO account_roles (role_id, account_id)
-              SELECT '00000000-0000-0000-0000-000000000004', id
+              SELECT '4', id
               FROM auth_accounts
               WHERE username = 'superadmin'
               ON CONFLICT DO NOTHING;

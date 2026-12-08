@@ -5,7 +5,6 @@ import com.miniecommerce.transaction.domain.PaymentTransactionPojo.PaymentStatus
 import com.miniecommerce.transaction.adapter.outbound.persistence.r2dbc.mapper.PaymentTransactionPersistenceMapper;
 import com.miniecommerce.transaction.app.port.outbound.persistence.PaymentTransactionRepositoryPort;
 import com.miniecommerce.transaction.domain.PaymentTransactionRecord;
-import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Repository;
@@ -42,17 +41,17 @@ public class PaymentTransactionRepositoryAdapter
       return Mono.error(
           new ResponseStatusException(
               HttpStatus.SERVICE_UNAVAILABLE, "Transaction settlement account is not configured"));
-    UUID settlement;
+    Long settlement;
     try {
-      settlement = UUID.fromString(settlementAccount);
-      if (!settlement.toString().equalsIgnoreCase(settlementAccount)) {
-        throw new IllegalArgumentException("Noncanonical UUID");
+      settlement = Long.valueOf(settlementAccount);
+      if (settlement <= 0) {
+        throw new IllegalArgumentException("Non-positive account ID");
       }
     } catch (IllegalArgumentException invalidConfiguration) {
       return Mono.error(
           new ResponseStatusException(
               HttpStatus.SERVICE_UNAVAILABLE,
-              "Transaction settlement account must be a valid UUID"));
+              "Transaction settlement account must be a positive numeric ID"));
     }
     if (settlement.equals(command.sourceAccount()))
       return Mono.error(

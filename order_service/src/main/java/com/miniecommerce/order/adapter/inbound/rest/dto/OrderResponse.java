@@ -6,8 +6,8 @@ import java.time.Instant;
 import java.util.List;
 
 public record OrderResponse(
-        String id,
-        String customerId,
+        Long id,
+        Long customerId,
         List<ItemResponse> items,
         long shippingFee,
         long totalAmount,

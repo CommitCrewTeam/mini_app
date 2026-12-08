@@ -1,0 +1,14 @@
+server:
+  port: 6016
+
+spring:
+  application:
+    name: partner_service
+
+# Fake card-network behaviour for local learning.
+# Every request is accepted immediately, then the result is delivered to the
+# worker callback URL after callback-delay-ms. Failed deliveries are retried.
+partner:
+  callback-delay-ms: ${PARTNER_CALLBACK_DELAY_MS:1000}
+  retry-delay-ms: ${PARTNER_RETRY_DELAY_MS:2000}
+  delivery-interval-ms: ${PARTNER_DELIVERY_INTERVAL_MS:250}

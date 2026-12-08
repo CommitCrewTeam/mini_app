@@ -2,8 +2,8 @@
 --changeset codex:001-payment_transaction
 CREATE TABLE payment_transaction (
  id varchar(64) PRIMARY KEY,
- source_account uuid NOT NULL,
- settlement_account uuid NOT NULL,
+ source_account bigint NOT NULL,
+ settlement_account bigint NOT NULL,
  amount bigint NOT NULL CHECK (amount > 0),
  currency varchar(3) NOT NULL,
  status varchar(32) NOT NULL,

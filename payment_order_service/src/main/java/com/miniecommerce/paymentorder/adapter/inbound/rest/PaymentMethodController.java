@@ -15,7 +15,7 @@ public class PaymentMethodController {
   }
 
   @GetMapping("/api/v1/payment-methods")
-  @FlowStep(flow = "preview-order", id = "payment-order.active-methods")
+  @FlowStep(flow = "preview_order", id = "payment_order.active_methods")
   public Mono<ApiResponse<List<Method>>> active() {
     return methods.findActive()
         .map(method -> new Method(method.id(), method.code(), method.name(), method.active()))

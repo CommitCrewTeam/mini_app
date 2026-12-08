@@ -12,8 +12,8 @@ All responses are wrapped in the shared `ApiResponse<T>` (from the `common` modu
   "code": "200",
   "message": null,
   "data": {
-    "id": "6f2a8e9d-1e3a-4b2c-9d8f-0a1b2c3d4e5f",
-    "customerId": "c-1",
+    "id": 1,
+    "customerId": 1,
     "items": [
       {
         "productId": "p-1",
@@ -42,7 +42,7 @@ Place an order. `OrderRestMapper` translates the request into a plain
 curl -s -w "\nHTTP %{http_code}\n" -X POST http://localhost:6005/api/v1/orders \
   -H "Content-Type: application/json" \
   -d '{
-    "customerId": "c-1",
+    "customerId": 1,
     "shippingFee": 20000,
     "items": [
       { "productId": "p-1", "quantity": 2, "unitPrice": 15000000 }
@@ -54,7 +54,7 @@ Request body (`OrderRequest`):
 
 | Field       | Type    | Required | Note                                       |
 |-------------|---------|----------|--------------------------------------------|
-| customerId  | string  | yes      | must not be blank                          |
+| customerId  | long    | yes      | must be positive                          |
 | shippingFee | long    | yes      | money in VND, must be >= 0                 |
 | items       | array   | yes      | at least 1 item required (see below)       |
 | items[].productId | string | yes  | must not be blank                          |
@@ -63,12 +63,14 @@ Request body (`OrderRequest`):
 
 ### Success — 200 OK
 
-The order is created as `status = PENDING` (UUID `id`, timestamps server-generated),
-persisted by `OrderPersistenceAdapter` (JPA over `OrderEntity`/`OrderItemEntity`,
-schema managed by Liquibase), then an `OrderPlacedEvent` is mapped from the saved
-aggregate (`toOrderPlacedEvent`, inside `PlaceOrderApplicationService`) and published
-to Kafka topic `order.placed` (fire-and-forget). The event payload is a dedicated
-event object, never the domain aggregate.
+The order is created as `status = PENDING` (database-generated numeric `id`, timestamps server-generated) and
+persisted by `OrderPersistenceAdapter` (R2DBC over `OrderEntity`/`OrderItemEntity`, schema
+managed by Liquibase) together with a `notification.order_placed.command` outbox row, in one local transaction.
+After that commit, `PlaceOrderApplicationService` calls inventory_service synchronously.
+A `RESERVED` result moves the order to `PAYMENT_PROCESSING` and appends a payment command;
+`REJECTED` moves it to `CANCELLED`. The `OrderPlacedEvent` payload is a dedicated event
+object, never the domain aggregate. The outbox relay publishes it to `notification.order_placed.command`
+(fire-and-forget) for notification_service.
 
 `totalAmount` is computed by the aggregate: `SUM(quantity * unitPrice) + shippingFee`.
 
@@ -80,8 +82,8 @@ Response `200 OK` — `ApiResponse<OrderResponse>`:
   "code": "200",
   "message": null,
   "data": {
-    "id": "6f2a8e9d-1e3a-4b2c-9d8f-0a1b2c3d4e5f",
-    "customerId": "c-1",
+    "id": 1,
+    "customerId": 1,
     "items": [
       {
         "productId": "p-1",
@@ -102,7 +104,7 @@ Response `200 OK` — `ApiResponse<OrderResponse>`:
 ### Invalid domain data — 400 Bad Request
 
 Domain invariants (thrown as `AppException(ErrorCode.BAD_REQUEST, message)`, handled
-by the shared `GlobalExceptionHandler`): empty items, blank `customerId`,
+by the shared `GlobalExceptionHandler`): empty items, missing or non-positive `customerId`,
 `shippingFee < 0`, blank `productId`, `quantity <= 0`, `unitPrice < 0`.
 
 ```json
@@ -130,7 +132,7 @@ is accepted but **ignored** for preview):
 curl -s -w "\nHTTP %{http_code}\n" -X POST http://localhost:6005/api/v1/orders/preview \
   -H "Content-Type: application/json" \
   -d '{
-    "customerId": "c-1",
+    "customerId": 1,
     "shippingFee": 0,
     "items": [
       { "productId": "1", "quantity": 2, "unitPrice": 30000000 },
@@ -141,7 +143,7 @@ curl -s -w "\nHTTP %{http_code}\n" -X POST http://localhost:6005/api/v1/orders/p
 
 | Field             | Type    | Required | Note                                                   |
 |-------------------|---------|----------|--------------------------------------------------------|
-| customerId        | string  | yes      | must not be blank                                      |
+| customerId        | long    | yes      | must be positive                                      |
 | shippingFee       | long    | ignored  | parsed by `OrderRequest`, not used in preview          |
 | items             | array   | yes      | at least 1 item required                               |
 | items[].productId | string  | yes      | must parse to a phone id (`Long`) to resolve inventory |
@@ -160,7 +162,7 @@ active && stock >= quantity`. `subtotal = SUM(quantity * unitPrice)`, and
   "code": "200",
   "message": null,
   "data": {
-    "customerId": "c-1",
+    "customerId": 1,
     "items": [
       {
         "productId": "1",
@@ -213,7 +215,7 @@ responses with `null` name/detail, `active=false`, `stock=0`, `available=false`
   "code": "200",
   "message": null,
   "data": {
-    "customerId": "c-1",
+    "customerId": 1,
     "items": [
       {
         "productId": "XXX",
@@ -243,23 +245,21 @@ downstream services are reachable and return active rows.
 
 ## Domain rules (OrderAggregateRoot)
 
-- Payment tracking uses `orders.status`: `PENDING` (stock reservation pending) →
-  `AWAITING_PAYMENT` (publishing after stock reservation) → `PAYMENT_PROCESSING` →
+- Payment tracking uses `orders.status`: `PENDING` (inventory call not completed) →
+  `AWAITING_PAYMENT` (publishing after a successful sync reservation) → `PAYMENT_PROCESSING` →
   `CONFIRMED` (payment succeeded) or `CANCELLED` (payment failed).
-  Stock-reserved handling inserts `inbox`, updates the order to `PAYMENT_PROCESSING`,
-  and inserts a JSON `PaymentCommand` into `order_outbox` in one DB transaction.
-  Any failure rolls back all three; duplicate `(consumer, event_id)` skips business processing.
-  `consumer` is a stable logical handler name shared across instances; `event_id` is the incoming
-  event UUID, preserved on redelivery. Kafka acknowledges only after the DB transaction commits.
-  A `REJECTED` stock reservation uses the same inbox transaction and changes only a `PENDING`
-  order to `CANCELLED`, without creating a payment command. Late rejection events do not
-  change orders already processing payment or in a terminal state.
+  Stock is now reserved **synchronously over HTTP**: after the local order transaction commits,
+  order_service calls `POST /internal/v1/stock-reservations` with a 5s timeout. On `RESERVED`,
+  a second DB transaction moves the order to `PAYMENT_PROCESSING` and inserts a JSON
+  `PaymentCommand` into `order_outbox`. On `REJECTED`, the order moves from `PENDING` to
+  `CANCELLED` without creating a payment command. On an inventory HTTP failure, the request
+  returns `BAD_GATEWAY` (502) and the already-committed order stays `PENDING`.
   The existing outbox job publishes to `payment_order.create_payment.command`, keyed by `orderId`, after commit.
   Configure the topic in both services with `KAFKA_TOPIC_CREATE_PAYMENT_COMMAND`.
   Payment-order consumes the command and persists it idempotently by `orderId`.
   Order does not poll payment. Asynchronous completion requires a callback/event to update
   the order's final status; that callback/event is not implemented yet.
-  Duplicate stock events and stale payment responses do not reset an order's state.
+  Stale payment responses do not reset an order's state.
 - Manual domain transitions: `PENDING --confirm()--> CONFIRMED`,
   `PENDING --cancel()--> CANCELLED`, `CONFIRMED --cancel()--> CANCELLED`.
 - Invalid state transitions throw `AppException` with `ErrorCode.CONFLICT`
@@ -269,12 +269,13 @@ downstream services are reachable and return active rows.
 
 ## Notes
 
-- Kafka topic: `app.kafka.topics.order-placed` (default `order.placed`).
+- Kafka topic: `app.kafka.topics.order-placed` (default `notification.order_placed.command`).
 - **Preview** (`POST /api/v1/orders/preview`) reads live data from
   `inventory_service` (`GET /api/v1/phones/by-ids`), `shipping_service`
   (`GET /api/v1/shipping-methods`) and `payment_service`
   (`GET /api/v1/payment-methods`) via Feign clients, run in parallel.
-  The place-order flow itself does **not** yet verify stock.
+  The place-order flow reserves stock synchronously through inventory_service after the order
+  transaction commits; stock is validated before the client receives a non-error result.
 - Domain Event and Outbox are not implemented yet; persistence **is** implemented
   via JPA (`OrderPersistenceAdapter` + `OrderEntity`/`OrderItemEntity`) with the
   schema managed by Liquibase (`db/changelog`).
@@ -298,11 +299,20 @@ downstream services are reachable and return active rows.
 - Domain naming follows DDD role suffixes: `OrderAggregateRoot` (aggregate),
   `OrderItem` (domain entity), `MoneyValue` (value object); the JPA row mappings
   use a separate `OrderEntity`/`OrderItemEntity` in the persistence adapter.
-## Inventory reservation update (2026-12-01)
+## Inventory reservation update (2026-12-07)
 
-Order creation now writes transactional outbox messages for `order.placed` and `inventory.reserve_stock.command`; it no longer sends Kafka inside the order transaction. The response remains PENDING. `productId` must be a positive numeric Inventory `phone.id` string (for example `"1"`); the old `"p-1"` examples above are illustrative and are no longer valid inventory identifiers.
+Order creation writes a transactional outbox message for `notification.order_placed.command`, commits the order, then
+reserves stock **synchronously** over HTTP (`POST /internal/v1/stock-reservations`, timeout 5s).
+There is no `inventory.reserve_stock.*` Kafka hop anymore. `productId` must be a positive numeric
+Inventory `phone.id` string (for example `"1"`); the old `"p-1"` examples above are illustrative
+and are no longer valid inventory identifiers.
 
-Inventory reserves asynchronously and deduplicates by order ID with Redis plus a durable database key. This does not deduplicate repeated HTTP POST requests. Inventory replies and subsequent order status transitions are not implemented in this slice. See `docs/order-saga-async-plan.md`, section 10, for delivery guarantees and tests.
+Inventory deduplicates by `order_id` primary key, unique `message_id`, and a payload fingerprint,
+all inside one R2DBC transaction. Retrying the same reservation returns the stored status; reusing
+the same order ID with different items fails. A successful reservation replies `RESERVED`, a
+stock/inactive-phone failure replies `REJECTED`. Stock is deducted at reservation time; commit or
+release after payment is still not implemented. See `docs/flow/order_flow1/place-order-full-flow.md`
+for the current end-to-end flow.
 
 ## Batch order import
 
@@ -322,15 +332,16 @@ accountId,productId,quantity,unitPrice,shippingFee
 6f2a8e9d-1e3a-4b2c-9d8f-0a1b2c3d4e5f,1,2,1000,20000
 ```
 
-- One row is one single-item order. `accountId` must be an auth account UUID.
+- One row is one single-item order. `accountId` must be a positive numeric auth account ID.
 - `productId` must be a positive numeric inventory `phone.id`.
 - `quantity > 0`, `unitPrice >= 0`, `shippingFee >= 0`.
 - The upload job validates the file into `order_batch_draft`; any bad row fails the
   whole upload and the import becomes `UPLOAD_FAILED`.
 - Approval converts every draft into a `PENDING` order (`orders` + `order_items`,
-  `orders.batch_id = importId`) and appends `order.placed` / `inventory.reserve_stock.command`
-  outbox messages, so the regular asynchronous flow reserves stock and creates the
-  payment afterwards.
+  `orders.batch_id = importId`) and appends the `notification.order_placed.command` outbox message. After the chunk
+  transaction commits, the approval worker reserves stock synchronously per order: `RESERVED`
+  moves the order to `PAYMENT_PROCESSING` and appends a payment command; `REJECTED` cancels it;
+  an inventory error leaves it `PENDING` for a later retry.
 - Import states: `UPLOAD_IN_PROGRESS`, `UPLOAD_FAILED`, `PENDING`,
   `APPROVE_IN_PROGRESS`, `APPROVE_SUCCEEDED`, `APPROVE_FAILED`.
 - Draft states: `PENDING`, `APPROVED`, `FAILED`.

@@ -6,5 +6,5 @@ import reactor.core.publisher.Flux;
 
 public interface OrderItemReactiveRepository
     extends ReactiveCrudRepository<OrderItemEntity, Long> {
-  Flux<OrderItemEntity> findByOrderIdOrderById(String orderId);
+  Flux<OrderItemEntity> findByOrderIdOrderById(Long orderId);
 }

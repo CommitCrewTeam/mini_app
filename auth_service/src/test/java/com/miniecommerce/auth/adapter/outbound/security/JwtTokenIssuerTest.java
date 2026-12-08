@@ -52,7 +52,7 @@ class JwtTokenIssuerTest {
 
     Auth auth =
         new Auth(
-            UUID.randomUUID(),
+            1L,
             "alice",
             "hash",
             true,
@@ -93,7 +93,7 @@ class JwtTokenIssuerTest {
     when(jwtEncoder.encode(any(JwtEncoderParameters.class))).thenReturn(encodedJwt);
     when(encodedJwt.getTokenValue()).thenReturn("signed.jwt.token");
 
-    Auth auth = new Auth(UUID.randomUUID(), "alice", "hash", true);
+    Auth auth = new Auth(1L, "alice", "hash", true);
 
     jwtTokenIssuer.issueAccessToken(auth);
     jwtTokenIssuer.issueAccessToken(auth);

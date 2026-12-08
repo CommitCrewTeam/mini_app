@@ -9,7 +9,6 @@ import com.miniecommerce.paymentworker.app.port.outbound.persistence.PaymentAtte
 import com.miniecommerce.paymentworker.app.port.outbound.persistence.PaymentWorkerOutboxRepositoryPort;
 import com.miniecommerce.paymentworker.domain.PaymentAttemptRecord;
 import com.miniecommerce.paymentworker.domain.PaymentWorkerPojo.*;
-import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -27,7 +26,7 @@ class PaymentWorkerServiceTest {
   final PaymentWorkerOutboxRepositoryPort outbox = mock(PaymentWorkerOutboxRepositoryPort.class);
   final ReactiveTransactionManager manager = mock(ReactiveTransactionManager.class);
   final ReactiveTransaction tx = mock(ReactiveTransaction.class);
-  final PaymentCommand command = new PaymentCommand("order-1", UUID.randomUUID(), 100, "VND");
+  final PaymentCommand command = new PaymentCommand("order-1", 2L, 100, "VND");
   PaymentWorkerService service;
   @BeforeEach void setup() {
     when(manager.getReactiveTransaction(any())).thenReturn(Mono.just(tx));
@@ -36,7 +35,7 @@ class PaymentWorkerServiceTest {
     when(repository.transition(anyString(), any(), anyLong(), any(), nullable(String.class), nullable(String.class))).thenReturn(Mono.just(true));
     when(outbox.append(anyString(), anyString(), anyString(), anyString(), anyString(), anyLong())).thenReturn(Mono.empty());
     service = new PaymentWorkerService(repository, partner, transaction, outbox,
-        TransactionalOperator.create(manager), new ObjectMapper(), "payment_worker.execute_order.reply");
+        TransactionalOperator.create(manager), new ObjectMapper(), "payment_worker_execute_order_reply");
   }
   PaymentAttemptRecord attempt(PaymentStatus status) {
     return new PaymentAttemptRecord(command, status, "hold-1", null);
@@ -90,7 +89,7 @@ class PaymentWorkerServiceTest {
     StepVerifier.create(service.processNextPaymentStep(attempt(pending))).verifyComplete();
     var calls = inOrder(repository, outbox, manager);
     calls.verify(repository).transition("order-1", pending, 0L, result, "hold-1", "ledger-1");
-    calls.verify(outbox).append(anyString(), eq("order-1"), eq("payment_worker.execute_order.reply"), eq("PaymentStatusChanged"), contains(result.name()), eq(1L));
+    calls.verify(outbox).append(anyString(), eq("order-1"), eq("payment_worker_execute_order_reply"), eq("PaymentStatusChanged"), contains(result.name()), eq(1L));
     calls.verify(manager).commit(tx);
   }
   @Test void replyWriteFailureRollsBackTerminalState() {

@@ -11,4 +11,7 @@ public final class InventoryFlowPojo {
             String messageId, String orderId, int schemaVersion, List<Item> items) {
         public record Item(long phoneId, int quantity) { }
     }
+
+    /** One stock line kept in a reservation, used when the reservation is released. */
+    public record ReservationItem(long phoneId, int quantity) { }
 }

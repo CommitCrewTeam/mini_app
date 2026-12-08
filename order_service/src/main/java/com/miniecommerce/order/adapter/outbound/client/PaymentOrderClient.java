@@ -8,6 +8,5 @@ import org.springframework.web.bind.annotation.GetMapping;
 @FeignClient(name = "order-payment-order", url = "${app.payment-order.url}")
 public interface PaymentOrderClient {
   @GetMapping("/internal/v1/payment-orders/{id}")
-  PaymentView findPaymentByOrderId(@PathVariable("id") String id);
+  PaymentView findPaymentByOrderId(@PathVariable("id") Long id);
 }
-

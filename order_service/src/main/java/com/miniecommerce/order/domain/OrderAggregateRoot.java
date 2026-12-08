@@ -7,19 +7,18 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.UUID;
 
 public final class OrderAggregateRoot {
 
-    private final String id;
-    private final String customerId;
+    private final Long id;
+    private final Long customerId;
     private final List<OrderItem> items;
     private final MoneyValue shippingFee;
     private final Instant createdAt;
     private OrderStatus status;
     private Instant updatedAt;
 
-    private OrderAggregateRoot(String id, String customerId, MoneyValue shippingFee, OrderStatus status,
+    private OrderAggregateRoot(Long id, Long customerId, MoneyValue shippingFee, OrderStatus status,
                                List<OrderItem> items, Instant createdAt, Instant updatedAt) {
         this.id = id;
         this.customerId = customerId;
@@ -30,19 +29,19 @@ public final class OrderAggregateRoot {
         this.updatedAt = updatedAt;
     }
 
-    public static OrderAggregateRoot create(String customerId, MoneyValue shippingFee) {
-        if (customerId == null || customerId.isBlank()) {
-            throw new AppException(ErrorCode.BAD_REQUEST, "customerId must not be blank");
+    public static OrderAggregateRoot create(Long customerId, MoneyValue shippingFee) {
+        if (customerId == null || customerId <= 0) {
+            throw new AppException(ErrorCode.BAD_REQUEST, "customerId must be positive");
         }
         if (shippingFee == null) {
             throw new AppException(ErrorCode.BAD_REQUEST, "shippingFee must not be null");
         }
         Instant now = Instant.now();
-        return new OrderAggregateRoot(UUID.randomUUID().toString(), customerId, shippingFee,
+        return new OrderAggregateRoot(null, customerId, shippingFee,
                 OrderStatus.PENDING, new ArrayList<>(), now, now);
     }
 
-    public static OrderAggregateRoot rehydrate(String id, String customerId, MoneyValue shippingFee,
+    public static OrderAggregateRoot rehydrate(Long id, Long customerId, MoneyValue shippingFee,
                                                OrderStatus status, List<OrderItem> items,
                                                Instant createdAt, Instant updatedAt) {
         return new OrderAggregateRoot(id, customerId, shippingFee, status, new ArrayList<>(items), createdAt, updatedAt);
@@ -123,11 +122,11 @@ public final class OrderAggregateRoot {
         return Collections.unmodifiableList(new ArrayList<>(items));
     }
 
-    public String getId() {
+    public Long getId() {
         return id;
     }
 
-    public String getCustomerId() {
+    public Long getCustomerId() {
         return customerId;
     }
 

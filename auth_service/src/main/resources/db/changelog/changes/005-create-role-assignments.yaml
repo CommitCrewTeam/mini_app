@@ -8,12 +8,12 @@ databaseChangeLog:
             columns:
               - column:
                   name: role_id
-                  type: uuid
+                  type: BIGINT
                   constraints:
                     nullable: false
               - column:
                   name: account_id
-                  type: uuid
+                  type: BIGINT
                   constraints:
                     nullable: false
 
@@ -50,12 +50,12 @@ databaseChangeLog:
             columns:
               - column:
                   name: role_id
-                  type: uuid
+                  type: BIGINT
                   constraints:
                     nullable: false
               - column:
                   name: permission_id
-                  type: uuid
+                  type: BIGINT
                   constraints:
                     nullable: false
 

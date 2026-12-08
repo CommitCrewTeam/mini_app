@@ -25,4 +25,14 @@ public interface PhoneReactiveRepository extends ReactiveCrudRepository<PhoneEnt
       WHERE id = :id AND stock >= :quantity AND active = true
       """)
   Mono<Long> deductStock(@Param("id") long id, @Param("quantity") int quantity);
+
+  /** Adds stock back when a reservation is released. */
+  @Modifying
+  @Query(
+      """
+      UPDATE phone
+      SET stock = stock + :quantity, version = version + 1
+      WHERE id = :id
+      """)
+  Mono<Long> restock(@Param("id") long id, @Param("quantity") int quantity);
 }

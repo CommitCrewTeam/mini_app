@@ -30,7 +30,7 @@ public class PaymentCommandAdapter implements PublishPaymentCommandPort {
   @Transactional(propagation = Propagation.MANDATORY)
   public Mono<Void> publish(PaymentCommand command) {
     return Mono.fromCallable(() -> mapper.writeValueAsString(command))
-        .flatMap(payload -> outbox.append(UUID.randomUUID().toString(), command.orderId(),
+        .flatMap(payload -> outbox.append(UUID.randomUUID().toString(), command.orderId().toString(),
             topic, "PaymentCommand", payload));
   }
 }

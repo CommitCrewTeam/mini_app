@@ -5,7 +5,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
-import java.util.UUID;
 
 /** Shared data carriers for the payment worker flow. */
 public final class PaymentWorkerPojo {
@@ -14,16 +13,47 @@ public final class PaymentWorkerPojo {
     /** Stable order reference is the idempotency key at every hop; amounts are minor units. */
     public record PaymentCommand(
             @NotBlank @Size(max = 64) String orderId,
-            @NotNull UUID sourceAccount,
+            @NotNull Long sourceAccount,
             @Positive long amount,
             @Pattern(regexp = "[A-Z]{3}") @NotNull String currency) { }
 
+    /**
+     * Worker saga states plus the transaction-service response states that arrive over HTTP.
+     *
+     * <p>Money moves only in two places: HOLD at the start, then POST after the partner has
+     * authorized and captured. A partner decline sends the saga to REVERSAL_PENDING, which
+     * releases the hold without touching the ledger.
+     */
     public enum PaymentStatus {
-        PENDING, HOLD_PENDING, HELD, PAYMENT_PENDING, PROCESSING, SENT, UNKNOWN,
-        POST_PENDING, RELEASE_PENDING, SUCCEEDED, FAILED;
+        PENDING,
+        AUTHORIZATION_PENDING,
+        AUTHORIZED,
+        CAPTURE_PENDING,
+        CAPTURED,
+        SUCCEEDED,
+        REFUND_PENDING,
+        REFUNDED,
+        REVERSAL_PENDING,
+        REVERSED,
+        FAILED,
+        UNKNOWN,
+
+        // Payment-transaction service response states.
+        HOLD_PENDING,
+        HELD,
+        POST_PENDING,
+        RELEASE_PENDING,
+
+        // Legacy saga states kept for old local rows and the previous unit tests.
+        @Deprecated
+        PAYMENT_PENDING,
+        @Deprecated
+        PROCESSING,
+        @Deprecated
+        SENT;
 
         public boolean terminal() {
-            return this == SUCCEEDED || this == FAILED;
+            return this == SUCCEEDED || this == REFUNDED || this == REVERSED || this == FAILED;
         }
     }
 

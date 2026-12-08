@@ -6,7 +6,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class PaymentOrderPersistenceMapper {
   public PaymentOrderRecord toDomain(PaymentOrderEntity row) {
-    return new PaymentOrderRecord(new PaymentCommand(row.id(), row.sourceAccount(), row.amount(), row.currency()),
+    return new PaymentOrderRecord(new PaymentCommand(row.id(), row.sourceAccountId(), row.amount(), row.currency()),
         PaymentStatus.valueOf(row.status()), row.holdId(), row.ledgerTxnId(), row.sagaVersion(), row.sagaState());
   }
 }

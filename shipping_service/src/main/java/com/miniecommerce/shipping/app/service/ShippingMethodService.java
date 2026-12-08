@@ -21,8 +21,8 @@ public class ShippingMethodService implements ListShippingMethodsUseCase {
     @Override
     @Transactional(readOnly = true)
     @FlowStep(
-      flow = "preview-order",
-      id = "shipping.active-methods")
+      flow = "preview_order",
+      id = "shipping.active_methods")
     public List<ShippingMethod> listActive() {
         return repository.findActive();
     }

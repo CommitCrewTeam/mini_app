@@ -15,7 +15,7 @@ public class OrderPaymentController {
   }
 
   @GetMapping("/{id}/payment")
-  public Mono<PaymentView> findPaymentByOrderId(@PathVariable String id) {
+  public Mono<PaymentView> findPaymentByOrderId(@PathVariable Long id) {
     return service.findPaymentByOrderId(id);
   }
 }

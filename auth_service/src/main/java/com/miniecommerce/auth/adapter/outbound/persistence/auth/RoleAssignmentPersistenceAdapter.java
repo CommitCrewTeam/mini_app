@@ -1,6 +1,5 @@
 package com.miniecommerce.auth.adapter.outbound.persistence.auth;
 
-import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,7 +19,7 @@ public class RoleAssignmentPersistenceAdapter implements RoleAssignmentRepositor
 
   @Override
   @Transactional
-  public void assignRole(UUID userId, String roleCode) {
+  public void assignRole(Long userId, String roleCode) {
     AuthEntity user =
         authRepository
             .findById(userId)

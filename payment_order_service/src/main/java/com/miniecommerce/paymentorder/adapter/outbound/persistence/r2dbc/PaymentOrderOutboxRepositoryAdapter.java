@@ -14,16 +14,16 @@ public class PaymentOrderOutboxRepositoryAdapter implements PaymentOrderOutboxRe
   }
   @org.springframework.transaction.annotation.Transactional(
       propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
-  public Mono<Void> append(String id, String orderId, String topic, String eventType, String payload) {
-    return repository.append(id, orderId, topic, eventType, payload);
+  public Mono<Void> append(Long orderId, String topic, String eventType, String payload) {
+    return repository.append(orderId, topic, eventType, payload);
   }
   public Mono<OutboxMessage> lockNextPending() {
     return repository.lockNextPending().map(mapper::toDomain);
   }
-  public Mono<Void> markForRetry(String id, String error) {
+  public Mono<Void> markForRetry(Long id, String error) {
     return repository.markForRetry(id, error);
   }
-  public Mono<Void> markPublished(String id) {
+  public Mono<Void> markPublished(Long id) {
     return repository.markPublished(id);
   }
 }

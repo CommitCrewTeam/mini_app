@@ -1,3 +1,3 @@
 package com.miniecommerce.paymentorder.domain;
-public record OutboxMessage(String id, String aggregateId, String aggregateType, String messageKey,
+public record OutboxMessage(Long id, Long aggregateId, String aggregateType, String messageKey,
     String eventType, String topic, String payload) {}

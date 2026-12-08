@@ -2,14 +2,13 @@ package com.miniecommerce.auth.adapter.outbound.persistence.auth;
 
 import java.time.Instant;
 import java.util.Optional;
-import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface RefreshTokenJpaRepository extends JpaRepository<RefreshTokenEntity, UUID> {
+public interface RefreshTokenJpaRepository extends JpaRepository<RefreshTokenEntity, Long> {
 
   Optional<RefreshTokenEntity> findByTokenHash(String tokenHash);
 
@@ -19,7 +18,7 @@ public interface RefreshTokenJpaRepository extends JpaRepository<RefreshTokenEnt
 
   @Modifying(clearAutomatically = true, flushAutomatically = true)
   @Query("delete from RefreshTokenEntity r where r.accountId = :accountId")
-  int deleteByAccountId(@Param("accountId") UUID accountId);
+  int deleteByAccountId(@Param("accountId") Long accountId);
 
   @Modifying(clearAutomatically = true, flushAutomatically = true)
   @Query("delete from RefreshTokenEntity r where r.expiresAt <= :expiresAt")

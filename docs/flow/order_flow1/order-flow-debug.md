@@ -1,8 +1,8 @@
 # Flow đặt hàng và hướng dẫn debug
 
-Tài liệu đối chiếu source và config ngày 2026-12-02; chưa chạy thử giao dịch thực tế. Các port bên dưới là giá trị mặc định, có thể được ghi đè bằng biến môi trường.
+> ⚠️ **Đã lỗi thời một phần.** Xem [place-order-full-flow.md](place-order-full-flow.md) (snapshot 2026-12-07) để có flow hiện tại và file map.
 
-> Sơ đồ tổng hợp mới hơn: [order-flow.md](order-flow.md).
+Tài liệu đối chiếu source và config ngày 2026-12-02; chưa chạy thử giao dịch thực tế. Các port bên dưới là giá trị mặc định, có thể được ghi đè bằng biến môi trường.
 
 **Đặt hàng trả về `PENDING` trước; tồn kho và thanh toán chạy tiếp qua Kafka và các job polling.** Debug mỗi `OrderController` chỉ thấy đoạn tạo đơn.
 

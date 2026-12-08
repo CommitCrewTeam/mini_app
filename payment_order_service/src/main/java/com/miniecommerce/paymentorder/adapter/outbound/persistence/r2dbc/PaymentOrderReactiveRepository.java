@@ -1,10 +1,9 @@
 package com.miniecommerce.paymentorder.adapter.outbound.persistence.r2dbc;
 import com.miniecommerce.paymentorder.adapter.outbound.persistence.r2dbc.entity.PaymentOrderEntity;
-import java.util.UUID;
 import org.springframework.data.r2dbc.repository.*;
 import org.springframework.data.repository.Repository;
 import reactor.core.publisher.*;
-public interface PaymentOrderReactiveRepository extends Repository<PaymentOrderEntity, String> {
+public interface PaymentOrderReactiveRepository extends Repository<PaymentOrderEntity, Long> {
   // API state is monotonic: UNKNOWN is retained until a terminal result arrives.
   // Version gating and state validation are atomic, including concurrent consumers.
   @Modifying
@@ -17,15 +16,15 @@ public interface PaymentOrderReactiveRepository extends Repository<PaymentOrderE
         AND status IN ('PENDING','PROCESSING','UNKNOWN')
         AND :newStatus IN ('PROCESSING','UNKNOWN','SUCCEEDED','FAILED')
       """)
-  Mono<Void> applyWorkerStatus(String id, long version, String sagaState, String newStatus, String hold, String txn);
+  Mono<Long> applyWorkerStatus(Long id, long version, String sagaState, String newStatus, String hold, String txn);
 
   @Modifying
   @Query("""
-      INSERT INTO payment_order (id,source_account,amount,currency,status)
+      INSERT INTO payment_order (id,source_account_id,amount,currency,status)
       VALUES (:id,:source,:amount,:currency,:status) ON CONFLICT (id) DO NOTHING
       """)
-  Mono<Void> createIfAbsent(String id, UUID source, long amount, String currency, String status);
-  Mono<PaymentOrderEntity> findById(String id);
+  Mono<Void> createIfAbsent(Long id, Long source, long amount, String currency, String status);
+  Mono<PaymentOrderEntity> findById(Long id);
 
   @Query("""
       SELECT * FROM payment_order WHERE status NOT IN ('SUCCEEDED','FAILED')
@@ -38,9 +37,9 @@ public interface PaymentOrderReactiveRepository extends Repository<PaymentOrderE
       UPDATE payment_order SET status=:status,hold_id=:hold,ledger_txn_id=:txn,updated_at=CURRENT_TIMESTAMP
       WHERE id=:id AND status NOT IN ('SUCCEEDED','FAILED')
       """)
-  Mono<Void> updatePaymentState(String id, String status, String hold, String txn);
+  Mono<Void> updatePaymentState(Long id, String status, String hold, String txn);
 
   @Modifying
   @Query("UPDATE payment_order SET updated_at=CURRENT_TIMESTAMP WHERE id=:id")
-  Mono<Void> markForRetry(String id);
+  Mono<Void> markForRetry(Long id);
 }

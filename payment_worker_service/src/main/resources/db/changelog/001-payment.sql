@@ -2,7 +2,7 @@
 --changeset codex:001-payment_attempt
 CREATE TABLE payment_attempt (
  id varchar(64) PRIMARY KEY,
- source_account uuid NOT NULL,
+ source_account bigint NOT NULL,
  amount bigint NOT NULL CHECK (amount > 0),
  currency varchar(3) NOT NULL,
  status varchar(32) NOT NULL,
@@ -13,8 +13,8 @@ CREATE TABLE payment_attempt (
  created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
  updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
-CREATE INDEX idx_payment_attempt_pending ON payment_attempt(updated_at) WHERE status NOT IN ('SUCCEEDED','FAILED');
-CREATE INDEX idx_payment_attempt_due ON payment_attempt(next_check_at) WHERE status NOT IN ('SUCCEEDED','FAILED');
+CREATE INDEX idx_payment_attempt_pending ON payment_attempt(updated_at) WHERE status NOT IN ('SUCCEEDED','REVERSED','REFUNDED','FAILED');
+CREATE INDEX idx_payment_attempt_due ON payment_attempt(next_check_at) WHERE status NOT IN ('SUCCEEDED','REVERSED','REFUNDED','FAILED');
 
 CREATE TABLE payment_worker_outbox (
     id varchar(64) PRIMARY KEY,

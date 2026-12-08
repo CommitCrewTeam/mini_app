@@ -8,7 +8,6 @@ import com.miniecommerce.common.storage.FileUtil;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
-import java.util.UUID;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobExecutionListener;
@@ -40,8 +39,8 @@ public class AccountImportBatchConfiguration {
    */
   private static final String INSERT_ACCOUNT_SQL =
       """
-      INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
-      VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+      INSERT INTO auth_accounts (username, password_hash, active, created_at, updated_at)
+      VALUES (?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
       ON CONFLICT (username) DO NOTHING
       """;
 
@@ -67,7 +66,6 @@ public class AccountImportBatchConfiguration {
       PasswordHasherPort passwordHasher) {
     return row ->
         new AccountImportRecord(
-            UUID.randomUUID(),
             row.username().trim().toLowerCase(Locale.ROOT),
             passwordHasher.hash(row.password()),
             row.balance(),
@@ -94,12 +92,12 @@ public class AccountImportBatchConfiguration {
             .map(
                 account ->
                     new Object[] {
-                      account.id(), account.username(), account.passwordHash(), account.active()
+                      account.username(), account.passwordHash(), account.active()
                     })
             .toList());
     for (AccountImportRecord account : accounts) {
-      UUID accountId =
-          jdbcTemplate.queryForObject(SELECT_ACCOUNT_ID_SQL, UUID.class, account.username());
+      Long accountId =
+          jdbcTemplate.queryForObject(SELECT_ACCOUNT_ID_SQL, Long.class, account.username());
       long balance = account.balance();
       int inserted = jdbcTemplate.update(INSERT_BALANCE_SQL, accountId, currency, balance);
       // Opening balance and journal share the batch chunk transaction.

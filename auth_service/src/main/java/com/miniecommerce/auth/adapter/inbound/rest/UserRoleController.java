@@ -1,7 +1,6 @@
 package com.miniecommerce.auth.adapter.inbound.rest;
 
 import java.util.List;
-import java.util.UUID;
 
 import jakarta.validation.Valid;
 
@@ -38,7 +37,7 @@ public class UserRoleController {
 
   @PostMapping("/{userId}/roles")
   public ResponseEntity<ApiResponse<Void>> addRole(
-      @PathVariable UUID userId, @Valid @RequestBody AddRoleRequest request) {
+      @PathVariable Long userId, @Valid @RequestBody AddRoleRequest request) {
     assignRoleUseCase.assign(new AssignRoleCommand(userId, request.roleCode()));
     return ResponseEntity.ok(ApiResponse.success(null, "Role assigned successfully"));
   }

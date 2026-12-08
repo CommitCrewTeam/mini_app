@@ -9,7 +9,7 @@ public interface OrderPersistencePort {
 
   Mono<OrderAggregateRoot> save(OrderAggregateRoot order);
 
-  Mono<OrderAggregateRoot> findById(String orderId);
+  Mono<OrderAggregateRoot> findById(Long orderId);
 
-  Mono<Long> updateStatusIfIn(String id, OrderStatus status, List<OrderStatus> previousStatuses);
+  Mono<Long> updateStatusIfIn(Long id, OrderStatus status, List<OrderStatus> previousStatuses);
 }

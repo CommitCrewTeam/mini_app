@@ -1,6 +1,5 @@
 package com.miniecommerce.auth.domain;
 
-import java.util.UUID;
 
 /** Shared data carriers for the account import workflow. */
 public final class AccountImportPojo {
@@ -11,7 +10,7 @@ public final class AccountImportPojo {
 
   /** Account row ready to be written to auth_accounts. */
   public record AccountImportRecord(
-      UUID id, String username, String passwordHash, long balance, boolean active) {}
+      String username, String passwordHash, long balance, boolean active) {}
 
   private AccountImportPojo() {}
 }

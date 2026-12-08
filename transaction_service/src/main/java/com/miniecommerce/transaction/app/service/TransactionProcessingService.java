@@ -18,7 +18,7 @@ public class TransactionProcessingService implements PaymentTransactionUseCase {
   private final PaymentTransactionRepositoryPort transactionRepository;
 
   @FlowStep(
-      flow = "place-order",
+      flow = "place_order",
       id = "transaction.create",
       next = {
           @FlowNext(step = "transaction.process", via = FlowTransport.LOCAL, when = "Execute HOLD before responding")
@@ -32,7 +32,7 @@ public class TransactionProcessingService implements PaymentTransactionUseCase {
   }
 
   @FlowStep(
-      flow = "place-order",
+      flow = "place_order",
       id = "transaction.find")
   public Mono<PaymentView> findByOrderId(String orderId) {
     return transactionRepository
@@ -50,7 +50,7 @@ public class TransactionProcessingService implements PaymentTransactionUseCase {
   }
 
   @FlowStep(
-      flow = "place-order",
+      flow = "place_order",
       id = "transaction.post",
       next = {
           @FlowNext(step = "transaction.process", via = FlowTransport.LOCAL, when = "Execute POST before responding")
@@ -61,7 +61,7 @@ public class TransactionProcessingService implements PaymentTransactionUseCase {
   }
 
   @FlowStep(
-      flow = "place-order",
+      flow = "place_order",
       id = "transaction.release",
       next = {
           @FlowNext(step = "transaction.process", via = FlowTransport.LOCAL, when = "Execute RELEASE before responding")
@@ -98,10 +98,10 @@ public class TransactionProcessingService implements PaymentTransactionUseCase {
   }
 
   @FlowStep(
-      flow = "place-order",
+      flow = "place_order",
       id = "transaction.process",
       next = {
-          @FlowNext(step = "auth.balance-command", via = FlowTransport.HTTP, when = "HOLD_PENDING -> HOLD, POST_PENDING -> POST, RELEASE_PENDING -> RELEASE")
+          @FlowNext(step = "auth.balance_command", via = FlowTransport.HTTP, when = "HOLD_PENDING -> HOLD, POST_PENDING -> POST, RELEASE_PENDING -> RELEASE")
       })
   public Mono<Void> processNextTransactionStep(PaymentTransactionRecord transaction) {
     var paymentCommand = transaction.command();

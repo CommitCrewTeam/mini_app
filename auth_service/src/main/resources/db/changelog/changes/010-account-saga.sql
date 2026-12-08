@@ -11,8 +11,8 @@ CREATE TABLE account_inbox (
 CREATE TABLE ledger_hold (
     id varchar(64) PRIMARY KEY,
     reference_id varchar(64) NOT NULL UNIQUE,
-    account_id uuid NOT NULL,
-    settlement_account uuid NOT NULL,
+    account_id bigint NOT NULL,
+    settlement_account bigint NOT NULL,
     amount bigint NOT NULL CHECK (amount > 0),
     currency varchar(3) NOT NULL,
     status varchar(32) NOT NULL CHECK (status IN ('HOLD_PENDING','HELD','REJECTED','POST_PENDING','POSTED','POST_REJECTED','RELEASE_PENDING','RELEASED','RELEASE_REJECTED')),
@@ -36,10 +36,10 @@ CREATE TABLE ledger_operation (
 CREATE TABLE ledger_transaction (
     id bigserial PRIMARY KEY,
     transaction_id uuid NOT NULL,
-    account_id uuid NOT NULL,
+    account_id bigint NOT NULL,
     direction varchar(6) NOT NULL CHECK (direction IN ('DEBIT','CREDIT')),
     amount bigint NOT NULL CHECK (amount > 0),
-    currency char(3) NOT NULL,
+    currency varchar(3) NOT NULL,
     balance_after bigint NOT NULL,
     type varchar(30) NOT NULL,
     idempotency_key varchar(100) NOT NULL,
@@ -50,8 +50,13 @@ CREATE TABLE ledger_transaction (
 CREATE INDEX idx_ledger_transaction_account ON ledger_transaction(account_id,created_at);
 CREATE INDEX idx_ledger_transaction_txn ON ledger_transaction(transaction_id);
 INSERT INTO permissions (id,code,name,active,created_at,updated_at)
-VALUES ('00000000-0000-0000-0000-000000000110','ledger.write','Execute ledger operations',true,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+VALUES ('110','ledger.write','Execute ledger operations',true,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
 INSERT INTO roles (id,code,name,active,created_at,updated_at)
-VALUES ('00000000-0000-0000-0000-000000000111','ROLE_TRANSACTION_SERVICE','Transaction service',true,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+VALUES ('111','ROLE_TRANSACTION_SERVICE','Transaction service',true,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
 INSERT INTO role_permissions (role_id,permission_id)
-VALUES ('00000000-0000-0000-0000-000000000111','00000000-0000-0000-0000-000000000110');
+VALUES ('111','110');
+
+-- Explicit seed IDs must not collide with subsequent generated IDs.
+SELECT setval(pg_get_serial_sequence('auth_accounts', 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM auth_accounts;
+SELECT setval(pg_get_serial_sequence('roles', 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM roles;
+SELECT setval(pg_get_serial_sequence('permissions', 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM permissions;

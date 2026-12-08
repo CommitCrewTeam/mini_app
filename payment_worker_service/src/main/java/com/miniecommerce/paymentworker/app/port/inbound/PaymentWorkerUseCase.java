@@ -7,4 +7,6 @@ public interface PaymentWorkerUseCase {
   Mono<PaymentView> createPaymentAttempt(PaymentCommand command);
 
   Mono<PaymentView> findByOrderId(String id);
+
+  Mono<Void> applyPartnerCallback(String orderId, String operation, String result);
 }
