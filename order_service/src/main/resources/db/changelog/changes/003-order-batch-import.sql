@@ -13,6 +13,7 @@ CREATE TABLE order_batch_draft (
   id bigserial PRIMARY KEY,
   batch_id bigint NOT NULL REFERENCES order_batch_import(id),
   row_number bigint NOT NULL,
+  saga_step_fail text[] NOT NULL DEFAULT '{}'::text[] CHECK (array_position(saga_step_fail, NULL) IS NULL AND saga_step_fail <@ ARRAY['PAYMENT','SHIPPING']::text[]),
   account_id bigint NOT NULL,
   product_id varchar(36) NOT NULL,
   quantity int NOT NULL CHECK (quantity > 0),
@@ -31,3 +32,5 @@ ALTER TABLE orders ADD COLUMN batch_id bigint;
 ALTER TABLE orders ADD CONSTRAINT fk_orders_batch
   FOREIGN KEY (batch_id) REFERENCES order_batch_import(id);
 CREATE INDEX idx_orders_batch_id ON orders(batch_id) WHERE batch_id IS NOT NULL;
+
+ALTER TABLE orders ADD CONSTRAINT ck_orders_saga_step_fail CHECK (array_position(saga_step_fail, NULL) IS NULL AND saga_step_fail <@ ARRAY['PAYMENT','SHIPPING']::text[]);

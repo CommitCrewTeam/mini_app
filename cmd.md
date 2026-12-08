@@ -47,6 +47,17 @@ Xem log:
 ```bash
 docker compose logs -f
 ```
+
+## Dừng tất cả service Java đang chạy
+
+Các service Java lắng nghe trên port `6001`–`6016` (config 6001, gateway 6002, auth 6003, inventory 6004, order 6005, payment_order 6006, shipping 6007, product 6008, user 6009, plan 6010, pricing 6011, notification 6012, analytics 6013, transaction 6014, payment_worker 6015, partner 6016). Script dưới quét `netstat` và kill mọi process đang `LISTENING` trên các port này, không đụng tới PostgreSQL/Redis/Kafka của Docker:
+
 ```bash
-taskkill //PID $(netstat -ano | grep ':6014' | grep LISTENING | awk '{print $5}' | head -1) //F
+for port in $(seq 6001 6016); do
+  for pid in $(netstat -ano | tr -d '\r' | grep -E ":$port[[:space:]]" | grep LISTENING | awk '{print $5}' | sort -u); do
+    [ -n "$pid" ] || continue
+    echo "Killing PID $pid on port $port"
+    taskkill //PID "$pid" //F
+  done
+done
 ```

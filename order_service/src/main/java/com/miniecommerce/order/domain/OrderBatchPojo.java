@@ -38,4 +38,8 @@ public final class OrderBatchPojo {
             return new OrderBatchImportPage(content, page, size, totalElements, totalPages);
         }
     }
+
+    /** Number of PENDING orders of an import that were accepted for a manual execute run. */
+    public record OrderBatchExecuteResult(Long importId, int pendingOrders) {
+    }
 }

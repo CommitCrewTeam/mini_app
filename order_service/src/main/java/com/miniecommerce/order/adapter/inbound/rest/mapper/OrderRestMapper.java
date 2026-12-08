@@ -1,5 +1,7 @@
 package com.miniecommerce.order.adapter.inbound.rest.mapper;
 
+import com.miniecommerce.common.domain.SagaStepFail;
+
 import com.miniecommerce.order.adapter.inbound.rest.dto.OrderPreviewResponse;
 import com.miniecommerce.order.adapter.inbound.rest.dto.OrderRequest;
 import com.miniecommerce.order.adapter.inbound.rest.dto.OrderResponse;
@@ -18,7 +20,7 @@ public class OrderRestMapper {
         List<CreateOrderCommand.Item> items = request.items().stream()
                 .map(item -> new CreateOrderCommand.Item(item.productId(), item.quantity(), item.unitPrice()))
                 .toList();
-        return new CreateOrderCommand(request.accountId(), request.shippingFee(), items);
+        return new CreateOrderCommand(request.accountId(), request.shippingFee(), items, request.sagaStepFail());
     }
 
     public PreviewOrderCommand toPreviewCommand(OrderRequest request) {
@@ -41,7 +43,7 @@ public class OrderRestMapper {
                 order.totalAmount().getAmount(),
                 order.getStatus(),
                 order.getCreatedAt(),
-                order.getUpdatedAt());
+                order.getUpdatedAt(), order.getSagaStepFail(), order.getError());
     }
 
     public OrderPreviewResponse toPreviewResponse(OrderPreview preview) {

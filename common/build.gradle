@@ -15,6 +15,7 @@ dependencies {
     api platform('org.springframework.boot:spring-boot-dependencies:3.3.5')
     api 'org.springframework:spring-web'
     api 'org.springframework:spring-context'
+    compileOnly 'org.springframework.kafka:spring-kafka'
     api 'org.springframework.data:spring-data-relational'
     api 'jakarta.validation:jakarta.validation-api'
     api 'org.springframework.security:spring-security-core'
@@ -34,6 +35,9 @@ dependencies {
     annotationProcessor 'org.projectlombok:lombok:1.18.34'
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.5'
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.kafka:spring-kafka'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 tasks.withType(JavaCompile).configureEach {

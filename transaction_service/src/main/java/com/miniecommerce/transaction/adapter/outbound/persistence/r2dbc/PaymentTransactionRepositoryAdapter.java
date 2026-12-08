@@ -1,5 +1,6 @@
 package com.miniecommerce.transaction.adapter.outbound.persistence.r2dbc;
 
+import com.miniecommerce.common.domain.SagaStepFail;
 import com.miniecommerce.transaction.domain.PaymentTransactionPojo.PaymentCommand;
 import com.miniecommerce.transaction.domain.PaymentTransactionPojo.PaymentStatus;
 import com.miniecommerce.transaction.adapter.outbound.persistence.r2dbc.mapper.PaymentTransactionPersistenceMapper;
@@ -64,7 +65,7 @@ public class PaymentTransactionRepositoryAdapter
             settlement,
             command.amount(),
             command.currency(),
-            initial.name())
+            initial.name(), SagaStepFail.toNames(command.sagaStepFail()))
         .then(findByOrderId(command.orderId()))
         .flatMap(row -> samePayload(row, command));
   }

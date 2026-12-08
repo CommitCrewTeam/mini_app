@@ -2,12 +2,11 @@ package com.miniecommerce.paymentworker.adapter.outbound.persistence.r2dbc.mappe
 
 import com.miniecommerce.paymentworker.adapter.outbound.persistence.r2dbc.entity.PaymentWorkerOutboxEntity;
 import com.miniecommerce.paymentworker.domain.OutboxMessage;
-import org.springframework.stereotype.Component;
+import org.mapstruct.InjectionStrategy;
+import org.mapstruct.Mapper;
 
-@Component
-public class PaymentWorkerOutboxPersistenceMapper {
-  public OutboxMessage toDomain(PaymentWorkerOutboxEntity entity) {
-    return new OutboxMessage(entity.id(), entity.aggregateId(), entity.aggregateType(),
-        entity.messageKey(), entity.eventType(), entity.topic(), entity.payload());
-  }
+@Mapper(componentModel = "spring", injectionStrategy = InjectionStrategy.CONSTRUCTOR)
+public interface PaymentWorkerOutboxPersistenceMapper {
+
+  OutboxMessage toDomain(PaymentWorkerOutboxEntity entity);
 }

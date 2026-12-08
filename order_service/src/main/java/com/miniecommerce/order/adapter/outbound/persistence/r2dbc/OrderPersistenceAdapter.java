@@ -42,4 +42,26 @@ public class OrderPersistenceAdapter implements OrderPersistencePort {
   public Mono<Long> updateStatusIfIn(Long id, OrderStatus status, List<OrderStatus> previousStatuses) {
     return orders.updateStatusIfIn(id, status.name(), previousStatuses.stream().map(Enum::name).toList());
   }
+
+  @Override
+  public Mono<Long> updateStatusAndErrorIfIn(
+      Long id, OrderStatus status, String error, List<OrderStatus> previousStatuses) {
+    return orders.updateStatusAndErrorIfIn(
+        id, status.name(), error, previousStatuses.stream().map(Enum::name).toList());
+  }
+
+  @Override
+  public Mono<Long> updateError(Long id, String error) {
+    return orders.updateError(id, error);
+  }
+
+  @Override
+  public Mono<Long> clearError(Long id) {
+    return orders.clearError(id);
+  }
+
+  @Override
+  public Flux<Long> findPendingOrderIdsByBatchId(Long batchId) {
+    return orders.findPendingIdsByBatchId(batchId);
+  }
 }

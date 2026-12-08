@@ -1,5 +1,7 @@
 package com.miniecommerce.order.app.service;
 
+import com.miniecommerce.common.domain.SagaStepFail;
+
 import com.miniecommerce.common.anotation.flow.FlowNext;
 import com.miniecommerce.common.anotation.flow.FlowStep;
 import com.miniecommerce.common.anotation.flow.FlowTransport;
@@ -15,7 +17,6 @@ import com.miniecommerce.order.domain.MoneyValue;
 import com.miniecommerce.order.domain.OrderAggregateRoot;
 import com.miniecommerce.order.domain.OrderFlowPojo.ReserveStockCommand;
 import com.miniecommerce.order.domain.PlaceOrderDomainService;
-import com.miniecommerce.order.domain.event.OrderPlacedEvent;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -69,7 +70,7 @@ public class PlaceOrderApplicationService implements CreateOrderUseCase {
       throw new AppException(ErrorCode.BAD_REQUEST, "Order must contain items");
     }
     OrderAggregateRoot order =
-        OrderAggregateRoot.create(command.customerId(), MoneyValue.of(command.shippingFee()));
+        OrderAggregateRoot.create(command.customerId(), MoneyValue.of(command.shippingFee()), command.sagaStepFail());
     command
         .items()
         .forEach(
@@ -90,12 +91,28 @@ public class PlaceOrderApplicationService implements CreateOrderUseCase {
         .flatMap(
             saved ->
                 publishOrderEventPort
-                    .publishOrderCreated(toOrderPlacedEvent(saved))
+                    .publishOrderCreated(OrderPlacedEventMapper.toOrderPlacedEvent(saved))
                     .thenReturn(saved))
         .as(transactions::transactional)
-        .flatMap(saved -> reserveStock(new ReserveStockCommand(
-            reservation.messageId(), saved.getId(), reservation.schemaVersion(), reservation.items()))
-            .flatMap(status -> applyReservation(saved, status)));
+        .flatMap(saved -> continuePlaceOrderAfterCreation(saved, reservation));
+  }
+
+  /**
+   * Continues {@code place_order} after the order row is already created: reserve stock over HTTP,
+   * then create the payment command or cancel the order. Shared with the manual batch execute flow.
+   */
+  public Mono<OrderAggregateRoot> continuePlaceOrderAfterCreation(OrderAggregateRoot order) {
+    return continuePlaceOrderAfterCreation(order, toReserveStockCommand(order));
+  }
+
+  private Mono<OrderAggregateRoot> continuePlaceOrderAfterCreation(
+      OrderAggregateRoot order, ReserveStockCommand reservation) {
+    return reserveStock(new ReserveStockCommand(
+            reservation.messageId(), order.getId(), reservation.schemaVersion(), reservation.items(), order.getSagaStepFail()))
+        .flatMap(status -> applyReservation(order, status))
+        .onErrorResume(error -> paymentTracking.failOpenOrder(order.getId(), error.getMessage())
+            .onErrorResume(saveError -> Mono.empty())
+            .then(Mono.error(error)));
   }
 
   private Mono<String> reserveStock(ReserveStockCommand command) {
@@ -145,25 +162,6 @@ public class PlaceOrderApplicationService implements CreateOrderUseCase {
                   return new ReserveStockCommand.Item(phoneId, item.getQuantity());
                 })
             .toList();
-    return new ReserveStockCommand(UUID.randomUUID().toString(), order.getId(), 1, items);
-  }
-
-  private OrderPlacedEvent toOrderPlacedEvent(OrderAggregateRoot order) {
-    List<OrderPlacedEvent.Item> items =
-        order.getItems().stream()
-            .map(
-                item ->
-                    new OrderPlacedEvent.Item(
-                        item.getProductId(), item.getQuantity(), item.getUnitPrice().getAmount()))
-            .toList();
-    return new OrderPlacedEvent(
-        UUID.randomUUID().toString(),
-        order.getId(),
-        order.getCustomerId(),
-        items,
-        order.getShippingFee().getAmount(),
-        order.totalAmount().getAmount(),
-        order.getStatus(),
-        order.getCreatedAt());
+    return new ReserveStockCommand(UUID.randomUUID().toString(), order.getId(), 1, items, order.getSagaStepFail());
   }
 }

@@ -2,6 +2,7 @@ package com.miniecommerce.order.config;
 
 import com.miniecommerce.order.app.job.BatchJobSubmitter;
 import com.zaxxer.hikari.HikariDataSource;
+import jakarta.persistence.EntityManagerFactory;
 import org.springframework.batch.core.launch.support.TaskExecutorJobLauncher;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -11,8 +12,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
-import org.springframework.jdbc.support.JdbcTransactionManager;
+import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.transaction.PlatformTransactionManager;
 
 @Configuration
 public class OrderBatchJobConfiguration {
@@ -37,9 +39,15 @@ public class OrderBatchJobConfiguration {
         return dataSource;
     }
 
+    /**
+     * JPA is the blocking write side for the batch jobs, so chunk transactions and the
+     * repository operations must share one JPA transaction manager. JpaTransactionManager
+     * also exposes the underlying JDBC connection, which keeps Spring Batch metadata and
+     * any plain JDBC access inside the same chunk transaction.
+     */
     @Bean
-    public JdbcTransactionManager transactionManager(HikariDataSource orderBatchDataSource) {
-        return new JdbcTransactionManager(orderBatchDataSource);
+    public PlatformTransactionManager transactionManager(EntityManagerFactory entityManagerFactory) {
+        return new JpaTransactionManager(entityManagerFactory);
     }
 
     @Bean

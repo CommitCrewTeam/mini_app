@@ -6,6 +6,7 @@ import com.miniecommerce.order.app.command.ApproveOrderBatchImportCommand;
 import com.miniecommerce.order.app.command.ImportOrderBatchCommand;
 import com.miniecommerce.order.app.command.ListOrderBatchImportsCommand;
 import com.miniecommerce.order.app.port.inbound.OrderBatchImportUseCase;
+import com.miniecommerce.order.domain.OrderBatchPojo.OrderBatchExecuteResult;
 import com.miniecommerce.order.domain.OrderBatchPojo.OrderBatchImportDetail;
 import com.miniecommerce.order.domain.OrderBatchPojo.OrderBatchImportPage;
 import org.springframework.http.HttpStatus;
@@ -57,5 +58,12 @@ public class OrderBatchImportController {
     public Mono<ApiResponse<Long>> approve(@PathVariable Long importId) {
         return orderBatchImportUseCase.approve(new ApproveOrderBatchImportCommand(importId))
                 .map(id -> ApiResponse.success(id, "Order batch approval submitted"));
+    }
+
+    @PostMapping("/{importId}/execute")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public Mono<ApiResponse<OrderBatchExecuteResult>> execute(@PathVariable Long importId) {
+        return orderBatchImportUseCase.execute(importId)
+                .map(result -> ApiResponse.success(result, "Order batch execution submitted"));
     }
 }

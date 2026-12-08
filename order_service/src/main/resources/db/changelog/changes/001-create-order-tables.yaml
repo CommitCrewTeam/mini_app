@@ -17,6 +17,12 @@ databaseChangeLog:
                     primaryKey: true
                     nullable: false
               - column:
+                  name: saga_step_fail
+                  type: TEXT[]
+                  defaultValueComputed: "'{}'::text[]"
+                  constraints:
+                    nullable: false
+              - column:
                   name: customer_id
                   type: BIGINT
                   constraints:
@@ -47,6 +53,9 @@ databaseChangeLog:
                   type: TIMESTAMP
                   constraints:
                     nullable: false
+              - column:
+                  name: error
+                  type: TEXT
         - createIndex:
             tableName: orders
             indexName: idx_orders_customer_id

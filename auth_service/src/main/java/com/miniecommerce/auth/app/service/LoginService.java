@@ -2,6 +2,7 @@ package com.miniecommerce.auth.app.service;
 
 import java.time.Instant;
 
+import com.miniecommerce.auth.app.port.outbound.persistence.AuthRepositoryPort;
 import org.springframework.stereotype.Service;
 
 import com.miniecommerce.auth.app.command.LoginCommand;

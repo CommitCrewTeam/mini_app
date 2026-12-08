@@ -1,5 +1,7 @@
 package com.miniecommerce.partner.service;
 
+import java.util.List;
+
 import com.miniecommerce.partner.dto.AuthorizationRequest;
 import com.miniecommerce.partner.dto.CaptureRequest;
 import com.miniecommerce.partner.dto.PartnerAccepted;
@@ -46,7 +48,7 @@ public class PartnerService {
         "AUTHORIZATION",
         request.orderId(),
         request.callbackUrl(),
-        request.decline() ? "DECLINED" : "AUTHORIZED");
+        request.decline() ? "DECLINED" : "AUTHORIZED", request.sagaStepFail());
   }
 
   public PartnerAccepted capture(CaptureRequest request) {
@@ -54,11 +56,11 @@ public class PartnerService {
         "CAPTURE",
         request.orderId(),
         request.callbackUrl(),
-        request.fail() ? "FAILED" : "CAPTURED");
+        request.fail() ? "FAILED" : "CAPTURED", request.sagaStepFail());
   }
 
   private PartnerAccepted accept(
-      String operation, String orderId, String callbackUrl, String result) {
+      String operation, String orderId, String callbackUrl, String result, List<String> sagaStepFail) {
     String key = operation + ":" + orderId;
     // Repeated worker calls for the same order are idempotent: keep the first outcome.
     PendingCallback callback =
@@ -71,7 +73,7 @@ public class PartnerService {
                     operation,
                     result,
                     callbackUrl,
-                    System.currentTimeMillis() + callbackDelayMs));
+                    System.currentTimeMillis() + callbackDelayMs, sagaStepFail));
     return new PartnerAccepted(callback.referenceId, operation + "_PENDING");
   }
 
@@ -94,7 +96,7 @@ public class PartnerService {
                   callback.orderId,
                   callback.operation,
                   callback.result,
-                  callback.referenceId))
+                  callback.referenceId, callback.sagaStepFail))
           .retrieve()
           .toBodilessEntity();
       callback.delivered = true;
@@ -115,6 +117,7 @@ public class PartnerService {
 
   private static final class PendingCallback {
     private final String referenceId;
+    private final List<String> sagaStepFail;
     private final String orderId;
     private final String operation;
     private final String result;
@@ -128,8 +131,9 @@ public class PartnerService {
         String operation,
         String result,
         String callbackUrl,
-        long deliverAt) {
+        long deliverAt, List<String> sagaStepFail) {
       this.referenceId = referenceId;
+      this.sagaStepFail = List.copyOf(sagaStepFail);
       this.orderId = orderId;
       this.operation = operation;
       this.result = result;

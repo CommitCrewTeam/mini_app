@@ -1,5 +1,6 @@
 package com.miniecommerce.paymentorder.adapter.outbound.persistence.r2dbc;
 
+import com.miniecommerce.common.domain.SagaStepFail;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.miniecommerce.paymentorder.domain.PaymentOrderPojo.*;
 import com.miniecommerce.paymentorder.adapter.outbound.persistence.r2dbc.mapper.PaymentOrderPersistenceMapper;
@@ -72,7 +73,7 @@ public class PaymentOrderRepositoryAdapter implements PaymentOrderRepositoryPort
                         event.sagaState(),
                         event.ledgerHoldId(),
                         event.ledgerTxnId(),
-                        event.sagaVersion())))
+                        event.sagaVersion(), event.sagaStepFail())))
         .flatMap(
             payload ->
                 outbox.append(
@@ -84,7 +85,7 @@ public class PaymentOrderRepositoryAdapter implements PaymentOrderRepositoryPort
 
   @Override
   public Mono<PaymentOrderRecord> createIfAbsent(PaymentCommand c, PaymentStatus initial) {
-    return repository.createIfAbsent(c.orderId(), c.sourceAccountId(), c.amount(), c.currency(), initial.name())
+    return repository.createIfAbsent(c.orderId(), c.sourceAccountId(), c.amount(), c.currency(), initial.name(), SagaStepFail.toNames(c.sagaStepFail()))
         .then(findByOrderId(c.orderId()))
         .flatMap(row -> row.command().equals(c) ? Mono.just(row)
             : Mono.error(new ResponseStatusException(HttpStatus.CONFLICT, "Idempotency payload conflict")));

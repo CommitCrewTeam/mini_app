@@ -1,5 +1,6 @@
 package com.miniecommerce.order.adapter.outbound.persistence.r2dbc.mapper;
 
+import com.miniecommerce.common.domain.SagaStepFail;
 import com.miniecommerce.order.adapter.outbound.persistence.r2dbc.entity.OrderEntity;
 import com.miniecommerce.order.adapter.outbound.persistence.r2dbc.entity.OrderItemEntity;
 import com.miniecommerce.order.domain.MoneyValue;
@@ -17,7 +18,8 @@ public interface OrderPersistenceMapper {
     return new OrderEntity(order.getId(), order.getCustomerId(), order.getStatus().name(),
         order.getShippingFee().getAmount(), order.totalAmount().getAmount(),
         LocalDateTime.ofInstant(order.getCreatedAt(), ZoneOffset.UTC),
-        LocalDateTime.ofInstant(order.getUpdatedAt(), ZoneOffset.UTC));
+        LocalDateTime.ofInstant(order.getUpdatedAt(), ZoneOffset.UTC),
+        SagaStepFail.toNames(order.getSagaStepFail()), order.getError());
   }
 
   default OrderItemEntity toEntity(Long orderId, OrderItem item) {
@@ -32,6 +34,7 @@ public interface OrderPersistenceMapper {
   default OrderAggregateRoot toDomain(OrderEntity order, List<OrderItem> items) {
     return OrderAggregateRoot.rehydrate(order.id(), order.customerId(),
         MoneyValue.of(order.shippingFee()), OrderStatus.valueOf(order.status()), items,
-        order.createdAt().toInstant(ZoneOffset.UTC), order.updatedAt().toInstant(ZoneOffset.UTC));
+        order.createdAt().toInstant(ZoneOffset.UTC), order.updatedAt().toInstant(ZoneOffset.UTC),
+        SagaStepFail.fromNames(order.sagaStepFail()), order.error());
   }
 }

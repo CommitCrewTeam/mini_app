@@ -2,6 +2,7 @@
 --changeset codex:001-payment_transaction
 CREATE TABLE payment_transaction (
  id varchar(64) PRIMARY KEY,
+ saga_step_fail text[] NOT NULL DEFAULT '{}'::text[] CHECK (array_position(saga_step_fail, NULL) IS NULL AND saga_step_fail <@ ARRAY['PAYMENT','SHIPPING']::text[]),
  source_account bigint NOT NULL,
  settlement_account bigint NOT NULL,
  amount bigint NOT NULL CHECK (amount > 0),

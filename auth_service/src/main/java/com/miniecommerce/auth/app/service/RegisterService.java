@@ -4,7 +4,7 @@ import org.springframework.stereotype.Service;
 
 import com.miniecommerce.auth.app.command.RegisterCommand;
 import com.miniecommerce.auth.app.port.inbound.RegisterUseCase;
-import com.miniecommerce.auth.app.port.outbound.AuthRepositoryPort;
+import com.miniecommerce.auth.app.port.outbound.persistence.AuthRepositoryPort;
 import com.miniecommerce.auth.app.port.outbound.PasswordHasherPort;
 import com.miniecommerce.auth.domain.Auth;
 import com.miniecommerce.common.exception.AppException;

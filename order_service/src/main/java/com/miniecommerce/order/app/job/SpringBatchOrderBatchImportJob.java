@@ -1,5 +1,6 @@
 package com.miniecommerce.order.app.job;
 
+import com.miniecommerce.common.domain.SagaStepFail;
 import com.miniecommerce.common.exception.AppException;
 import com.miniecommerce.common.exception.ErrorCode;
 import com.miniecommerce.common.storage.FileUtil;
@@ -7,6 +8,7 @@ import com.miniecommerce.order.app.port.outbound.persistence.BlockingOrderBatchI
 import com.miniecommerce.order.domain.OrderBatchDraft;
 import com.miniecommerce.order.domain.enums.OrderBatchDraftStatus;
 import java.nio.file.Path;
+import java.util.List;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobExecutionListener;
@@ -21,6 +23,7 @@ import org.springframework.batch.item.ItemWriter;
 import org.springframework.batch.item.file.FlatFileItemReader;
 import org.springframework.batch.item.file.builder.FlatFileItemReaderBuilder;
 import org.springframework.batch.item.file.transform.DelimitedLineTokenizer;
+import org.springframework.batch.item.file.transform.FieldSet;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -32,7 +35,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 /**
  * Reads an order-batch CSV and stages every row in order_batch_draft.
  *
- * <p>CSV header: {@code accountId,productId,quantity,unitPrice,shippingFee}. Each row is one
+ * <p>CSV header: {@code accountId,productId,quantity,unitPrice,shippingFee,saga_step_fail}. Each row is one
  * single-item order; the order id is generated when the batch is approved.
  */
 @Component
@@ -42,7 +45,11 @@ public class SpringBatchOrderBatchImportJob {
     private final Job job;
     private final BlockingOrderBatchImportRepositoryPort blockingRepository;
     private final FileUtil fileUtil;
-    private final DelimitedLineTokenizer csvTokenizer = new DelimitedLineTokenizer();
+    // Excel writes ';' or tab delimited files in some locales, so accept those too.
+    private final List<DelimitedLineTokenizer> csvTokenizers = List.of(
+            new DelimitedLineTokenizer(","),
+            new DelimitedLineTokenizer(";"),
+            new DelimitedLineTokenizer("\t"));
 
     public SpringBatchOrderBatchImportJob(
             @Qualifier("batchImportSubmitter") BatchJobSubmitter submitter,
@@ -53,7 +60,7 @@ public class SpringBatchOrderBatchImportJob {
         this.job = job;
         this.blockingRepository = blockingRepository;
         this.fileUtil = fileUtil;
-        this.csvTokenizer.setNames("accountId", "productId", "quantity", "unitPrice", "shippingFee");
+        // The optional sixth column is saga_step_fail; five-column files remain supported.
     }
 
     public JobExecution submit(Long importId, Path input) {
@@ -98,20 +105,46 @@ public class SpringBatchOrderBatchImportJob {
     }
 
     private OrderBatchSourceRow mapCsvLine(String line, int lineNumber) {
-        try {
-            var f = csvTokenizer.tokenize(line);
-            return new OrderBatchSourceRow(
-                    lineNumber,
-                    f.readString("accountId"),
-                    f.readString("productId"),
-                    f.readString("quantity"),
-                    f.readString("unitPrice"),
-                    f.readString("shippingFee"),
-                    null);
-        } catch (Exception e) {
-            return new OrderBatchSourceRow(lineNumber, null, null, null, null, null,
-                    "Cannot parse CSV columns");
+        String cleaned = line == null ? "" : line.replace("\uFEFF", "").trim();
+        if (cleaned.isEmpty()) {
+            return new OrderBatchSourceRow(lineNumber, null, null, null, null, null, null, null);
         }
+
+        FieldSet fields = null;
+        for (DelimitedLineTokenizer tokenizer : csvTokenizers) {
+            try {
+                FieldSet candidate = tokenizer.tokenize(cleaned);
+                if (candidate.getFieldCount() == 5 || candidate.getFieldCount() == 6) {
+                    fields = candidate;
+                    break;
+                }
+                if (fields == null || candidate.getFieldCount() > fields.getFieldCount()) {
+                    fields = candidate;
+                }
+            } catch (Exception ignored) {
+                // Try the next delimiter; the real cause is reported below.
+            }
+        }
+
+        if (fields == null || (fields.getFieldCount() != 5 && fields.getFieldCount() != 6)) {
+            int found = fields == null ? 0 : fields.getFieldCount();
+            return new OrderBatchSourceRow(lineNumber, null, null, null, null, null, null,
+                    "expected 5 or 6 columns but found " + found + " in \"" + preview(cleaned) + "\"");
+        }
+
+        return new OrderBatchSourceRow(
+                lineNumber,
+                fields.readString(0),
+                fields.readString(1),
+                fields.readString(2),
+                fields.readString(3),
+                fields.readString(4),
+                fields.getFieldCount() == 6 ? fields.readString(5) : "",
+                null);
+    }
+
+    private static String preview(String line) {
+        return line.length() <= 120 ? line : line.substring(0, 120) + "...";
     }
 
     @Bean
@@ -121,19 +154,24 @@ public class SpringBatchOrderBatchImportJob {
                 throw new AppException(ErrorCode.BAD_REQUEST,
                         "Row " + row.rowNumber() + ": " + row.errorMessage());
             }
-            String accountIdText = row.accountId().trim();
-            String productId = row.productId().trim();
+            if (row.isBlank()) {
+                return null;
+            }
+            List<SagaStepFail> sagaStepFail;
             try {
-                Long accountId = Long.valueOf(accountIdText);
-                if (accountId <= 0) throw new NumberFormatException();
-                long phoneId = Long.parseLong(productId);
-                if (phoneId <= 0) throw new NumberFormatException();
-                int quantity = Integer.parseInt(row.quantity().trim());
-                long unitPrice = Long.parseLong(row.unitPrice().trim());
-                long shippingFee = Long.parseLong(row.shippingFee().trim());
-                if (quantity <= 0 || unitPrice < 0 || shippingFee < 0) {
-                    throw new IllegalArgumentException();
-                }
+                sagaStepFail = SagaStepFail.parse(row.sagaStepFail());
+            } catch (IllegalArgumentException e) {
+                throw new AppException(ErrorCode.BAD_REQUEST,
+                        "Row " + row.rowNumber()
+                                + ": saga_step_fail must be PAYMENT, SHIPPING or PAYMENT|SHIPPING");
+            }
+            try {
+                Long accountId = parsePositiveLong(row.accountId(), "accountId");
+                String productId = row.productId().trim();
+                long phoneId = parsePositiveLong(productId, "productId");
+                int quantity = parsePositiveInt(row.quantity(), "quantity");
+                long unitPrice = parseNonNegativeLong(row.unitPrice(), "unitPrice");
+                long shippingFee = parseNonNegativeLong(row.shippingFee(), "shippingFee");
                 return new OrderBatchDraft(
                         null,
                         null,
@@ -147,11 +185,46 @@ public class SpringBatchOrderBatchImportJob {
                         OrderBatchDraftStatus.PENDING,
                         null,
                         null,
-                        null);
-            } catch (Exception e) {
-                throw new AppException(ErrorCode.BAD_REQUEST, "Invalid row " + row.rowNumber());
+                        null,
+                        sagaStepFail);
+            } catch (IllegalArgumentException e) {
+                throw new AppException(ErrorCode.BAD_REQUEST,
+                        "Row " + row.rowNumber() + ": " + e.getMessage());
             }
         };
+    }
+
+    private static long parsePositiveLong(String value, String column) {
+        try {
+            long parsed = Long.parseLong(value.trim());
+            if (parsed <= 0) throw new NumberFormatException();
+            return parsed;
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(
+                    column + " must be a positive integer but was \"" + value.trim() + "\"");
+        }
+    }
+
+    private static long parseNonNegativeLong(String value, String column) {
+        try {
+            long parsed = Long.parseLong(value.trim());
+            if (parsed < 0) throw new NumberFormatException();
+            return parsed;
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(
+                    column + " must be a non-negative integer but was \"" + value.trim() + "\"");
+        }
+    }
+
+    private static int parsePositiveInt(String value, String column) {
+        try {
+            int parsed = Integer.parseInt(value.trim());
+            if (parsed <= 0) throw new NumberFormatException();
+            return parsed;
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(
+                    column + " must be a positive integer but was \"" + value.trim() + "\"");
+        }
     }
 
     @Bean
