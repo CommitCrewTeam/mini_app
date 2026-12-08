@@ -5,7 +5,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
-import java.util.UUID;
 
 /** Shared data carriers for the payment transaction flow. */
 public final class PaymentTransactionPojo {
@@ -13,7 +12,7 @@ public final class PaymentTransactionPojo {
 
     public record AccountCommand(
             String messageId, String operationKey, String holdId,
-            String referenceId, String action, UUID sourceAccount, UUID settlementAccount,
+            String referenceId, String action, Long sourceAccount, Long settlementAccount,
             long amount, String currency, int schemaVersion) {
 
         public void validate() {
@@ -44,7 +43,7 @@ public final class PaymentTransactionPojo {
     /** Stable order reference is the idempotency key at every hop; amounts are minor units. */
     public record PaymentCommand(
             @NotBlank @Size(max = 64) String orderId,
-            @NotNull UUID sourceAccount,
+            @NotNull Long sourceAccount,
             @Positive long amount,
             @Pattern(regexp = "[A-Z]{3}") @NotNull String currency) { }
 

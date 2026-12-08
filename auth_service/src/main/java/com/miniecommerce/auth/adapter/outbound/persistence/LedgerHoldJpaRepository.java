@@ -21,8 +21,8 @@ public interface LedgerHoldJpaRepository extends JpaRepository<LedgerHoldEntity,
       """, nativeQuery = true)
   int insertIfAbsent(@Param("id") String id,
       @Param("referenceId") String referenceId,
-      @Param("accountId") UUID accountId,
-      @Param("settlementAccount") UUID settlementAccount,
+      @Param("accountId") Long accountId,
+      @Param("settlementAccount") Long settlementAccount,
       @Param("amount") long amount,
       @Param("currency") String currency);
 

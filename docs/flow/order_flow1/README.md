@@ -70,7 +70,7 @@ Tất cả tài khoản mặc định được tạo tại một chỗ: `auth_se
 Liquibase của auth_service tạo sẵn tài khoản hệ thống nhận tiền:
 
 - Username: `order_settlement`
-- UUID: `00000000-0000-4000-8000-000000000001`
+- Account ID: `1`
 - Currency: `VND`; số dư ban đầu `0`, held amount `0`.
 - Không đăng nhập, không có quyền admin; dùng để nhận tiền từ đơn hàng.
 

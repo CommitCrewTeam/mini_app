@@ -1,6 +1,5 @@
 package com.miniecommerce.auth.domain;
 
-import java.util.UUID;
 
 /** Shared data carriers for the account/ledger payment flow. */
 public final class AccountPaymentPojo {
@@ -8,7 +7,7 @@ public final class AccountPaymentPojo {
 
     public record AccountCommand(
             String messageId, String operationKey, String holdId,
-            String referenceId, String action, UUID sourceAccount, UUID settlementAccount,
+            String referenceId, String action, Long sourceAccount, Long settlementAccount,
             long amount, String currency, int schemaVersion) {
 
         public void validate() {
@@ -17,7 +16,8 @@ public final class AccountPaymentPojo {
                     || referenceId == null || referenceId.isBlank() || referenceId.length() > 64
                     || !java.util.Set.of("HOLD", "POST", "RELEASE").contains(action == null ? "" : action)
                     || !(referenceId + ":" + action.toLowerCase(java.util.Locale.ROOT)).equals(operationKey)
-                    || sourceAccount == null || settlementAccount == null || sourceAccount.equals(settlementAccount)
+                    || sourceAccount == null || settlementAccount == null
+                    || sourceAccount <= 0 || settlementAccount <= 0 || sourceAccount.equals(settlementAccount)
                     || amount <= 0 || currency == null || !currency.matches("[A-Z]{3}")) {
                 throw new IllegalArgumentException("Invalid account command");
             }

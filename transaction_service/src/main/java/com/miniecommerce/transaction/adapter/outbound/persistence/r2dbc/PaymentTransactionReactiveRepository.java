@@ -1,7 +1,6 @@
 package com.miniecommerce.transaction.adapter.outbound.persistence.r2dbc;
 
 import com.miniecommerce.transaction.adapter.outbound.persistence.r2dbc.entity.PaymentTransactionEntity;
-import java.util.UUID;
 import org.springframework.data.r2dbc.repository.Modifying;
 import org.springframework.data.r2dbc.repository.Query;
 import org.springframework.data.repository.Repository;
@@ -22,8 +21,8 @@ public interface PaymentTransactionReactiveRepository
       """)
   Mono<Void> insertIfAbsent(
       @Param("id") String id,
-      @Param("source") UUID source,
-      @Param("settlement") UUID settlement,
+      @Param("source") Long source,
+      @Param("settlement") Long settlement,
       @Param("amount") long amount,
       @Param("currency") String currency,
       @Param("status") String status);

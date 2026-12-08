@@ -35,7 +35,7 @@ public class LedgerTransactionEntity {
   private UUID transactionId;
 
   @Column(name = "account_id", nullable = false)
-  private UUID accountId;
+  private Long accountId;
 
   @Column(name = "direction", nullable = false, length = 6)
   private String direction;

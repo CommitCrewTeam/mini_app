@@ -47,7 +47,7 @@ public class AccountJournalService {
   }
 
   // Preserve existing single-account IMPORT journal semantics for opening balances.
-  public void recordOpeningBalanceEntry(UUID accountId, long balance, String currency) {
+  public void recordOpeningBalanceEntry(Long accountId, long balance, String currency) {
     ledgerTransactions.save(LedgerTransactionEntity.builder()
         .transactionId(UUID.randomUUID())
         .accountId(accountId)

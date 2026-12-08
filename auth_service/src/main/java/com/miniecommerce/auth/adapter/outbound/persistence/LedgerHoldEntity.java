@@ -33,10 +33,10 @@ public class LedgerHoldEntity {
   private String referenceId;
 
   @Column(name = "account_id", nullable = false)
-  private UUID accountId;
+  private Long accountId;
 
   @Column(name = "settlement_account", nullable = false)
-  private UUID settlementAccount;
+  private Long settlementAccount;
 
   @Column(name = "amount", nullable = false)
   private long amount;

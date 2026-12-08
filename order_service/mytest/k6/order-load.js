@@ -4,7 +4,7 @@ import { check } from 'k6';
 // Chạy bằng Docker: mặc định dùng host.docker.internal
 // Chạy k6 cài trực tiếp: -e BASE_URL=http://localhost:6005
 const BASE_URL = __ENV.BASE_URL || 'http://host.docker.internal:6005';
-const ACCOUNT_ID = __ENV.ACCOUNT_ID || '00000000-0000-4000-8000-000000000011'; // rich2
+const ACCOUNT_ID = __ENV.ACCOUNT_ID || '11'; // rich2
 const PRODUCT_ID = __ENV.PRODUCT_ID || '9'; // demo-phone-07, giá 10000, stock 1000
 const UNIT_PRICE = Number(__ENV.UNIT_PRICE || 10000);
 

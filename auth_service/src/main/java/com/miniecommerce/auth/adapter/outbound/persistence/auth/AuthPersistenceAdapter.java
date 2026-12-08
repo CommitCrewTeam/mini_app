@@ -2,7 +2,6 @@ package com.miniecommerce.auth.adapter.outbound.persistence.auth;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 import com.miniecommerce.auth.adapter.outbound.persistence.AccountBalanceEntity;
 import com.miniecommerce.auth.adapter.outbound.persistence.AccountBalanceJpaRepository;
@@ -67,7 +66,7 @@ public class AuthPersistenceAdapter implements AuthRepositoryPort {
   }
 
   @Override
-  public Optional<Auth> findById(UUID id) {
+  public Optional<Auth> findById(Long id) {
     return repository.findById(id).map(mapper::toDomain);
   }
 

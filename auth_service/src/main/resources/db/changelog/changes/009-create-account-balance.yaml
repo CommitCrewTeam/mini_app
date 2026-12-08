@@ -8,7 +8,7 @@ databaseChangeLog:
             columns:
               - column:
                   name: account_id
-                  type: uuid
+                  type: BIGINT
                   constraints:
                     primaryKey: true
                     nullable: false
@@ -60,11 +60,11 @@ databaseChangeLog:
         - sql:
             sql: |
               INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
-              VALUES ('00000000-0000-4000-8000-000000000001', 'order_settlement',
+              VALUES ('1', 'order_settlement',
                       '!NO_LOGIN_SETTLEMENT', false, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
               ON CONFLICT (id) DO NOTHING;
               INSERT INTO account_balance (account_id, currency, balance, held_amount, version, updated_at)
-              VALUES ('00000000-0000-4000-8000-000000000001', 'VND', 0, 0, 0, CURRENT_TIMESTAMP)
+              VALUES ('1', 'VND', 0, 0, 0, CURRENT_TIMESTAMP)
               ON CONFLICT (account_id) DO NOTHING;
 
   - changeSet:
@@ -74,9 +74,9 @@ databaseChangeLog:
         - sql:
             sql: |
               -- Local learning default: superadmin / strongpass (BCrypt).
-              -- Preserve existing account UUID, password and activation state.
+              -- Preserve existing account ID, password and activation state.
               INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
-              VALUES ('00000000-0000-4000-8000-000000000002', 'superadmin',
+              VALUES ('2', 'superadmin',
                       '$2a$10$9CaOfL4tj39fQQAsBCFwoOExvDdbjzeVFK6AEyirW3fIIwOHzz/Py',
                       true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
               ON CONFLICT (username) DO NOTHING;
@@ -97,7 +97,7 @@ databaseChangeLog:
             sql: |
               -- Local learning login: customer / customer123 (BCrypt).
               INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
-              VALUES ('00000000-0000-4000-8000-000000000003', 'customer',
+              VALUES ('3', 'customer',
                       '$2a$10$35y1vZp4FrVSuHOUQxZxdO3vUbw1R05L/akbMzAgfQTDxUF6yfd1O',
                       true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
               ON CONFLICT (username) DO NOTHING;
@@ -118,7 +118,7 @@ databaseChangeLog:
             sql: |
               -- Local learning login: customer1 / customer123 (BCrypt).
               INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
-              VALUES ('00000000-0000-4000-8000-000000000004', 'customer1',
+              VALUES ('4', 'customer1',
                       '$2b$10$zqjfoduHPHt2fZed6K7WDOSsURO.kc.KI76GECOsKLn0QVKmYl.W.',
                       true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
               ON CONFLICT (username) DO NOTHING;
@@ -139,7 +139,7 @@ databaseChangeLog:
             sql: |
               -- Local learning login: customer2 / customer123 (BCrypt).
               INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
-              VALUES ('00000000-0000-4000-8000-000000000005', 'customer2',
+              VALUES ('5', 'customer2',
                       '$2b$10$zqjfoduHPHt2fZed6K7WDOSsURO.kc.KI76GECOsKLn0QVKmYl.W.',
                       true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
               ON CONFLICT (username) DO NOTHING;
@@ -160,7 +160,7 @@ databaseChangeLog:
             sql: |
               -- Local learning login: customer3 / customer123 (BCrypt).
               INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
-              VALUES ('00000000-0000-4000-8000-000000000006', 'customer3',
+              VALUES ('6', 'customer3',
                       '$2b$10$zqjfoduHPHt2fZed6K7WDOSsURO.kc.KI76GECOsKLn0QVKmYl.W.',
                       true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
               ON CONFLICT (username) DO NOTHING;
@@ -181,7 +181,7 @@ databaseChangeLog:
             sql: |
               -- Local learning login: customer4 / customer123 (BCrypt).
               INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
-              VALUES ('00000000-0000-4000-8000-000000000007', 'customer4',
+              VALUES ('7', 'customer4',
                       '$2b$10$zqjfoduHPHt2fZed6K7WDOSsURO.kc.KI76GECOsKLn0QVKmYl.W.',
                       true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
               ON CONFLICT (username) DO NOTHING;
@@ -202,7 +202,7 @@ databaseChangeLog:
             sql: |
               -- Local learning login: customer5 / customer123 (BCrypt).
               INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
-              VALUES ('00000000-0000-4000-8000-000000000008', 'customer5',
+              VALUES ('8', 'customer5',
                       '$2b$10$zqjfoduHPHt2fZed6K7WDOSsURO.kc.KI76GECOsKLn0QVKmYl.W.',
                       true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
               ON CONFLICT (username) DO NOTHING;
@@ -223,7 +223,7 @@ databaseChangeLog:
             sql: |
               -- Local learning login: rich1 / rich123 (BCrypt).
               INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
-              VALUES ('00000000-0000-4000-8000-000000000009', 'rich1',
+              VALUES ('9', 'rich1',
                       '$2b$10$BJBFzAijIpyvYn/3ui6zhu18TEgSuiHrRtNnfJ2XJKk6FEelWTVta',
                       true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
               ON CONFLICT (username) DO NOTHING;
@@ -244,7 +244,7 @@ databaseChangeLog:
             sql: |
               -- Local learning login: rich2 / rich123 (BCrypt).
               INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
-              VALUES ('00000000-0000-4000-8000-000000000010', 'rich2',
+              VALUES ('10', 'rich2',
                       '$2b$10$BJBFzAijIpyvYn/3ui6zhu18TEgSuiHrRtNnfJ2XJKk6FEelWTVta',
                       true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
               ON CONFLICT (username) DO NOTHING;
@@ -265,7 +265,7 @@ databaseChangeLog:
             sql: |
               -- Local learning login: rich3 / rich123 (BCrypt).
               INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
-              VALUES ('00000000-0000-4000-8000-000000000011', 'rich3',
+              VALUES ('11', 'rich3',
                       '$2b$10$BJBFzAijIpyvYn/3ui6zhu18TEgSuiHrRtNnfJ2XJKk6FEelWTVta',
                       true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
               ON CONFLICT (username) DO NOTHING;
@@ -286,7 +286,7 @@ databaseChangeLog:
             sql: |
               -- Local learning login: rich4 / rich123 (BCrypt).
               INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
-              VALUES ('00000000-0000-4000-8000-000000000012', 'rich4',
+              VALUES ('12', 'rich4',
                       '$2b$10$BJBFzAijIpyvYn/3ui6zhu18TEgSuiHrRtNnfJ2XJKk6FEelWTVta',
                       true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
               ON CONFLICT (username) DO NOTHING;
@@ -307,7 +307,7 @@ databaseChangeLog:
             sql: |
               -- Local learning login: rich5 / rich123 (BCrypt).
               INSERT INTO auth_accounts (id, username, password_hash, active, created_at, updated_at)
-              VALUES ('00000000-0000-4000-8000-000000000013', 'rich5',
+              VALUES ('13', 'rich5',
                       '$2b$10$BJBFzAijIpyvYn/3ui6zhu18TEgSuiHrRtNnfJ2XJKk6FEelWTVta',
                       true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
               ON CONFLICT (username) DO NOTHING;

@@ -7,7 +7,6 @@ import com.miniecommerce.transaction.app.port.outbound.client.AccountBalancePort
 import com.miniecommerce.transaction.app.port.outbound.persistence.PaymentTransactionRepositoryPort;
 import com.miniecommerce.transaction.domain.PaymentTransactionPojo.*;
 import com.miniecommerce.transaction.domain.PaymentTransactionRecord;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -19,8 +18,8 @@ class TransactionProcessingServiceTest {
   final PaymentTransactionRepositoryPort repository = mock(PaymentTransactionRepositoryPort.class);
   final AccountBalancePort account = mock(AccountBalancePort.class);
   final TransactionProcessingService service = new TransactionProcessingService(repository, account);
-  final PaymentCommand command = new PaymentCommand("order-1", UUID.randomUUID(), 100, "VND");
-  final UUID settlement = UUID.randomUUID();
+  final PaymentCommand command = new PaymentCommand("order-1", 2L, 100, "VND");
+  final Long settlement = 1L;
   PaymentTransactionRecord row(PaymentStatus status) {
     return new PaymentTransactionRecord(command, status, "hold-1", "ledger-1", settlement);
   }

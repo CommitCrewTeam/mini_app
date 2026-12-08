@@ -9,7 +9,6 @@ import com.miniecommerce.paymentworker.app.port.outbound.persistence.PaymentAtte
 import com.miniecommerce.paymentworker.app.port.outbound.persistence.PaymentWorkerOutboxRepositoryPort;
 import com.miniecommerce.paymentworker.domain.PaymentAttemptRecord;
 import com.miniecommerce.paymentworker.domain.PaymentWorkerPojo.*;
-import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -27,7 +26,7 @@ class PaymentWorkerServiceTest {
   final PaymentWorkerOutboxRepositoryPort outbox = mock(PaymentWorkerOutboxRepositoryPort.class);
   final ReactiveTransactionManager manager = mock(ReactiveTransactionManager.class);
   final ReactiveTransaction tx = mock(ReactiveTransaction.class);
-  final PaymentCommand command = new PaymentCommand("order-1", UUID.randomUUID(), 100, "VND");
+  final PaymentCommand command = new PaymentCommand("order-1", 2L, 100, "VND");
   PaymentWorkerService service;
   @BeforeEach void setup() {
     when(manager.getReactiveTransaction(any())).thenReturn(Mono.just(tx));

@@ -1,7 +1,6 @@
 package com.miniecommerce.auth.adapter.outbound.persistence.auth;
 
 import java.time.Instant;
-import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -34,15 +33,15 @@ import lombok.ToString;
 public class RefreshTokenEntity {
 
   @Id
-  @GeneratedValue(strategy = GenerationType.UUID)
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
   @EqualsAndHashCode.Include
   @ToString.Include
   @Column(name = "id", nullable = false, updatable = false)
-  private UUID id;
+  private Long id;
 
   @ToString.Include
   @Column(name = "account_id", nullable = false)
-  private UUID accountId;
+  private Long accountId;
 
   // Never include the token hash in toString()/logs.
   @Column(name = "token_hash", nullable = false, length = 64)

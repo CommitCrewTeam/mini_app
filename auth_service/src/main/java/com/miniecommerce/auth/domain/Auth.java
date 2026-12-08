@@ -1,14 +1,13 @@
 package com.miniecommerce.auth.domain;
 
 import java.util.Set;
-import java.util.UUID;
 
 /**
  * Credential aggregate of the auth service. Only the password hash is stored here, never the raw
  * password.
  */
 public record Auth(
-    UUID id,
+    Long id,
     String username,
     String passwordHash,
     boolean active,
@@ -20,7 +19,7 @@ public record Auth(
     permissions = permissions == null ? Set.of() : Set.copyOf(permissions);
   }
 
-  public Auth(UUID id, String username, String passwordHash, boolean active) {
+  public Auth(Long id, String username, String passwordHash, boolean active) {
     this(id, username, passwordHash, active, Set.of(), Set.of());
   }
 

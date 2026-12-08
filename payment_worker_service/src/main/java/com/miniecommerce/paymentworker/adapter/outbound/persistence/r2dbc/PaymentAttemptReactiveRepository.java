@@ -1,7 +1,6 @@
 package com.miniecommerce.paymentworker.adapter.outbound.persistence.r2dbc;
 
 import com.miniecommerce.paymentworker.adapter.outbound.persistence.r2dbc.entity.PaymentAttemptEntity;
-import java.util.UUID;
 import org.springframework.data.r2dbc.repository.Modifying;
 import org.springframework.data.r2dbc.repository.Query;
 import org.springframework.data.repository.Repository;
@@ -32,7 +31,7 @@ public interface PaymentAttemptReactiveRepository
       """)
   Mono<Void> insertIfAbsent(
       @Param("id") String id,
-      @Param("source") UUID source,
+      @Param("source") Long source,
       @Param("amount") long amount,
       @Param("currency") String currency,
       @Param("status") String status);

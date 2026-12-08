@@ -3,7 +3,6 @@ package com.miniecommerce.auth.adapter.outbound.persistence.auth;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
-import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -38,11 +37,11 @@ import lombok.ToString;
 public class PermissionEntity {
 
   @Id
-  @GeneratedValue(strategy = GenerationType.UUID)
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
   @EqualsAndHashCode.Include
   @ToString.Include
   @Column(name = "id", nullable = false, updatable = false)
-  private UUID id;
+  private Long id;
 
   @ToString.Include
   @Column(name = "code", nullable = false, length = 100)

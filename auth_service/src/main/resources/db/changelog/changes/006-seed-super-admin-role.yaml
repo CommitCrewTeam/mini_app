@@ -8,7 +8,7 @@ databaseChangeLog:
             columns:
               - column:
                   name: id
-                  value: 00000000-0000-0000-0000-000000000001
+                  value: 1
               - column:
                   name: code
                   value: SUPER_ADMIN

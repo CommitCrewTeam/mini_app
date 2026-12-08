@@ -84,7 +84,7 @@ public class AccountBalanceService {
     }
 
     // Lock hold first, then both balances in account-ID order.
-    Map<UUID, AccountBalanceEntity> balances = accountBalances
+    Map<Long, AccountBalanceEntity> balances = accountBalances
         .findForUpdateByAccountIdIn(List.of(command.sourceAccount(), command.settlementAccount()))
         .stream()
         .collect(Collectors.toMap(AccountBalanceEntity::getAccountId, Function.identity()));

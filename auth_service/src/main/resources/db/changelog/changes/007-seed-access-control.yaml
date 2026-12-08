@@ -29,7 +29,7 @@ databaseChangeLog:
             columns:
               - column:
                   name: id
-                  value: 00000000-0000-0000-0000-000000000002
+                  value: 2
               - column:
                   name: code
                   value: ROLE_CUSTOMER
@@ -53,7 +53,7 @@ databaseChangeLog:
             columns:
               - column:
                   name: id
-                  value: 00000000-0000-0000-0000-000000000003
+                  value: 3
               - column:
                   name: code
                   value: ROLE_STAFF
@@ -76,7 +76,7 @@ databaseChangeLog:
         - insert:
             tableName: permissions
             columns:
-              - column: {name: id, value: 00000000-0000-0000-0000-000000000101}
+              - column: {name: id, value: 101}
               - column: {name: code, value: product:read}
               - column: {name: name, value: Xem sản phẩm}
               - column: {name: active, valueBoolean: true}
@@ -85,7 +85,7 @@ databaseChangeLog:
         - insert:
             tableName: permissions
             columns:
-              - column: {name: id, value: 00000000-0000-0000-0000-000000000102}
+              - column: {name: id, value: 102}
               - column: {name: code, value: product:create}
               - column: {name: name, value: Tạo sản phẩm}
               - column: {name: active, valueBoolean: true}
@@ -94,7 +94,7 @@ databaseChangeLog:
         - insert:
             tableName: permissions
             columns:
-              - column: {name: id, value: 00000000-0000-0000-0000-000000000103}
+              - column: {name: id, value: 103}
               - column: {name: code, value: product:update}
               - column: {name: name, value: Cập nhật sản phẩm}
               - column: {name: active, valueBoolean: true}
@@ -103,7 +103,7 @@ databaseChangeLog:
         - insert:
             tableName: permissions
             columns:
-              - column: {name: id, value: 00000000-0000-0000-0000-000000000104}
+              - column: {name: id, value: 104}
               - column: {name: code, value: order:create}
               - column: {name: name, value: Tự đặt hàng}
               - column: {name: active, valueBoolean: true}
@@ -112,7 +112,7 @@ databaseChangeLog:
         - insert:
             tableName: permissions
             columns:
-              - column: {name: id, value: 00000000-0000-0000-0000-000000000105}
+              - column: {name: id, value: 105}
               - column: {name: code, value: order:read}
               - column: {name: name, value: Xem lịch sử đơn hàng}
               - column: {name: active, valueBoolean: true}
@@ -121,7 +121,7 @@ databaseChangeLog:
         - insert:
             tableName: permissions
             columns:
-              - column: {name: id, value: 00000000-0000-0000-0000-000000000106}
+              - column: {name: id, value: 106}
               - column: {name: code, value: order:update-status}
               - column: {name: name, value: Cập nhật trạng thái đơn hàng}
               - column: {name: active, valueBoolean: true}
@@ -130,7 +130,7 @@ databaseChangeLog:
         - insert:
             tableName: permissions
             columns:
-              - column: {name: id, value: 00000000-0000-0000-0000-000000000107}
+              - column: {name: id, value: 107}
               - column: {name: code, value: category:manage}
               - column: {name: name, value: Quản lý danh mục}
               - column: {name: active, valueBoolean: true}
@@ -139,7 +139,7 @@ databaseChangeLog:
         - insert:
             tableName: permissions
             columns:
-              - column: {name: id, value: 00000000-0000-0000-0000-000000000108}
+              - column: {name: id, value: 108}
               - column: {name: code, value: user:read}
               - column: {name: name, value: Xem tài khoản hệ thống}
               - column: {name: active, valueBoolean: true}
@@ -148,30 +148,30 @@ databaseChangeLog:
         - insert:
             tableName: permissions
             columns:
-              - column: {name: id, value: 00000000-0000-0000-0000-000000000109}
+              - column: {name: id, value: 109}
               - column: {name: code, value: user:delete}
               - column: {name: name, value: Xóa tài khoản hệ thống}
               - column: {name: active, valueBoolean: true}
               - column: {name: created_at, valueComputed: CURRENT_TIMESTAMP}
               - column: {name: updated_at, valueComputed: CURRENT_TIMESTAMP}
 
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000002}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000101}}]}
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000002}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000104}}]}
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000002}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000105}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 2}}, {column: {name: permission_id, value: 101}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 2}}, {column: {name: permission_id, value: 104}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 2}}, {column: {name: permission_id, value: 105}}]}
 
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000003}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000101}}]}
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000003}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000102}}]}
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000003}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000103}}]}
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000003}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000105}}]}
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000003}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000106}}]}
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000003}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000107}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 3}}, {column: {name: permission_id, value: 101}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 3}}, {column: {name: permission_id, value: 102}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 3}}, {column: {name: permission_id, value: 103}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 3}}, {column: {name: permission_id, value: 105}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 3}}, {column: {name: permission_id, value: 106}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 3}}, {column: {name: permission_id, value: 107}}]}
 
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000001}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000101}}]}
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000001}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000102}}]}
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000001}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000103}}]}
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000001}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000104}}]}
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000001}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000105}}]}
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000001}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000106}}]}
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000001}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000107}}]}
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000001}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000108}}]}
-        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 00000000-0000-0000-0000-000000000001}}, {column: {name: permission_id, value: 00000000-0000-0000-0000-000000000109}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 1}}, {column: {name: permission_id, value: 101}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 1}}, {column: {name: permission_id, value: 102}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 1}}, {column: {name: permission_id, value: 103}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 1}}, {column: {name: permission_id, value: 104}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 1}}, {column: {name: permission_id, value: 105}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 1}}, {column: {name: permission_id, value: 106}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 1}}, {column: {name: permission_id, value: 107}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 1}}, {column: {name: permission_id, value: 108}}]}
+        - insert: {tableName: role_permissions, columns: [{column: {name: role_id, value: 1}}, {column: {name: permission_id, value: 109}}]}
