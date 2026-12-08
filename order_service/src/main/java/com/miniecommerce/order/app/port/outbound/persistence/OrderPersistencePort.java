@@ -1,6 +1,8 @@
 package com.miniecommerce.order.app.port.outbound.persistence;
 
+import com.miniecommerce.common.query.Filter;
 import com.miniecommerce.order.domain.OrderAggregateRoot;
+import com.miniecommerce.order.domain.OrderPojo.OrderListItem;
 import com.miniecommerce.order.domain.OrderStatus;
 import java.util.List;
 import reactor.core.publisher.Flux;
@@ -11,6 +13,11 @@ public interface OrderPersistencePort {
   Mono<OrderAggregateRoot> save(OrderAggregateRoot order);
 
   Mono<OrderAggregateRoot> findById(Long orderId);
+
+  /** Keyset-free paged read for the order list screen; rows come with their items. */
+  Flux<OrderListItem> findPage(List<Filter> filters, int page, int size);
+
+  Mono<Long> count(List<Filter> filters);
 
   Mono<Long> updateStatusIfIn(Long id, OrderStatus status, List<OrderStatus> previousStatuses);
 
