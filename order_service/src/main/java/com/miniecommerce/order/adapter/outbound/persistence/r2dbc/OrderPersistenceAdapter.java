@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import com.miniecommerce.order.domain.OrderAggregateRoot;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.r2dbc.core.R2dbcEntityOperations;
@@ -55,43 +54,20 @@ public class OrderPersistenceAdapter implements OrderPersistencePort {
   }
 
   @Override
-  public Mono<OrderAggregateRoot> save(OrderAggregateRoot order, String idempotencyKey) {
-    return orders
-        .insert(mapper.toEntity(order, idempotencyKey))
-        .flatMap(
-            saved ->
-                Flux.fromIterable(order.getItems())
-                    .concatMap(item -> items.save(mapper.toEntity(saved.id(), item)))
-                    .then(Mono.fromSupplier(() -> mapper.toDomain(saved, order.getItems()))))
-        // Lost a same-key race: return the order the winner created, items included.
-        .onErrorResume(
-            DuplicateKeyException.class,
-            duplicate ->
-                idempotencyKey == null
-                    ? Mono.error(duplicate)
-                    : findByIdempotencyKey(idempotencyKey).switchIfEmpty(Mono.error(duplicate)));
+  public Mono<OrderAggregateRoot> save(OrderAggregateRoot order) {
+    return orders.insert(mapper.toEntity(order))
+        .flatMap(saved -> Flux.fromIterable(order.getItems())
+            .concatMap(item -> items.save(mapper.toEntity(saved.id(), item)))
+            .then(Mono.fromSupplier(() -> mapper.toDomain(saved, order.getItems()))));
   }
 
   @Override
   public Mono<OrderAggregateRoot> findById(Long id) {
-    return findByIdRow(id)
+    return orders.findById(id)
         .flatMap(row -> items.findByOrderIdOrderById(id)
             .map(mapper::toDomain)
             .collectList()
             .map(orderItems -> mapper.toDomain(row, orderItems)));
-  }
-
-  @Override
-  public Mono<OrderAggregateRoot> findByIdempotencyKey(String idempotencyKey) {
-    return orders.findByIdempotencyKey(idempotencyKey)
-        .flatMap(row -> items.findByOrderIdOrderById(row.id())
-            .map(mapper::toDomain)
-            .collectList()
-            .map(orderItems -> mapper.toDomain(row, orderItems)));
-  }
-
-  private Mono<OrderEntity> findByIdRow(Long id) {
-    return orders.findById(id);
   }
 
   @Override

@@ -10,12 +10,9 @@ import reactor.core.publisher.Mono;
 
 public interface OrderPersistencePort {
 
-  Mono<OrderAggregateRoot> save(OrderAggregateRoot order, String idempotencyKey);
+  Mono<OrderAggregateRoot> save(OrderAggregateRoot order);
 
   Mono<OrderAggregateRoot> findById(Long orderId);
-
-  /** Returns the order previously created under the same Idempotency-Key, if any. */
-  Mono<OrderAggregateRoot> findByIdempotencyKey(String idempotencyKey);
 
   /** Keyset-free paged read for the order list screen; rows come with their items. */
   Flux<OrderListItem> findPage(List<Filter> filters, int page, int size);
