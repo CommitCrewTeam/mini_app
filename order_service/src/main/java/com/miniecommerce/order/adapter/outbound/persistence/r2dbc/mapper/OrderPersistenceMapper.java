@@ -6,7 +6,6 @@ import com.miniecommerce.order.adapter.outbound.persistence.r2dbc.entity.OrderIt
 import com.miniecommerce.order.domain.MoneyValue;
 import com.miniecommerce.order.domain.OrderAggregateRoot;
 import com.miniecommerce.order.domain.OrderItem;
-import com.miniecommerce.order.domain.OrderPojo;
 import com.miniecommerce.order.domain.OrderStatus;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -15,12 +14,12 @@ import org.mapstruct.Mapper;
 
 @Mapper(componentModel = "spring")
 public interface OrderPersistenceMapper {
-  default OrderEntity toEntity(OrderAggregateRoot order, String idempotencyKey) {
+  default OrderEntity toEntity(OrderAggregateRoot order) {
     return new OrderEntity(order.getId(), order.getCustomerId(), order.getStatus().name(),
         order.getShippingFee().getAmount(), order.totalAmount().getAmount(),
         LocalDateTime.ofInstant(order.getCreatedAt(), ZoneOffset.UTC),
         LocalDateTime.ofInstant(order.getUpdatedAt(), ZoneOffset.UTC),
-        SagaStepFail.toNames(order.getSagaStepFail()), order.getError(), null, idempotencyKey);
+        SagaStepFail.toNames(order.getSagaStepFail()), order.getError());
   }
 
   default OrderItemEntity toEntity(Long orderId, OrderItem item) {
@@ -37,18 +36,5 @@ public interface OrderPersistenceMapper {
         MoneyValue.of(order.shippingFee()), OrderStatus.valueOf(order.status()), items,
         order.createdAt().toInstant(ZoneOffset.UTC), order.updatedAt().toInstant(ZoneOffset.UTC),
         SagaStepFail.fromNames(order.sagaStepFail()), order.error());
-  }
-
-  default OrderPojo.OrderListItem toListItem(
-      OrderEntity order, List<OrderItemEntity> itemRows) {
-    List<OrderPojo.Item> items = itemRows.stream()
-        .map(item -> new OrderPojo.Item(
-            item.productId(), item.quantity(), item.unitPrice()))
-        .toList();
-    return new OrderPojo.OrderListItem(
-        order.id(), order.customerId(), OrderStatus.valueOf(order.status()),
-        order.shippingFee(), order.totalAmount(), order.error(), order.batchId(),
-        items, order.createdAt(), order.updatedAt(),
-        SagaStepFail.fromNames(order.sagaStepFail()));
   }
 }

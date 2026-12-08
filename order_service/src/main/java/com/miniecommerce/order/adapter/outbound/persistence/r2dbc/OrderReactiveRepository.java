@@ -12,16 +12,11 @@ import reactor.core.publisher.Mono;
 public interface OrderReactiveRepository extends Repository<OrderEntity, Long> {
   Mono<OrderEntity> findById(Long id);
 
-  /** Replay lookup for the Idempotency-Key header; unique partial index backs this. */
-  Mono<OrderEntity> findByIdempotencyKey(String idempotencyKey);
-
   // Return the database-generated ID before publishing events or saving items.
   @Query("""
-      INSERT INTO orders (customer_id, status, shipping_fee, total_amount, created_at, updated_at,
-                          saga_step_fail, idempotency_key)
+      INSERT INTO orders (customer_id, status, shipping_fee, total_amount, created_at, updated_at, saga_step_fail)
       VALUES (:#{[0].customerId}, :#{[0].status}, :#{[0].shippingFee},
-              :#{[0].totalAmount}, :#{[0].createdAt}, :#{[0].updatedAt}, :#{[0].sagaStepFail},
-              :#{[0].idempotencyKey})
+              :#{[0].totalAmount}, :#{[0].createdAt}, :#{[0].updatedAt}, :#{[0].sagaStepFail})
       RETURNING *
       """)
   Mono<OrderEntity> insert(OrderEntity order);
