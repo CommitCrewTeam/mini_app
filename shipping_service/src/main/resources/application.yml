@@ -8,9 +8,34 @@ spring:
     url: jdbc:postgresql://localhost:5432/shipping_service
     username: ecommerce_user
     password: ecommerce_password
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: 5000
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    listener:
+      ack-mode: record
+    consumer:
+      enable-auto-commit: false
+      group-id: ${KAFKA_CONSUMER_GROUP:shipping_service}
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
   jpa:
     hibernate:
       ddl-auto: validate
     open-in-view: false
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
+
+app:
+  kafka:
+    topics:
+      create-shipment-command: ${KAFKA_TOPIC_CREATE_SHIPMENT_COMMAND:order.create_shipment.command.shipping}
+      shipment-result-reply: ${KAFKA_TOPIC_SHIPMENT_RESULT_REPLY:shipping.shipment_result.reply.order}

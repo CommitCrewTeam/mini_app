@@ -40,7 +40,7 @@ public class StartPaymentCommandListener {
   }
 
   @KafkaListener(
-      topics = "${app.kafka.topics.worker-command:payment_worker.execute_order.command}",
+      topics = "${app.kafka.topics.worker-command:payment_order.execute_order.command.payment_worker}",
       groupId = "${spring.kafka.consumer.group-id}",
       containerFactory = "paymentWorkerConcurrentKafkaListenerContainerFactory",
       concurrency = "3")

@@ -27,13 +27,14 @@ CREATE TABLE order_outbox (
     next_attempt_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     last_error text,
     CHECK ((status = 'PENDING' AND published_at IS NULL)
-        OR (status = 'PUBLISHED' AND published_at IS NOT NULL))
+        OR (status = 'PUBLISHED' AND published_at IS NOT NULL)),
+    UNIQUE (aggregate_id)
 );
 CREATE INDEX idx_order_outbox_pending ON order_outbox(next_attempt_at, created_at) WHERE status = 'PENDING';
 
 COMMENT ON TABLE order_outbox IS 'Message chờ gửi Kafka, được ghi cùng transaction với nghiệp vụ.';
 COMMENT ON COLUMN order_outbox.id IS 'ID duy nhất của message (chuỗi UUID); giữ nguyên khi retry, gửi qua Kafka header message_id để consumer chống trùng.';
-COMMENT ON COLUMN order_outbox.topic IS 'Topic Kafka nhận message, ví dụ payment_order.create_payment.command.';
+COMMENT ON COLUMN order_outbox.topic IS 'Topic Kafka nhận message, ví dụ order.create_payment.command.payment_order.';
 COMMENT ON COLUMN order_outbox.message_key IS 'Key khi publish Kafka; hiện dùng orderId để các message cùng order vào cùng partition của topic.';
 COMMENT ON COLUMN order_outbox.event_type IS 'Loại event hoặc command, ví dụ OrderPlacedEvent, ReserveStockCommand, PaymentCommand.';
 COMMENT ON COLUMN order_outbox.aggregate_type IS 'Loại đối tượng nghiệp vụ phát sinh message; hiện là Order.';

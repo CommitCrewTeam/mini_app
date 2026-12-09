@@ -16,7 +16,7 @@ import reactor.core.scheduler.Schedulers;
 
 @Component
 @SagaFailInjection(step = SagaStepFail.PAYMENT,
-    topic = "${app.kafka.topics.worker-reply:payment_worker.execute_order.reply}",
+    topic = "${app.kafka.topics.worker-reply:payment_worker.execute_order.reply.payment_order}",
     eventType = "PaymentStatusChanged")
 public class PaymentWorkerOutboxPublishingJob {
   private final PaymentWorkerOutboxRepositoryPort outbox;

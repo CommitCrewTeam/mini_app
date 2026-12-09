@@ -78,11 +78,11 @@ Request body (`OrderRequest`):
 
 The order is created as `status = PENDING` (database-generated numeric `id`, timestamps server-generated) and
 persisted by `OrderPersistenceAdapter` (R2DBC over `OrderEntity`/`OrderItemEntity`, schema
-managed by Liquibase) together with a `notification.order_placed.command` outbox row, in one local transaction.
+managed by Liquibase) together with a `order.order_placed.command.notification` outbox row, in one local transaction.
 After that commit, `PlaceOrderApplicationService` calls inventory_service synchronously.
 A `RESERVED` result moves the order to `PAYMENT_PROCESSING` and appends a payment command;
 `REJECTED` moves it to `CANCELLED`. The `OrderPlacedEvent` payload is a dedicated event
-object, never the domain aggregate. The outbox relay publishes it to `notification.order_placed.command`
+object, never the domain aggregate. The outbox relay publishes it to `order.order_placed.command.notification`
 (fire-and-forget) for notification_service.
 
 `totalAmount` is computed by the aggregate: `SUM(quantity * unitPrice) + shippingFee`.
@@ -267,7 +267,7 @@ downstream services are reachable and return active rows.
   `PaymentCommand` into `order_outbox`. On `REJECTED`, the order moves from `PENDING` to
   `CANCELLED` without creating a payment command. On an inventory HTTP failure, the request
   returns `BAD_GATEWAY` (502) and the already-committed order stays `PENDING`.
-  The existing outbox job publishes to `payment_order.create_payment.command`, keyed by `orderId`, after commit.
+  The existing outbox job publishes to `order.create_payment.command.payment_order`, keyed by `orderId`, after commit.
   Configure the topic in both services with `KAFKA_TOPIC_CREATE_PAYMENT_COMMAND`.
   Payment-order consumes the command and persists it idempotently by `orderId`.
   Order does not poll payment. Asynchronous completion requires a callback/event to update
@@ -282,7 +282,7 @@ downstream services are reachable and return active rows.
 
 ## Notes
 
-- Kafka topic: `app.kafka.topics.order-placed` (default `notification.order_placed.command`).
+- Kafka topic: `app.kafka.topics.order-placed` (default `order.order_placed.command.notification`).
 - **Preview** (`POST /api/v1/orders/preview`) reads live data from
   `inventory_service` (`GET /api/v1/phones/by-ids`), `shipping_service`
   (`GET /api/v1/shipping-methods`) and `payment_service`
@@ -314,7 +314,7 @@ downstream services are reachable and return active rows.
   use a separate `OrderEntity`/`OrderItemEntity` in the persistence adapter.
 ## Inventory reservation update (2026-12-07)
 
-Order creation writes a transactional outbox message for `notification.order_placed.command`, commits the order, then
+Order creation writes a transactional outbox message for `order.order_placed.command.notification`, commits the order, then
 reserves stock **synchronously** over HTTP (`POST /internal/v1/stock-reservations`, timeout 5s).
 There is no `inventory.reserve_stock.*` Kafka hop anymore. `productId` must be a positive numeric
 Inventory `phone.id` string (for example `"1"`); the old `"p-1"` examples above are illustrative
@@ -353,17 +353,15 @@ accountId,productId,quantity,unitPrice,shippingFee,saga_step_fail
 - `quantity > 0`, `unitPrice >= 0`, `shippingFee >= 0`.
 - The upload job validates the file into `order_batch_draft`; any bad row fails the
   whole upload and the import becomes `UPLOAD_FAILED`.
-- Approval converts every draft into a `PENDING` order (`orders` + `order_items`,
-  `orders.batch_id = importId`) and appends the `notification.order_placed.command` outbox message. After the chunk
-  transaction commits, the approval worker reserves stock synchronously per order: `RESERVED`
-  moves the order to `PAYMENT_PROCESSING` and appends a payment command; `REJECTED` cancels it;
-  an inventory error leaves it `PENDING` for a later retry.
-- Execute is the manual retry for the gap above. It accepts only an import in
+- Approval only converts every draft into a `PENDING` order (`orders` + `order_items`,
+  `orders.batch_id = importId`). It does not reserve stock, create a payment command, or write
+  an outbox message.
+- Execute runs the post-creation `place_order` work for the import. It accepts only an import in
   `APPROVE_SUCCEEDED` or `APPROVE_FAILED`, loads the `PENDING` orders where
-  `orders.batch_id = importId`, and re-runs the post-commit `place_order` work
-  (`inventory.reserve`, then payment command or cancellation) in the background. The response
-  returns the number of orders accepted for the run; orders that fail stay `PENDING` and can be
-  executed again. A second execute for the same import while a run is active returns `409`.
+  `orders.batch_id = importId`, and runs `inventory.reserve`, then the payment command or
+  cancellation, in the background. The response returns the number of orders accepted for the
+  run; orders that fail stay `PENDING` and can be executed again. A second execute for the same
+  import while a run is active returns `409`.
 - Import states: `UPLOAD_IN_PROGRESS`, `UPLOAD_FAILED`, `PENDING`,
   `APPROVE_IN_PROGRESS`, `APPROVE_SUCCEEDED`, `APPROVE_FAILED`.
 - Draft states: `PENDING`, `APPROVED`, `FAILED`.

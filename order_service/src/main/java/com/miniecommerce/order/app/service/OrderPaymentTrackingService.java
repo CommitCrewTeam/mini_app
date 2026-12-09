@@ -50,7 +50,7 @@ public class OrderPaymentTrackingService {
       id = "order.prepare_payment",
       next =
           @FlowNext(
-              step = "payment_order.create_payment.command",
+              step = "order.create_payment.command.payment_order",
               via = FlowTransport.OUTBOX_KAFKA))
   public Mono<Void> createPaymentAfterStockReservation(Long orderId) {
     return orders

@@ -30,7 +30,7 @@ public class CreatePaymentCommandListener {
       ObjectMapper mapper, Validator validator, PaymentOrderUseCase payments,
       InboxPort inbox, TransactionalOperator transactions,
       PaymentOrderOutboxRepositoryPort outbox,
-      @Value("${app.kafka.topics.worker-command:payment_worker.execute_order.command}")
+      @Value("${app.kafka.topics.worker-command:payment_order.execute_order.command.payment_worker}")
           String workerCommandTopic) {
     this.mapper = mapper;
     this.validator = validator;
@@ -42,11 +42,11 @@ public class CreatePaymentCommandListener {
   }
 
   @KafkaListener(
-      topics = "${app.kafka.topics.create-payment-command:payment_order.create_payment.command}",
+      topics = "${app.kafka.topics.create-payment-command:order.create_payment.command.payment_order}",
       groupId = "${spring.kafka.consumer.group-id}")
   @FlowStep(
       flow = "place_order",
-      id = "payment_order.create_payment.command",
+      id = "order.create_payment.command.payment_order",
       next = @FlowNext(step = "payment_order.create", via = FlowTransport.LOCAL))
   public void handle(String payload) throws Exception {
     PaymentCommand command = mapper.readValue(payload, PaymentCommand.class);

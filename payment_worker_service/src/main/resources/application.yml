@@ -50,5 +50,5 @@ app:
     simulate-capture-failure: ${PARTNER_SIMULATE_CAPTURE_FAILURE:false}
   kafka:
     topics:
-      worker-command: ${KAFKA_TOPIC_PAYMENT_WORKER_COMMAND:payment_worker.execute_order.command}
-      worker-reply: ${KAFKA_TOPIC_PAYMENT_WORKER_REPLY:payment_worker.execute_order.reply}
+      worker-command: ${KAFKA_TOPIC_PAYMENT_WORKER_COMMAND:payment_order.execute_order.command.payment_worker}
+      worker-reply: ${KAFKA_TOPIC_PAYMENT_WORKER_REPLY:payment_worker.execute_order.reply.payment_order}

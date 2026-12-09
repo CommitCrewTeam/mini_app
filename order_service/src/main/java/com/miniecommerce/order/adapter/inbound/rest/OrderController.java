@@ -10,6 +10,7 @@ import com.miniecommerce.order.adapter.inbound.rest.utils.OrderQueryParser;
 import com.miniecommerce.order.app.command.CreateOrderCommand;
 import com.miniecommerce.order.app.command.ListOrdersCommand;
 import com.miniecommerce.order.app.port.inbound.CreateOrderUseCase;
+import com.miniecommerce.order.app.port.inbound.ExecuteOrderAfterCreationUseCase;
 import com.miniecommerce.order.app.port.inbound.ListOrdersUseCase;
 import com.miniecommerce.order.app.port.inbound.PreviewOrderUseCase;
 import com.miniecommerce.order.domain.OrderPojo.OrderPage;
@@ -29,17 +30,20 @@ public class OrderController {
     private final CreateOrderUseCase createOrderUseCase;
     private final PreviewOrderUseCase previewOrderUseCase;
     private final ListOrdersUseCase listOrdersUseCase;
+    private final ExecuteOrderAfterCreationUseCase executeOrderAfterCreationUseCase;
     private final OrderQueryParser orderQueryParser;
     private final OrderRestMapper orderRestMapper;
 
     public OrderController(CreateOrderUseCase createOrderUseCase,
                            PreviewOrderUseCase previewOrderUseCase,
                            ListOrdersUseCase listOrdersUseCase,
+                           ExecuteOrderAfterCreationUseCase executeOrderAfterCreationUseCase,
                            OrderQueryParser orderQueryParser,
                            OrderRestMapper orderRestMapper) {
         this.createOrderUseCase = createOrderUseCase;
         this.previewOrderUseCase = previewOrderUseCase;
         this.listOrdersUseCase = listOrdersUseCase;
+        this.executeOrderAfterCreationUseCase = executeOrderAfterCreationUseCase;
         this.orderQueryParser = orderQueryParser;
         this.orderRestMapper = orderRestMapper;
     }
@@ -75,6 +79,18 @@ public class OrderController {
                 new ListOrdersCommand(orderQueryParser.parse(request.filters()), page, size);
         return listOrdersUseCase.list(command)
                 .map(result -> ApiResponse.success(result, "Orders retrieved"));
+    }
+
+    /**
+     * Runs the post-creation place_order step (stock reservation + payment command) for a single
+     * order that is still PENDING, e.g. one created by a batch import. Returns the updated order.
+     */
+    @PostMapping("/executeSingleAfterCreation")
+    public reactor.core.publisher.Mono<ApiResponse<OrderResponse>> executeSingleAfterCreation(
+            @RequestParam Long orderId) {
+        return executeOrderAfterCreationUseCase.execute(orderId)
+                .map(orderRestMapper::toResponse)
+                .map(ApiResponse::success);
     }
 
     @GetMapping("/{id}")

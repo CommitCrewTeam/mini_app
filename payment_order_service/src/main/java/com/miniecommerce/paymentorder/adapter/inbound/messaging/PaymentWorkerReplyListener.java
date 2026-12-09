@@ -17,7 +17,7 @@ public class PaymentWorkerReplyListener {
       PaymentOrderRepositoryPort payments, TransactionalOperator tx) {
     this.mapper = mapper; this.payments = payments; this.tx = tx;
   }
-  @KafkaListener(topics = "${app.kafka.topics.worker-reply:payment_worker.execute_order.reply}",
+  @KafkaListener(topics = "${app.kafka.topics.worker-reply:payment_worker.execute_order.reply.payment_order}",
       groupId = "${spring.kafka.consumer.group-id}")
   public void handle(String payload) throws Exception {
     PaymentStatusChanged reply = KafkaReplyMessages.readValue(mapper, payload, PaymentStatusChanged.class);

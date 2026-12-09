@@ -41,11 +41,11 @@ public class OrderPaymentResultListener {
   }
 
   @KafkaListener(
-      topics = "${app.kafka.topics.order-payment-result:order.payment_result.reply}",
+      topics = "${app.kafka.topics.order-payment-result:payment_order.payment_result.reply.order}",
       groupId = "${spring.kafka.consumer.group-id}")
   @FlowStep(
       flow = "place_order",
-      id = "order.payment_result.reply",
+      id = "payment_order.payment_result.reply.order",
       next = @FlowNext(step = "order.apply_payment_result", via = FlowTransport.LOCAL))
   public void handle(String payload) throws Exception {
     OrderPaymentResult result = mapper.readValue(payload, OrderPaymentResult.class);

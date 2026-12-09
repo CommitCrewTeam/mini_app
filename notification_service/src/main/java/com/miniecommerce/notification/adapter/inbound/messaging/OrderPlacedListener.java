@@ -11,7 +11,7 @@ public class OrderPlacedListener {
             groupId = "${spring.kafka.consumer.group-id}")
     @FlowStep(
       flow = "place_order",
-      id = "notification.order_placed.command")
+      id = "order.order_placed.command.notification")
     public void onOrderPlaced(String payload) {
         System.out.println("[notification_service] received order.placed event: " + payload);
     }
