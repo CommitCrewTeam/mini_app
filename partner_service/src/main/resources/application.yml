@@ -5,10 +5,21 @@ spring:
   application:
     name: partner_service
 
-# Fake card-network behaviour for local learning.
-# Every request is accepted immediately, then the result is delivered to the
-# worker callback URL after callback-delay-ms. Failed deliveries are retried.
+# Simulated external partner gateway.
+# PAYMENT partners (VNPAY, MOMO) accept an operation immediately, then post the
+# result to the worker callback URL after callback-delay-ms. Failed deliveries
+# are retried.
+# SHIPPING partners (GHN, GHTK) create shipments synchronously.
 partner:
+  default-payment: ${PARTNER_DEFAULT_PAYMENT:VNPAY}
+  default-shipper: ${PARTNER_DEFAULT_SHIPPER:GHN}
   callback-delay-ms: ${PARTNER_CALLBACK_DELAY_MS:1000}
   retry-delay-ms: ${PARTNER_RETRY_DELAY_MS:2000}
   delivery-interval-ms: ${PARTNER_DELIVERY_INTERVAL_MS:250}
+  shippers:
+    ghn:
+      base-fee: ${PARTNER_GHN_BASE_FEE:30000}
+      estimated-days: ${PARTNER_GHN_ESTIMATED_DAYS:2}
+    ghtk:
+      base-fee: ${PARTNER_GHTK_BASE_FEE:25000}
+      estimated-days: ${PARTNER_GHTK_ESTIMATED_DAYS:1}

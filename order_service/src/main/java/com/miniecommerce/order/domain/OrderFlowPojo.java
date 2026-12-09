@@ -43,6 +43,18 @@ public final class OrderFlowPojo {
   }
  }
 
+    /** Asks shipping_service to create one shipment for a paid order; order id is the key. */
+    public record ShipmentCommand(
+            @NotNull Long orderId,
+            @NotNull Long customerId,
+            String shippingMethodCode,
+    @JsonProperty("saga_step_fail") @JsonAlias("sagaStepFail") List<SagaStepFail> sagaStepFail) {
+  public ShipmentCommand { sagaStepFail = SagaStepFail.normalize(sagaStepFail); }
+  public ShipmentCommand(Long orderId, Long customerId, String shippingMethodCode) {
+    this(orderId, customerId, shippingMethodCode, List.of());
+  }
+ }
+
     public enum PaymentStatus {
         PENDING, HOLD_PENDING, HELD, PAYMENT_PENDING, PROCESSING, SENT, UNKNOWN,
         POST_PENDING, RELEASE_PENDING, SUCCEEDED, FAILED;

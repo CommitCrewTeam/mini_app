@@ -45,6 +45,8 @@ app:
     url: ${PARTNER_URL:http://localhost:6016}
     # Must be reachable from partner_service. Override when running in containers.
     callback-base-url: ${PAYMENT_WORKER_CALLBACK_URL:http://localhost:6015}
+    # Payment strategy selected inside partner_service (VNPAY or MOMO).
+    payment-code: ${PARTNER_PAYMENT_CODE:VNPAY}
     # Local failure simulation switches.
     simulate-decline: ${PARTNER_SIMULATE_DECLINE:false}
     simulate-capture-failure: ${PARTNER_SIMULATE_CAPTURE_FAILURE:false}

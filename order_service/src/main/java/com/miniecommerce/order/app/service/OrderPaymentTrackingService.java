@@ -12,6 +12,8 @@ import com.miniecommerce.order.adapter.outbound.client.InventoryClient;
 import com.miniecommerce.order.adapter.outbound.client.PaymentOrderClient;
 import com.miniecommerce.order.adapter.outbound.client.dto.StockReservationResponse;
 import com.miniecommerce.order.app.port.outbound.messaging.PublishPaymentCommandPort;
+import com.miniecommerce.order.app.port.outbound.messaging.PublishShipmentCommandPort;
+import com.miniecommerce.order.domain.OrderFlowPojo.ShipmentCommand;
 import com.miniecommerce.order.domain.OrderStatus;
 import com.miniecommerce.order.domain.event.OrderPaymentResult;
 import java.time.Duration;
@@ -26,21 +28,23 @@ public class OrderPaymentTrackingService {
   private static final Duration INVENTORY_TIMEOUT = Duration.ofSeconds(5);
   private static final int ERROR_LIMIT = 1000;
   private static final List<OrderStatus> OPEN_STATUSES =
-      List.of(OrderStatus.PENDING, OrderStatus.AWAITING_PAYMENT, OrderStatus.PAYMENT_PROCESSING);
+      List.of(OrderStatus.PENDING, OrderStatus.PAYMENT_PROCESSING);
 
   private final OrderPersistencePort orders;
   private final PaymentOrderClient paymentOrderClient;
   private final PublishPaymentCommandPort paymentCommands;
+  private final PublishShipmentCommandPort shipmentCommands;
   private final InventoryClient inventoryClient;
   private final TransactionalOperator transactions;
 
   public OrderPaymentTrackingService(
       OrderPersistencePort orders, PaymentOrderClient paymentOrderClient,
-      PublishPaymentCommandPort paymentCommands, InventoryClient inventoryClient,
-      TransactionalOperator transactions) {
+      PublishPaymentCommandPort paymentCommands, PublishShipmentCommandPort shipmentCommands,
+      InventoryClient inventoryClient, TransactionalOperator transactions) {
     this.orders = orders;
     this.paymentOrderClient = paymentOrderClient;
     this.paymentCommands = paymentCommands;
+    this.shipmentCommands = shipmentCommands;
     this.inventoryClient = inventoryClient;
     this.transactions = transactions;
   }
@@ -58,8 +62,8 @@ public class OrderPaymentTrackingService {
         .switchIfEmpty(Mono.error(new IllegalArgumentException("Order not found: " + orderId)))
         .flatMap(
             order ->
-                orders.updateStatusIfIn(orderId, OrderStatus.AWAITING_PAYMENT,
-                    List.of(OrderStatus.PENDING, OrderStatus.AWAITING_PAYMENT))
+                orders.updateStatusIfIn(orderId, OrderStatus.PAYMENT_PROCESSING,
+                    List.of(OrderStatus.PENDING))
                     // The status guard also handles duplicate reservations with different message IDs.
                     .filter(updated -> updated > 0)
                     .flatMap(
@@ -69,8 +73,7 @@ public class OrderPaymentTrackingService {
                                     order.getId(),
                                     order.getCustomerId(),
                                     order.totalAmount().getAmount(),
-                                    "VND", order.getSagaStepFail()))
-                                .then(updateOrderPaymentStatus(orderId))))
+                                    "VND", order.getSagaStepFail()))))
         .then()
         .as(transactions::transactional);
   }
@@ -95,12 +98,6 @@ public class OrderPaymentTrackingService {
         .then();
   }
 
-  private Mono<Void> updateOrderPaymentStatus(Long orderId) {
-    return orders.updateStatusIfIn(orderId, OrderStatus.PAYMENT_PROCESSING,
-            List.of(OrderStatus.AWAITING_PAYMENT))
-        .then();
-  }
-
   /**
    * Closes the order saga after payment_order_service emits the final result.
    *
@@ -110,15 +107,29 @@ public class OrderPaymentTrackingService {
   @FlowStep(
       flow = "place_order",
       id = "order.apply_payment_result",
-      next = @FlowNext(step = "order.settle_stock", via = FlowTransport.LOCAL))
+      next = {
+        @FlowNext(step = "order.settle_stock", via = FlowTransport.LOCAL),
+        @FlowNext(
+            step = "order.create_shipment.command.shipping",
+            via = FlowTransport.OUTBOX_KAFKA,
+            when = "payment SUCCEEDED")
+      })
   public Mono<Void> applyPaymentResult(OrderPaymentResult result) {
-    OrderStatus next = result.paid() ? OrderStatus.CONFIRMED : OrderStatus.CANCELLED;
-    List<OrderStatus> from = List.of(OrderStatus.PAYMENT_PROCESSING, OrderStatus.AWAITING_PAYMENT);
-    // AWAITING_PAYMENT is accepted for orders created before this listener existed.
-    if (result.paid()) {
-      return orders.updateStatusIfIn(result.orderId(), next, from).then();
+    List<OrderStatus> from = List.of(OrderStatus.PAYMENT_PROCESSING);
+    if (!result.paid()) {
+      return orders
+          .updateStatusAndErrorIfIn(result.orderId(), OrderStatus.CANCELLED, paymentFailure(result), from)
+          .then();
     }
-    return orders.updateStatusAndErrorIfIn(result.orderId(), next, paymentFailure(result), from).then();
+    // The status guard also blocks a redelivered payment reply, so the shipment command is written
+    // once, in the same local transaction as the CONFIRMED status.
+    return orders.findById(result.orderId())
+        .switchIfEmpty(Mono.error(new IllegalArgumentException("Order not found: " + result.orderId())))
+        .flatMap(order -> orders.updateStatusIfIn(result.orderId(), OrderStatus.PAYMENT_PROCESSED, from)
+            .filter(updated -> updated > 0)
+            .flatMap(updated -> shipmentCommands.publish(
+                new ShipmentCommand(order.getId(), order.getCustomerId(), null, order.getSagaStepFail())))
+            .then());
   }
 
   /**

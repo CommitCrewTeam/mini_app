@@ -28,7 +28,7 @@ CREATE TABLE order_outbox (
     last_error text,
     CHECK ((status = 'PENDING' AND published_at IS NULL)
         OR (status = 'PUBLISHED' AND published_at IS NOT NULL)),
-    UNIQUE (aggregate_id)
+    UNIQUE (aggregate_id, event_type)
 );
 CREATE INDEX idx_order_outbox_pending ON order_outbox(next_attempt_at, created_at) WHERE status = 'PENDING';
 
@@ -48,4 +48,4 @@ COMMENT ON COLUMN order_outbox.published_at IS 'Thời điểm DB ghi nhận pub
 COMMENT ON COLUMN order_outbox.next_attempt_at IS 'Thời điểm sớm nhất job được thử gửi lại message, phục vụ retry có backoff.';
 
 CREATE INDEX idx_orders_payment_pending ON orders(updated_at, id)
-    WHERE status IN ('AWAITING_PAYMENT','PAYMENT_PROCESSING');
+    WHERE status IN ('PAYMENT_PROCESSING');

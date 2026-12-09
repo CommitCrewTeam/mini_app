@@ -1,12 +1,20 @@
 package com.miniecommerce.paymentworker.adapter.outbound.rest.dto;
 
-/** Request bodies accepted by the simulated partner service. */
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.util.List;
+
+/** One request body for the single partner endpoint. */
 public final class PartnerRequestDtos {
   private PartnerRequestDtos() {}
 
-  public record Authorization(
-      String orderId, long amount, String currency, String callbackUrl, boolean decline) {}
-
-  public record Capture(
-      String orderId, long amount, String currency, String callbackUrl, boolean fail) {}
+  public record Process(
+      String partner,
+      String action,
+      String orderId,
+      long amount,
+      String currency,
+      String callbackUrl,
+      boolean forceFail,
+      @JsonProperty("saga_step_fail") @JsonAlias("sagaStepFail") List<String> sagaStepFail) {}
 }

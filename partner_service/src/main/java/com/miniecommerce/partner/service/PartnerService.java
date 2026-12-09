@@ -1,11 +1,12 @@
 package com.miniecommerce.partner.service;
 
-import java.util.List;
-
-import com.miniecommerce.partner.dto.AuthorizationRequest;
-import com.miniecommerce.partner.dto.CaptureRequest;
-import com.miniecommerce.partner.dto.PartnerAccepted;
 import com.miniecommerce.partner.dto.PartnerCallback;
+import com.miniecommerce.partner.dto.PartnerRequest;
+import com.miniecommerce.partner.dto.PartnerResult;
+import com.miniecommerce.partner.strategy.PartnerContext;
+import com.miniecommerce.partner.strategy.PartnerStrategy;
+import com.miniecommerce.partner.strategy.PartnerStrategyFactory;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -19,8 +20,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 /**
- * In-memory fake card network. Requests are accepted immediately and the final result is posted
- * back to the worker after a short delay, like an asynchronous acquirer callback.
+ * Simulated external partner gateway.
+ *
+ * <p>Mọi request đi vào đúng một method {@link #process(PartnerRequest)}: chọn strategy theo
+ * {@code partner} code, đưa vào {@link PartnerContext} rồi gọi {@code process}. Payment vẫn trả
+ * kết quả ngay và callback sau 1 giây để payment worker chạy đúng flow cũ.
  */
 @Service
 public class PartnerService {
@@ -28,53 +32,60 @@ public class PartnerService {
 
   private final Map<String, PendingCallback> callbacks = new ConcurrentHashMap<>();
   private final RestClient restClient;
+  private final PartnerStrategyFactory strategyFactory;
   private final long callbackDelayMs;
   private final long retryDelayMs;
 
   public PartnerService(
       RestClient.Builder builder,
+      PartnerStrategyFactory strategyFactory,
       @Value("${partner.callback-delay-ms:1000}") long callbackDelayMs,
       @Value("${partner.retry-delay-ms:2000}") long retryDelayMs) {
     SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
     requestFactory.setConnectTimeout(3000);
     requestFactory.setReadTimeout(3000);
     this.restClient = builder.requestFactory(requestFactory).build();
+    this.strategyFactory = strategyFactory;
     this.callbackDelayMs = callbackDelayMs;
     this.retryDelayMs = retryDelayMs;
   }
 
-  public PartnerAccepted authorize(AuthorizationRequest request) {
-    return accept(
-        "AUTHORIZATION",
-        request.orderId(),
-        request.callbackUrl(),
-        request.decline() ? "DECLINED" : "AUTHORIZED", request.sagaStepFail());
+  /** The single entry point: resolve the strategy, run it, then schedule a callback if needed. */
+  public PartnerResult process(PartnerRequest request) {
+    PartnerStrategy strategy = strategyFactory.resolve(request);
+    PartnerResult result = new PartnerContext(strategy).process(request);
+    if (!request.action().async() || request.callbackUrl() == null) {
+      return result;
+    }
+    return accept(strategy.code(), request, result);
   }
 
-  public PartnerAccepted capture(CaptureRequest request) {
-    return accept(
-        "CAPTURE",
-        request.orderId(),
-        request.callbackUrl(),
-        request.fail() ? "FAILED" : "CAPTURED", request.sagaStepFail());
-  }
-
-  private PartnerAccepted accept(
-      String operation, String orderId, String callbackUrl, String result, List<String> sagaStepFail) {
-    String key = operation + ":" + orderId;
-    // Repeated worker calls for the same order are idempotent: keep the first outcome.
+  private PartnerResult accept(String partnerCode, PartnerRequest request, PartnerResult result) {
+    String operation = request.action().operation();
+    // Repeated worker calls for the same order and partner are idempotent: keep the first outcome.
+    String key = operation + ":" + partnerCode + ":" + request.orderId();
     PendingCallback callback =
         callbacks.computeIfAbsent(
             key,
             ignored ->
                 new PendingCallback(
-                    UUID.randomUUID().toString(),
-                    orderId,
+                    partnerCode + "-" + UUID.randomUUID(),
+                    partnerCode,
+                    request.orderId(),
                     operation,
-                    result,
-                    callbackUrl,
-                    System.currentTimeMillis() + callbackDelayMs, sagaStepFail));
-    return new PartnerAccepted(callback.referenceId, operation + "_PENDING");
+                    result.status(),
+                    request.callbackUrl(),
+                    System.currentTimeMillis() + callbackDelayMs,
+                    request.sagaStepFail()));
+    return new PartnerResult(
+        partnerCode,
+        request.action(),
+        operation + "_PENDING",
+        callback.referenceId,
+        null,
+        0,
+        0,
+        result.message());
   }
 
   @Scheduled(fixedDelayString = "${partner.delivery-interval-ms:250}")
@@ -96,20 +107,24 @@ public class PartnerService {
                   callback.orderId,
                   callback.operation,
                   callback.result,
-                  callback.referenceId, callback.sagaStepFail))
+                  callback.referenceId,
+                  callback.partnerCode,
+                  callback.sagaStepFail))
           .retrieve()
           .toBodilessEntity();
       callback.delivered = true;
       log.info(
-          "Partner callback delivered orderId={} operation={} result={}",
+          "Partner callback delivered orderId={} partner={} operation={} result={}",
           callback.orderId,
+          callback.partnerCode,
           callback.operation,
           callback.result);
     } catch (RuntimeException error) {
       callback.deliverAt = System.currentTimeMillis() + retryDelayMs;
       log.warn(
-          "Partner callback failed orderId={} operation={}; retrying",
+          "Partner callback failed orderId={} partner={} operation={}; retrying",
           callback.orderId,
+          callback.partnerCode,
           callback.operation,
           error);
     }
@@ -117,6 +132,7 @@ public class PartnerService {
 
   private static final class PendingCallback {
     private final String referenceId;
+    private final String partnerCode;
     private final List<String> sagaStepFail;
     private final String orderId;
     private final String operation;
@@ -127,12 +143,15 @@ public class PartnerService {
 
     private PendingCallback(
         String referenceId,
+        String partnerCode,
         String orderId,
         String operation,
         String result,
         String callbackUrl,
-        long deliverAt, List<String> sagaStepFail) {
+        long deliverAt,
+        List<String> sagaStepFail) {
       this.referenceId = referenceId;
+      this.partnerCode = partnerCode;
       this.sagaStepFail = List.copyOf(sagaStepFail);
       this.orderId = orderId;
       this.operation = operation;

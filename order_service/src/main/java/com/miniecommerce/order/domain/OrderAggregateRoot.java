@@ -103,7 +103,7 @@ public final class OrderAggregateRoot {
             throw new AppException(ErrorCode.CONFLICT,
                     "Order must have at least one item to be confirmed");
         }
-        status = OrderStatus.CONFIRMED;
+        status = OrderStatus.PAYMENT_PROCESSED;
         touch();
     }
 

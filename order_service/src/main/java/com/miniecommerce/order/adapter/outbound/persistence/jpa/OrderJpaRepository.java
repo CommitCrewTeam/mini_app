@@ -25,7 +25,7 @@ public interface OrderJpaRepository extends JpaRepository<OrderJpaEntity, Long> 
             UPDATE OrderJpaEntity o
             SET o.status = 'CANCELLED', o.error = :error, o.updatedAt = CURRENT_TIMESTAMP
             WHERE o.id = :id
-              AND o.status IN ('PENDING', 'AWAITING_PAYMENT', 'PAYMENT_PROCESSING')
+              AND o.status IN ('PENDING', 'PAYMENT_PROCESSING')
             """)
     int cancel(@Param("id") Long id, @Param("error") String error);
 }

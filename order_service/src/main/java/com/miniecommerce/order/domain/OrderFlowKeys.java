@@ -26,6 +26,10 @@ package com.miniecommerce.order.domain;
  *       so a redelivered reply moves the order exactly once.
  *   <li>{@code inventory.commit_reservation} / {@code inventory.release_reservation} (HTTP):
  *       path parameter is the order id; both endpoints are idempotent per order.
+ *   <li>{@code order.create_shipment.command.shipping} (outbox/Kafka): outbox row id
+ *       {@link #shipmentCommand(Long)}; shipping keys its shipment row on the order id.
+ *   <li>{@code shipping.shipment_result.reply.order} (inbox/Kafka): {@code (consumer, orderId)}
+ *       inbox row, so a redelivered reply moves the order exactly once.
  * </ul>
  *
  * <p>Rule: any new hop of this flow derives its key from the order id here. Never generate a
@@ -51,5 +55,10 @@ public final class OrderFlowKeys {
     /** Event id of the order-placed notification event; one event per order. */
     public static String orderPlacedEvent(Long orderId) {
         return FLOW + ":" + orderId + ":order-placed";
+    }
+
+    /** Outbox row id of the create-shipment command; one shipment command per paid order. */
+    public static String shipmentCommand(Long orderId) {
+        return FLOW + ":" + orderId + ":shipment";
     }
 }

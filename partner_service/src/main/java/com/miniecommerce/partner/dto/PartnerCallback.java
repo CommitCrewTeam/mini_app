@@ -6,11 +6,26 @@ import java.util.List;
 
 /** Payload posted back to the payment worker after the simulated delay. */
 public record PartnerCallback(
-    String orderId, String operation, String result, String referenceId,
+    String orderId,
+    String operation,
+    String result,
+    String referenceId,
+    String partner,
     @JsonProperty("saga_step_fail") @JsonAlias("sagaStepFail") List<String> sagaStepFail) {
-  public PartnerCallback { sagaStepFail = sagaStepFail == null ? List.of() : List.copyOf(sagaStepFail); }
+  public PartnerCallback {
+    sagaStepFail = sagaStepFail == null ? List.of() : List.copyOf(sagaStepFail);
+  }
+
+  public PartnerCallback(String orderId, String operation, String result, String referenceId) {
+    this(orderId, operation, result, referenceId, null, List.of());
+  }
+
   public PartnerCallback(
-    String orderId, String operation, String result, String referenceId) {
-    this(orderId, operation, result, referenceId, List.of());
+      String orderId,
+      String operation,
+      String result,
+      String referenceId,
+      List<String> sagaStepFail) {
+    this(orderId, operation, result, referenceId, null, sagaStepFail);
   }
 }
