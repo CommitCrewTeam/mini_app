@@ -24,11 +24,11 @@ public @interface SagaFailInjection {
   /** Exact reply topic, with Spring property placeholders supported. */
   String topic();
 
-  /** Exact event_type header. Commands and unrelated replies are never matched. */
+  /** Event type the rule targets; only checked when the record carries an event_type header. */
   String eventType();
 
-  /** Existing fields in the reply data to set to failureStatus for legacy consumers. */
-  String[] failureFields() default {"status", "sagaState"};
+  /** Existing fields in the reply data to set to failureStatus. */
+  String[] failureFields() default {"paymentWorkerSagaState"};
 
   String failureStatus() default "FAILED";
 

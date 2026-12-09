@@ -4,8 +4,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.miniecommerce.common.anotation.flow.FlowNext;
 import com.miniecommerce.common.anotation.flow.FlowStep;
 import com.miniecommerce.common.anotation.flow.FlowTransport;
+import com.miniecommerce.paymentorder.domain.PaymentOrderOutboxMessage;
 import com.miniecommerce.paymentorder.domain.PaymentOrderPojo.PaymentCommand;
-import com.miniecommerce.paymentorder.app.port.outbound.persistence.InboxPort;
+import com.miniecommerce.paymentorder.app.port.outbound.persistence.PaymentOrderInboxPort;
 import com.miniecommerce.paymentorder.app.port.inbound.PaymentOrderUseCase;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
@@ -21,14 +22,14 @@ public class CreatePaymentCommandListener {
   private final ObjectMapper mapper;
   private final Validator validator;
   private final PaymentOrderUseCase payments;
-  private final InboxPort inbox;
+  private final PaymentOrderInboxPort inbox;
   private final TransactionalOperator transactions;
   private final PaymentOrderOutboxRepositoryPort outbox;
   private final String workerCommandTopic;
 
   public CreatePaymentCommandListener(
       ObjectMapper mapper, Validator validator, PaymentOrderUseCase payments,
-      InboxPort inbox, TransactionalOperator transactions,
+      PaymentOrderInboxPort inbox, TransactionalOperator transactions,
       PaymentOrderOutboxRepositoryPort outbox,
       @Value("${app.kafka.topics.worker-command:payment_order.execute_order.command.payment_worker}")
           String workerCommandTopic) {
@@ -58,9 +59,8 @@ public class CreatePaymentCommandListener {
     inbox.insertIfAbsent("payment-order.create-payment", command.orderId())
         .flatMap(inserted -> inserted
             ? payments.createPaymentOrder(command)
-                .then(Mono.defer(() -> Mono.fromCallable(() -> mapper.writeValueAsString(command))
-                    .flatMap(json -> outbox.append(command.orderId(),
-                        workerCommandTopic, "StartPaymentCommand", json))))
+                .then(outbox.append(PaymentOrderOutboxMessage.of(mapper, command.orderId(),
+                    workerCommandTopic, "ExecutePaymentCommand", command)))
             : Mono.<Void>empty())
         .as(transactions::transactional)
         .block();

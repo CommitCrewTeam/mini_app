@@ -28,26 +28,27 @@ class SagaKafkaFaultTest {
       .withBean("kafkaTemplate", KafkaTemplate.class, () -> transport)
       .withPropertyValues("test.reply=payment.reply");
 
-  @SagaFailInjection(step = SagaStepFail.PAYMENT, topic = "${test.reply}", eventType = "PaymentStatusChanged")
+  @SagaFailInjection(step = SagaStepFail.PAYMENT, topic = "${test.reply}", eventType = "PaymentWorkerExecuted")
   static class PaymentPublisher {}
 
   @SagaFailInjection(step = SagaStepFail.PAYMENT, topic = "payment.reply",
-      eventType = "PaymentStatusChanged", mode = SagaFailMode.TIMEOUT)
+      eventType = "PaymentWorkerExecuted", mode = SagaFailMode.TIMEOUT)
   static class TimeoutPublisher {}
 
   static class MultipleReplies {
-    @SagaFailInjection(step = SagaStepFail.PAYMENT, topic = "payment.reply", eventType = "PaymentStatusChanged")
+    @SagaFailInjection(step = SagaStepFail.PAYMENT, topic = "payment.reply", eventType = "PaymentWorkerExecuted")
     @SagaFailInjection(step = SagaStepFail.SHIPPING, topic = "shipping.reply", eventType = "ShippingReply",
         failureFields = "state", failureStatus = "REJECTED")
     public void publish() {}
   }
 
-  public record PaymentReply(long paymentOrderId, long sagaVersion, String sagaState, String status) {}
+  public record PaymentReply(long paymentOrderId, long paymentWorkerSagaVersion,
+      String paymentWorkerSagaState) {}
 
   ProducerRecord<String, String> record(String topic, String event, String steps) {
     var record = new ProducerRecord<String, String>(topic, 2, 1234L, "42",
-        "{\"paymentOrderId\":42,\"sagaVersion\":3,\"sagaState\":\"SUCCEEDED\","
-        + "\"status\":\"SUCCEEDED\",\"saga_step_fail\":" + steps + "}");
+        "{\"paymentOrderId\":42,\"paymentWorkerSagaVersion\":3,\"paymentWorkerSagaState\":\"SUCCEEDED\","
+        + "\"saga_step_fail\":" + steps + "}");
     record.headers().add("event_type", event.getBytes(StandardCharsets.UTF_8));
     record.headers().add("message_id", "m1".getBytes(StandardCharsets.UTF_8));
     return record;
@@ -68,7 +69,7 @@ class SagaKafkaFaultTest {
   @Test void annotationAlonePublishesSharedEnvelopeAndPreservesMetadata() {
     runner.withBean(PaymentPublisher.class).run(context -> {
       assertNull(context.getStartupFailure());
-      var original = record("payment.reply", "PaymentStatusChanged", "[\"PAYMENT\"]");
+      var original = record("payment.reply", "PaymentWorkerExecuted", "[\"PAYMENT\"]");
       template(context).send(original).join();
       var sent = sent();
       KafkaErrorMessage error = mapper.readValue(sent.value(), KafkaErrorMessage.class);
@@ -76,15 +77,15 @@ class SagaKafkaFaultTest {
       assertEquals(1, error.version());
       assertEquals("INTERNAL_ERROR", error.code());
       assertEquals(SagaStepFail.PAYMENT, error.step());
-      assertEquals("FAILED", error.data().get("status").asText());
+      assertEquals("FAILED", error.data().get("paymentWorkerSagaState").asText());
       assertEquals(42, error.data().get("paymentOrderId").asLong());
-      assertEquals(3, error.data().get("sagaVersion").asLong());
+      assertEquals(3, error.data().get("paymentWorkerSagaVersion").asLong());
       assertEquals(original.topic(), sent.topic());
       assertEquals(original.partition(), sent.partition());
       assertEquals(original.timestamp(), sent.timestamp());
       assertEquals(original.key(), sent.key());
       assertArrayEquals(original.headers().toArray(), sent.headers().toArray());
-      assertEquals("SUCCEEDED", mapper.readTree(original.value()).get("status").asText());
+      assertEquals("SUCCEEDED", mapper.readTree(original.value()).get("paymentWorkerSagaState").asText());
     });
   }
 
@@ -92,7 +93,7 @@ class SagaKafkaFaultTest {
     runner.withBean(TimeoutPublisher.class).run(context -> {
       var kafka = template(context);
       CompletionException error = assertThrows(CompletionException.class,
-          () -> kafka.send(record("payment.reply", "PaymentStatusChanged", "[\"PAYMENT\"]")).join());
+          () -> kafka.send(record("payment.reply", "PaymentWorkerExecuted", "[\"PAYMENT\"]")).join());
       assertInstanceOf(RuntimeException.class, error.getCause());
       assertEquals("SagaFaultInjectedException", error.getCause().getClass().getSimpleName());
       verify(transport, never()).send(any(ProducerRecord.class));
@@ -101,7 +102,7 @@ class SagaKafkaFaultTest {
 
   @Test void noAnnotationLeavesMessageUntouched() {
     runner.run(context -> {
-      var original = record("payment.reply", "PaymentStatusChanged", "[\"PAYMENT\"]");
+      var original = record("payment.reply", "PaymentWorkerExecuted", "[\"PAYMENT\"]");
       template(context).send(original).join();
       assertSame(original, sent());
     });
@@ -111,9 +112,9 @@ class SagaKafkaFaultTest {
     runner.withBean(PaymentPublisher.class).run(context -> {
       var kafka = template(context);
       for (var original : java.util.List.of(
-          record("other.reply", "PaymentStatusChanged", "[\"PAYMENT\"]"),
+          record("other.reply", "PaymentWorkerExecuted", "[\"PAYMENT\"]"),
           record("payment.reply", "Command", "[\"PAYMENT\"]"),
-          record("payment.reply", "PaymentStatusChanged", "[\"SHIPPING\"]"))) {
+          record("payment.reply", "PaymentWorkerExecuted", "[\"SHIPPING\"]"))) {
         clearInvocations(transport);
         kafka.send(original).join();
         assertSame(original, sent());
@@ -139,7 +140,7 @@ class SagaKafkaFaultTest {
       var kafka = template(context);
       var failure = new IllegalStateException("broker unavailable");
       when(transport.send(any(ProducerRecord.class))).thenReturn(CompletableFuture.failedFuture(failure));
-      var original = record("payment.reply", "PaymentStatusChanged", "[]");
+      var original = record("payment.reply", "PaymentWorkerExecuted", "[]");
       var error = assertThrows(CompletionException.class, () -> kafka.send(original).join());
       assertSame(failure, error.getCause());
       assertSame(original, sent());
@@ -147,11 +148,11 @@ class SagaKafkaFaultTest {
   }
 
   @Test void commonReaderAcceptsNormalAndErrorRepliesWithStrictMapper() throws Exception {
-    var data = mapper.readTree("{\"paymentOrderId\":42,\"sagaVersion\":3,"
-        + "\"sagaState\":\"FAILED\",\"status\":\"FAILED\"}");
+    var data = mapper.readTree("{\"paymentOrderId\":42,\"paymentWorkerSagaVersion\":3,"
+        + "\"paymentWorkerSagaState\":\"FAILED\"}");
     var envelope = KafkaErrorMessage.of(com.miniecommerce.common.exception.ErrorCode.CONFLICT,
         "Payment declined", SagaStepFail.PAYMENT, data);
-    var expected = new PaymentReply(42, 3, "FAILED", "FAILED");
+    var expected = new PaymentReply(42, 3, "FAILED");
     assertEquals(expected, KafkaReplyMessages.readValue(mapper, data.toString(), PaymentReply.class));
     assertEquals(expected, KafkaReplyMessages.readValue(mapper,
         mapper.writeValueAsString(envelope), PaymentReply.class));

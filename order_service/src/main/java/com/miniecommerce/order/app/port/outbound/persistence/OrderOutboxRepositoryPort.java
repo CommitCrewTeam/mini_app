@@ -1,9 +1,7 @@
 package com.miniecommerce.order.app.port.outbound.persistence;
-import com.miniecommerce.order.domain.OutboxMessage;
+import com.miniecommerce.common.messaging.outbox.OutboxRelayPort;
+import com.miniecommerce.order.domain.OrderOutboxMessage;
 import reactor.core.publisher.Mono;
-public interface OrderOutboxRepositoryPort {
-  Mono<Void> append(String id, String orderId, String topic, String eventType, String payload);
-  Mono<OutboxMessage> lockNextPending();
-  Mono<Void> markForRetry(String id, String error);
-  Mono<Void> markPublished(String id);
+public interface OrderOutboxRepositoryPort extends OutboxRelayPort {
+  Mono<Void> append(OrderOutboxMessage message);
 }

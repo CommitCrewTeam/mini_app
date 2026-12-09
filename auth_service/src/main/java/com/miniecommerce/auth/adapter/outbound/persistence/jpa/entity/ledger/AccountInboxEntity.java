@@ -1,5 +1,7 @@
 package com.miniecommerce.auth.adapter.outbound.persistence.jpa.entity.ledger;
 
+import com.miniecommerce.common.anotation.KeyTakeWay;
+import com.miniecommerce.common.anotation.KeyTakeWayType;
 import java.time.Instant;
 
 import jakarta.persistence.Column;
@@ -14,6 +16,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+@KeyTakeWay(type = KeyTakeWayType.PERSISTENCE, message = "Account inbox stores the first response for a money operation. operation_key is stable (orderId:hold/post/release), so a retry returns the saved response instead of charging or releasing money twice.")
 @Entity
 @Table(name = "account_inbox")
 @Getter

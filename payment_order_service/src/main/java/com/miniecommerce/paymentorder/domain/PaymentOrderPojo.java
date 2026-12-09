@@ -31,9 +31,9 @@ public final class PaymentOrderPojo {
   }
  }
 
+    /** payment_order's own state machine; other services' states never appear in this enum. */
     public enum PaymentStatus {
-        PENDING, HOLD_PENDING, HELD, PAYMENT_PENDING, PROCESSING, SENT, UNKNOWN,
-        POST_PENDING, RELEASE_PENDING, SUCCEEDED, FAILED;
+        PENDING, PROCESSING, SUCCEEDED, FAILED;
 
         public boolean terminal() {
             return this == SUCCEEDED || this == FAILED;
@@ -41,9 +41,6 @@ public final class PaymentOrderPojo {
     }
 
     public record PaymentView(
-            Long id, PaymentStatus status, String ledgerHoldId, String ledgerTxnId, long sagaVersion, String sagaState) {
-        public PaymentView(Long id, PaymentStatus status, String ledgerHoldId, String ledgerTxnId) {
-            this(id, status, ledgerHoldId, ledgerTxnId, 0, null);
-        }
-    }
+            Long id, PaymentStatus status, String ledgerHoldId, String ledgerTxnId,
+            long paymentWorkerSagaVersion, String paymentWorkerSagaState) { }
 }

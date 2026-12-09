@@ -19,14 +19,12 @@ CREATE INDEX idx_payment_attempt_due ON payment_attempt(next_check_at) WHERE sta
 
 CREATE TABLE payment_worker_outbox (
     id varchar(64) PRIMARY KEY,
-    aggregate_id varchar(64) NOT NULL,
-    aggregate_type varchar(100) NOT NULL,
+    order_id varchar(64) NOT NULL,
     topic varchar(255) NOT NULL,
-    message_key varchar(255) NOT NULL,
     event_type varchar(100) NOT NULL,
     payload text NOT NULL,
-    saga_version bigint NOT NULL DEFAULT 0,
-    UNIQUE (aggregate_id, saga_version),
+    payment_worker_saga_version bigint NOT NULL DEFAULT 0,
+    UNIQUE (order_id, payment_worker_saga_version),
     status varchar(20) NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'PUBLISHED')),
     created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     published_at timestamptz,

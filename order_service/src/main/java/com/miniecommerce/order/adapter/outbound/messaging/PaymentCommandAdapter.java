@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.miniecommerce.order.domain.OrderFlowPojo.PaymentCommand;
 import com.miniecommerce.order.app.port.outbound.messaging.PublishPaymentCommandPort;
 import com.miniecommerce.order.domain.OrderFlowKeys;
+import com.miniecommerce.order.domain.OrderOutboxMessage;
 import org.springframework.beans.factory.annotation.Value;
 import com.miniecommerce.order.app.port.outbound.persistence.OrderOutboxRepositoryPort;
 import org.springframework.stereotype.Component;
@@ -29,8 +30,7 @@ public class PaymentCommandAdapter implements PublishPaymentCommandPort {
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public Mono<Void> publish(PaymentCommand command) {
-    return Mono.fromCallable(() -> mapper.writeValueAsString(command))
-        .flatMap(payload -> outbox.append(OrderFlowKeys.paymentCommand(command.orderId()),
-            command.orderId().toString(), topic, "PaymentCommand", payload));
+    return outbox.append(OrderOutboxMessage.of(mapper, OrderFlowKeys.paymentCommand(command.orderId()),
+        command.orderId().toString(), topic, "CreatePaymentOrderCommand", command));
   }
 }

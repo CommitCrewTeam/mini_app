@@ -43,6 +43,14 @@ spring:
             - Path=/payment_worker_service/internal/v1/payment-attempts/**
           filters:
             - InternalServiceAuthorization
+        - id: deb_cred_service
+          uri: ${DEB_CRED_SERVICE_URL:http://localhost:6017}
+          predicates:
+            - Path=/deb_cred_service/api/v1/**
+        - id: deb_cred_worker_service
+          uri: ${DEB_CRED_WORKER_SERVICE_URL:http://localhost:6018}
+          predicates:
+            - Path=/deb_cred_worker_service/api/v1/**
         - id: payment_order_internal
           uri: ${PAYMENT_ORDER_SERVICE_URL:http://localhost:6006}
           predicates:

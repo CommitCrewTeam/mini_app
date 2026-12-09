@@ -19,8 +19,6 @@ public interface PaymentOrderPersistenceMapper {
   @Mapping(target = "status", source = "status")
   @Mapping(target = "holdId", source = "holdId")
   @Mapping(target = "ledgerTxnId", source = "ledgerTxnId")
-  @Mapping(target = "sagaVersion", source = "sagaVersion")
-  @Mapping(target = "sagaState", source = "sagaState")
   PaymentOrderRecord toDomain(PaymentOrderEntity row);
 
   /** text[] column carried through the saga; an empty array means no simulated failure. */

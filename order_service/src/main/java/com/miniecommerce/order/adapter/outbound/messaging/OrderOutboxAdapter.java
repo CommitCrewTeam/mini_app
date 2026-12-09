@@ -1,10 +1,10 @@
 package com.miniecommerce.order.adapter.outbound.messaging;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.miniecommerce.order.app.port.outbound.messaging.PublishOrderEventPort;
 import com.miniecommerce.order.app.port.outbound.persistence.OrderOutboxRepositoryPort;
-import com.miniecommerce.order.domain.event.OrderPlacedEvent;
+import com.miniecommerce.order.domain.OrderOutboxMessage;
+import com.miniecommerce.order.domain.event.OrderPlaced;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -28,13 +28,8 @@ public class OrderOutboxAdapter implements PublishOrderEventPort {
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
-  public Mono<Void> publishOrderCreated(OrderPlacedEvent event) {
-    try {
-      String payload = mapper.writeValueAsString(event);
-      return outbox.append(
-          event.eventId(), event.orderId().toString(), orderTopic, "OrderPlacedEvent", payload);
-    } catch (JsonProcessingException e) {
-      throw new IllegalStateException("Cannot serialize outbox message", e);
-    }
+  public Mono<Void> publishOrderCreated(OrderPlaced event) {
+    return outbox.append(OrderOutboxMessage.of(mapper, event.eventId(), event.orderId().toString(),
+        orderTopic, "OrderPlaced", event));
   }
 }

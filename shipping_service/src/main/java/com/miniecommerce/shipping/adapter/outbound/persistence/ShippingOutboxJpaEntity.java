@@ -5,8 +5,11 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import com.miniecommerce.common.anotation.KeyTakeWay;
+import com.miniecommerce.common.anotation.KeyTakeWayType;
 import java.time.OffsetDateTime;
 
+@KeyTakeWay(type = KeyTakeWayType.PERSISTENCE, message = "Shipping outbox follows the same transactional outbox pattern as order. It stores shipment result replies so Kafka publish survives a shipping_service restart. Unique (order_id, event_type) prevents duplicate replies.")
 @Entity
 @Table(name = "shipping_outbox")
 public class ShippingOutboxJpaEntity {
@@ -15,17 +18,13 @@ public class ShippingOutboxJpaEntity {
     @Column(length = 64)
     public String id;
 
-    @Column(name = "aggregate_id", nullable = false, length = 64)
-    public String aggregateId;
+    @Column(name = "order_id", nullable = false, length = 64)
+    public String orderId;
 
-    @Column(name = "aggregate_type", nullable = false, length = 100)
-    public String aggregateType;
 
     @Column(nullable = false)
     public String topic;
 
-    @Column(name = "message_key", nullable = false)
-    public String messageKey;
 
     @Column(name = "event_type", nullable = false, length = 100)
     public String eventType;
@@ -50,4 +49,19 @@ public class ShippingOutboxJpaEntity {
 
     @Column(name = "last_error", columnDefinition = "text")
     public String lastError;
+
+    public static ShippingOutboxJpaEntity pending(
+            String id, String orderId, String topic, String eventType, String payload) {
+        ShippingOutboxJpaEntity message = new ShippingOutboxJpaEntity();
+        message.id = id;
+        message.orderId = orderId;
+        message.topic = topic;
+        message.eventType = eventType;
+        message.payload = payload;
+        message.status = "PENDING";
+        message.createdAt = OffsetDateTime.now();
+        message.attempts = 0;
+        message.nextAttemptAt = message.createdAt;
+        return message;
+    }
 }

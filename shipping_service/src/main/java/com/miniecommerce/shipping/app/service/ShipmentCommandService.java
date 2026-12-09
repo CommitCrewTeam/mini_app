@@ -6,7 +6,7 @@ import com.miniecommerce.shipping.adapter.outbound.persistence.ShipmentJpaReposi
 import com.miniecommerce.shipping.adapter.outbound.persistence.ShippingOutboxJpaEntity;
 import com.miniecommerce.shipping.adapter.outbound.persistence.ShippingOutboxJpaRepository;
 import com.miniecommerce.shipping.adapter.outbound.rest.PartnerShippingClient;
-import com.miniecommerce.shipping.domain.event.ShipmentResult;
+import com.miniecommerce.shipping.domain.event.ShipmentResolved;
 import java.time.OffsetDateTime;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -45,7 +45,7 @@ public class ShipmentCommandService {
    * reply id is derived from the order id, so a rerun writes one outbox row.
    */
   @Transactional
-  public ShipmentResult createShipment(Long orderId, Long customerId, String shippingMethodCode) {
+  public ShipmentResolved createShipment(Long orderId, Long customerId, String shippingMethodCode) {
     ShipmentEntity shipment =
         shipments
             .findFirstByOrderIdOrderByIdAsc(orderId)
@@ -60,11 +60,11 @@ public class ShipmentCommandService {
       }
     }
 
-    ShipmentResult result =
-        new ShipmentResult(
+    ShipmentResolved result =
+        new ShipmentResolved(
             orderId,
             shipment.id,
-            ShipmentResult.CREATED,
+            ShipmentResolved.CREATED,
             shipment.trackingNumber,
             shipment.shippingMethodCode);
     appendReply(result);
@@ -81,27 +81,20 @@ public class ShipmentCommandService {
     return shipments.save(shipment);
   }
 
-  private void appendReply(ShipmentResult result) {
-    ShippingOutboxJpaEntity message = new ShippingOutboxJpaEntity();
-    message.id = "place-order:" + result.orderId() + ":shipment-result";
-    message.aggregateId = result.orderId().toString();
-    message.aggregateType = "Shipment";
-    message.topic = resultTopic;
-    message.messageKey = result.orderId().toString();
-    message.eventType = "ShipmentResult";
-    message.payload = writePayload(result);
-    message.status = "PENDING";
-    message.createdAt = OffsetDateTime.now();
-    message.attempts = 0;
-    message.nextAttemptAt = message.createdAt;
-    outbox.save(message);
+  private void appendReply(ShipmentResolved result) {
+    outbox.save(ShippingOutboxJpaEntity.pending(
+        "place-order:" + result.orderId() + ":shipment-result",
+        result.orderId().toString(),
+        resultTopic,
+        "ShipmentResolved",
+        writePayload(result)));
   }
 
-  private String writePayload(ShipmentResult result) {
+  private String writePayload(ShipmentResolved result) {
     try {
       return objectMapper.writeValueAsString(result);
     } catch (Exception e) {
-      throw new IllegalStateException("Cannot serialize ShipmentResult", e);
+      throw new IllegalStateException("Cannot serialize ShipmentResolved", e);
     }
   }
 }

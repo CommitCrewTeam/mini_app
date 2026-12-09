@@ -19,7 +19,7 @@ package com.miniecommerce.order.domain;
  *   <li>{@code order.create_payment.command.payment_order} (outbox/Kafka): the payment_order row is
  *       keyed on the order id ({@code ON CONFLICT (id) DO NOTHING}) plus a full payload compare;
  *       the outbox row id is {@link #paymentCommand(Long)} with
- *       {@code ON CONFLICT (aggregate_id, event_type) DO NOTHING}.
+ *       {@code ON CONFLICT (order_id, event_type) DO NOTHING}.
  *   <li>{@code order.order_placed.command.notification} (outbox/Kafka): event id
  *       {@link #orderPlacedEvent(Long)}; one event per order even if the publishing job retries.
  *   <li>{@code payment_order.payment_result.reply.order} (inbox/Kafka): {@code (consumer, orderId)} inbox row,

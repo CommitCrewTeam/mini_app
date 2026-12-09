@@ -1,12 +1,12 @@
 package com.miniecommerce.notification.app.port.inbound;
 
-import com.miniecommerce.notification.domain.event.OrderPlacedEvent;
+import com.miniecommerce.notification.domain.event.OrderPlaced;
 
 public interface NotifyOrderPlacedUseCase {
 
     String notifyOrderPlaced();
 
-    default String notifyOrderPlaced(OrderPlacedEvent event) {
+    default String notifyOrderPlaced(OrderPlaced event) {
         return notifyOrderPlaced();
     }
 }

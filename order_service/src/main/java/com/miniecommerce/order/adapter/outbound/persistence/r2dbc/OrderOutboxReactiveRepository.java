@@ -2,6 +2,7 @@ package com.miniecommerce.order.adapter.outbound.persistence.r2dbc;
 import com.miniecommerce.order.adapter.outbound.persistence.r2dbc.entity.OrderOutboxEntity;
 import org.springframework.data.r2dbc.repository.*;
 import org.springframework.data.repository.Repository;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 public interface OrderOutboxReactiveRepository extends Repository<OrderOutboxEntity, String> {
   /**
@@ -11,18 +12,18 @@ public interface OrderOutboxReactiveRepository extends Repository<OrderOutboxEnt
    */
   @Modifying
   @Query("""
-      INSERT INTO order_outbox (id, aggregate_id, aggregate_type, topic, message_key, event_type, payload)
-      VALUES (:id, :orderId, 'Order', :topic, :orderId, :eventType, :payload)
-      ON CONFLICT (aggregate_id, event_type) DO NOTHING
+      INSERT INTO order_outbox (id, order_id, topic, event_type, payload)
+      VALUES (:id, :orderId, :topic, :eventType, :payload)
+      ON CONFLICT (order_id, event_type) DO NOTHING
       """)
   Mono<Void> append(String id, String orderId, String topic, String eventType, String payload);
 
   @Query("""
-      SELECT id, aggregate_id, aggregate_type, message_key, event_type, topic, payload FROM order_outbox
+      SELECT id, order_id, event_type, topic, payload FROM order_outbox
       WHERE status = 'PENDING' AND next_attempt_at <= CURRENT_TIMESTAMP
-      ORDER BY created_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
+      ORDER BY created_at, id LIMIT :limit FOR UPDATE SKIP LOCKED
       """)
-  Mono<OrderOutboxEntity> lockNextPending();
+  Flux<OrderOutboxEntity> claimPendingBatch(int limit);
 
   @Modifying
   @Query("""

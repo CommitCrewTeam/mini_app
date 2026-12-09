@@ -8,11 +8,11 @@ import com.miniecommerce.paymentworker.app.port.outbound.client.PaymentTransacti
 import com.miniecommerce.paymentworker.app.port.outbound.persistence.PaymentAttemptRepositoryPort;
 import com.miniecommerce.paymentworker.app.port.outbound.persistence.PaymentWorkerOutboxRepositoryPort;
 import com.miniecommerce.paymentworker.domain.PaymentAttemptRecord;
+import com.miniecommerce.paymentworker.domain.PaymentWorkerOutboxMessage;
 import com.miniecommerce.paymentworker.domain.PaymentWorkerPojo.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.transaction.ReactiveTransactionManager;
 import org.springframework.transaction.ReactiveTransaction;
 import org.springframework.transaction.reactive.TransactionalOperator;
@@ -27,97 +27,172 @@ class PaymentWorkerServiceTest {
   final ReactiveTransactionManager manager = mock(ReactiveTransactionManager.class);
   final ReactiveTransaction tx = mock(ReactiveTransaction.class);
   final PaymentCommand command = new PaymentCommand("order-1", 2L, 100, "VND");
+  final ArgumentCaptor<PaymentWorkerOutboxMessage> message = ArgumentCaptor.forClass(PaymentWorkerOutboxMessage.class);
   PaymentWorkerService service;
-  @BeforeEach void setup() {
+
+  @BeforeEach
+  void setup() {
     when(manager.getReactiveTransaction(any())).thenReturn(Mono.just(tx));
     when(manager.commit(tx)).thenReturn(Mono.empty());
     when(manager.rollback(tx)).thenReturn(Mono.empty());
-    when(repository.transition(anyString(), any(), anyLong(), any(), nullable(String.class), nullable(String.class))).thenReturn(Mono.just(true));
-    when(outbox.append(anyString(), anyString(), anyString(), anyString(), anyString(), anyLong())).thenReturn(Mono.empty());
     service = new PaymentWorkerService(repository, partner, transaction, outbox,
-        TransactionalOperator.create(manager), new ObjectMapper(), "payment_worker_execute_order_reply");
+        new PaymentAttemptRecordMapperImpl(), TransactionalOperator.create(manager),
+        new ObjectMapper(), "payment_worker_execute_order_reply");
   }
+
   PaymentAttemptRecord attempt(PaymentStatus status) {
-    return new PaymentAttemptRecord(command, status, "hold-1", null);
+    return new PaymentAttemptRecord(command, status, "hold-1", null, 0);
   }
-  @Test void startsByHoldingFundsWithoutCallingPartner() {
-    when(transaction.createTransaction(command)).thenReturn(Mono.just(new PaymentView("order-1", PaymentStatus.HOLD_PENDING, null, null)));
+
+  void acceptedTransition() {
+    when(repository.transition(anyString(), any(), anyLong(), any(), nullable(String.class), nullable(String.class)))
+        .thenReturn(Mono.just(true));
+  }
+
+  void outboxAcceptsAppend() {
+    when(outbox.append(any(PaymentWorkerOutboxMessage.class))).thenReturn(Mono.empty());
+  }
+
+  @Test
+  void createPaymentAttemptMapsToView() {
+    when(repository.createIfAbsent(command, PaymentStatus.PENDING))
+        .thenReturn(Mono.just(attempt(PaymentStatus.PENDING)));
+    StepVerifier.create(service.createPaymentAttempt(command))
+        .expectNext(new PaymentView("order-1", PaymentStatus.PENDING, "hold-1", null))
+        .verifyComplete();
+  }
+
+  @Test
+  void pendingAttemptStartsByHoldingFundsWithoutCallingPartner() {
+    acceptedTransition();
+    outboxAcceptsAppend();
+    when(transaction.createTransaction(command))
+        .thenReturn(Mono.just(new PaymentView("order-1", PaymentStatus.HOLD_PENDING, null, null)));
     StepVerifier.create(service.processNextPaymentStep(attempt(PaymentStatus.PENDING))).verifyComplete();
     verify(repository).transition("order-1", PaymentStatus.PENDING, 0L, PaymentStatus.HOLD_PENDING, null, null);
+    verify(outbox).append(message.capture());
+    assertReply(message.getValue(), "HOLDING");
     verifyNoInteractions(partner);
-    verify(outbox).append(anyString(), eq("order-1"), anyString(), eq("PaymentStatusChanged"), anyString(), eq(1L));
   }
-  @Test void heldFundsEnablePartnerStep() {
-    when(transaction.createTransaction(command)).thenReturn(Mono.just(new PaymentView("order-1", PaymentStatus.HELD, "hold-1", null)));
+
+  @Test
+  void heldFundsMoveToAuthorizationPending() {
+    acceptedTransition();
+    outboxAcceptsAppend();
+    when(transaction.createTransaction(command))
+        .thenReturn(Mono.just(new PaymentView("order-1", PaymentStatus.HELD, "hold-1", null)));
     StepVerifier.create(service.processNextPaymentStep(attempt(PaymentStatus.HOLD_PENDING))).verifyComplete();
-    verify(repository).transition("order-1", PaymentStatus.HOLD_PENDING, 0L, PaymentStatus.PAYMENT_PENDING, "hold-1", null);
+    verify(repository).transition("order-1", PaymentStatus.HOLD_PENDING, 0L, PaymentStatus.AUTHORIZATION_PENDING, "hold-1", null);
+    verify(outbox).append(message.capture());
+    assertReply(message.getValue(), "AUTHORIZING");
     verifyNoInteractions(partner);
-    verify(outbox).append(anyString(), eq("order-1"), anyString(), eq("PaymentStatusChanged"), anyString(), eq(1L));
   }
-  @ParameterizedTest @CsvSource({"SUCCEEDED,POST_PENDING", "FAILED,RELEASE_PENDING", "UNKNOWN,UNKNOWN"})
-  void partnerResultDoesNotFinishSagaBeforeSettlement(PaymentStatus result, PaymentStatus next) {
-    when(partner.submitPayment(command)).thenReturn(Mono.just(result));
-    StepVerifier.create(service.processNextPaymentStep(attempt(PaymentStatus.PAYMENT_PENDING))).verifyComplete();
-    var calls = inOrder(repository, partner);
-    calls.verify(repository).transition("order-1", PaymentStatus.PAYMENT_PENDING, 0L, PaymentStatus.SENT, "hold-1", null);
-    calls.verify(partner).submitPayment(command);
-    verify(repository).transition("order-1", PaymentStatus.SENT, 1L, next, "hold-1", null);
-    verifyNoInteractions(transaction);
+
+  @Test
+  void authorizationPendingCallsPartnerWithoutNewReply() {
+    when(partner.requestAuthorization(any())).thenReturn(Mono.empty());
+    StepVerifier.create(service.processNextPaymentStep(attempt(PaymentStatus.AUTHORIZATION_PENDING))).verifyComplete();
+    verify(partner).requestAuthorization(attempt(PaymentStatus.AUTHORIZATION_PENDING));
+    verifyNoInteractions(repository, outbox);
   }
-  @Test void lostClaimDoesNotCallPartner() {
-    when(repository.transition("order-1", PaymentStatus.PAYMENT_PENDING, 0L, PaymentStatus.SENT, "hold-1", null)).thenReturn(Mono.just(false));
-    StepVerifier.create(service.processNextPaymentStep(attempt(PaymentStatus.PAYMENT_PENDING))).verifyComplete();
-    verifyNoInteractions(partner, outbox, transaction);
+
+  @Test
+  void authorizedAttemptMovesToCapturePending() {
+    acceptedTransition();
+    outboxAcceptsAppend();
+    StepVerifier.create(service.processNextPaymentStep(attempt(PaymentStatus.AUTHORIZED))).verifyComplete();
+    verify(repository).transition("order-1", PaymentStatus.AUTHORIZED, 0L, PaymentStatus.CAPTURE_PENDING, "hold-1", null);
+    verify(outbox).append(message.capture());
+    assertReply(message.getValue(), "CAPTURING");
   }
-  @Test void ambiguousPartnerErrorKeepsHoldAndBecomesUnknown() {
-    when(partner.submitPayment(command)).thenReturn(Mono.error(new java.util.concurrent.TimeoutException()));
-    StepVerifier.create(service.processNextPaymentStep(attempt(PaymentStatus.PAYMENT_PENDING))).verifyComplete();
-    verify(repository).transition("order-1", PaymentStatus.SENT, 1L, PaymentStatus.UNKNOWN, "hold-1", null);
-    verifyNoInteractions(transaction);
+
+  @Test
+  void capturePendingCallsPartnerWithoutNewReply() {
+    when(partner.requestCapture(any())).thenReturn(Mono.empty());
+    StepVerifier.create(service.processNextPaymentStep(attempt(PaymentStatus.CAPTURE_PENDING))).verifyComplete();
+    verify(partner).requestCapture(attempt(PaymentStatus.CAPTURE_PENDING));
+    verifyNoInteractions(repository, outbox);
   }
-  @Test void restartQueriesInsteadOfSubmittingAgain() {
-    when(partner.queryPaymentStatus("order-1")).thenReturn(Mono.just(PaymentStatus.SUCCEEDED));
-    StepVerifier.create(service.processNextPaymentStep(attempt(PaymentStatus.SENT))).verifyComplete();
-    verify(partner, never()).submitPayment(any());
-    verify(repository).transition("order-1", PaymentStatus.SENT, 0L, PaymentStatus.POST_PENDING, "hold-1", null);
+
+  @Test
+  void capturedAttemptPostsToLedgerAndSucceeds() {
+    acceptedTransition();
+    outboxAcceptsAppend();
+    when(transaction.requestPosting("order-1"))
+        .thenReturn(Mono.just(new PaymentView("order-1", PaymentStatus.SUCCEEDED, "hold-1", "ledger-1")));
+    StepVerifier.create(service.processNextPaymentStep(attempt(PaymentStatus.CAPTURED))).verifyComplete();
+    verify(repository).transition("order-1", PaymentStatus.CAPTURED, 0L, PaymentStatus.SUCCEEDED, "hold-1", "ledger-1");
+    verify(outbox).append(message.capture());
+    assertReply(message.getValue(), "SUCCEEDED");
   }
-  @ParameterizedTest @CsvSource({"POST_PENDING,SUCCEEDED", "RELEASE_PENDING,FAILED"})
-  void terminalSettlementCommitsReplyWithState(PaymentStatus pending, PaymentStatus result) {
-    var response = Mono.just(new PaymentView("order-1", result, "hold-1", "ledger-1"));
-    if (pending == PaymentStatus.POST_PENDING) when(transaction.requestPosting("order-1")).thenReturn(response);
-    else when(transaction.requestRelease("order-1")).thenReturn(response);
-    StepVerifier.create(service.processNextPaymentStep(attempt(pending))).verifyComplete();
-    var calls = inOrder(repository, outbox, manager);
-    calls.verify(repository).transition("order-1", pending, 0L, result, "hold-1", "ledger-1");
-    calls.verify(outbox).append(anyString(), eq("order-1"), eq("payment_worker_execute_order_reply"), eq("PaymentStatusChanged"), contains(result.name()), eq(1L));
-    calls.verify(manager).commit(tx);
+
+  @Test
+  void partnerDeclineMovesToReversalWithoutLedgerCall() {
+    acceptedTransition();
+    outboxAcceptsAppend();
+    when(repository.findByOrderId("order-1")).thenReturn(Mono.just(attempt(PaymentStatus.AUTHORIZATION_PENDING)));
+    StepVerifier.create(service.applyPartnerCallback("order-1", "AUTHORIZATION", "DECLINED")).verifyComplete();
+    verify(repository).transition("order-1", PaymentStatus.AUTHORIZATION_PENDING, 0L, PaymentStatus.REVERSAL_PENDING, "hold-1", null);
+    verify(outbox).append(message.capture());
+    assertReply(message.getValue(), "REVERSING");
+    verifyNoInteractions(transaction, partner);
   }
-  @Test void replyWriteFailureRollsBackTerminalState() {
-    when(transaction.requestPosting("order-1")).thenReturn(Mono.just(new PaymentView("order-1", PaymentStatus.SUCCEEDED, "hold-1", "ledger-1")));
-    when(outbox.append(anyString(), anyString(), anyString(), anyString(), anyString(), anyLong())).thenReturn(Mono.error(new IllegalStateException("outbox unavailable")));
-    StepVerifier.create(service.processNextPaymentStep(attempt(PaymentStatus.POST_PENDING))).expectError(IllegalStateException.class).verify();
+
+  @Test
+  void reversalPendingReleasesHold() {
+    acceptedTransition();
+    outboxAcceptsAppend();
+    when(transaction.requestRelease("order-1"))
+        .thenReturn(Mono.just(new PaymentView("order-1", PaymentStatus.FAILED, "hold-1", null)));
+    StepVerifier.create(service.processNextPaymentStep(attempt(PaymentStatus.REVERSAL_PENDING))).verifyComplete();
+    verify(repository).transition("order-1", PaymentStatus.REVERSAL_PENDING, 0L, PaymentStatus.REVERSED, "hold-1", null);
+    verify(outbox).append(message.capture());
+    assertReply(message.getValue(), "REVERSED");
+  }
+
+  @Test
+  void injectedPaymentFaultFailsTheAttempt() {
+    acceptedTransition();
+    outboxAcceptsAppend();
+    var faulted = new PaymentCommand("order-1", 2L, 100, "VND",
+        java.util.List.of(com.miniecommerce.common.domain.SagaStepFail.PAYMENT));
+    StepVerifier.create(service.processNextPaymentStep(
+        new PaymentAttemptRecord(faulted, PaymentStatus.PENDING, null, null, 0))).verifyComplete();
+    verify(repository).transition("order-1", PaymentStatus.PENDING, 0L, PaymentStatus.FAILED, null, null);
+    verify(outbox).append(message.capture());
+    assertReply(message.getValue(), "FAILED");
+    verifyNoInteractions(transaction, partner);
+  }
+
+  @Test
+  void lostClaimDoesNotPublishReplyOrCallPartner() {
+    when(repository.transition("order-1", PaymentStatus.AUTHORIZED, 0L, PaymentStatus.CAPTURE_PENDING, "hold-1", null))
+        .thenReturn(Mono.just(false));
+    StepVerifier.create(service.processNextPaymentStep(attempt(PaymentStatus.AUTHORIZED))).verifyComplete();
+    verifyNoInteractions(partner, outbox);
+  }
+
+  @Test
+  void replyWriteFailureRollsBackTransition() {
+    acceptedTransition();
+    when(transaction.requestPosting("order-1"))
+        .thenReturn(Mono.just(new PaymentView("order-1", PaymentStatus.SUCCEEDED, "hold-1", "ledger-1")));
+    when(outbox.append(any(PaymentWorkerOutboxMessage.class)))
+        .thenReturn(Mono.error(new IllegalStateException("outbox unavailable")));
+    StepVerifier.create(service.processNextPaymentStep(attempt(PaymentStatus.CAPTURED)))
+        .expectError(IllegalStateException.class).verify();
     verify(manager).rollback(tx);
     verify(manager, never()).commit(any());
   }
-  @Test void staleTransitionCannotPublishResult() {
-    when(transaction.requestPosting("order-1")).thenReturn(Mono.just(new PaymentView("order-1", PaymentStatus.SUCCEEDED, "hold-1", "ledger-1")));
-    when(repository.transition(anyString(), any(), anyLong(), any(), nullable(String.class), nullable(String.class))).thenReturn(Mono.just(false));
-    StepVerifier.create(service.processNextPaymentStep(attempt(PaymentStatus.POST_PENDING))).verifyComplete();
-    verifyNoInteractions(outbox);
-  }
-  @Test void claimReplyAndCommitMustFinishBeforeCallingPartner() {
-    when(partner.submitPayment(command)).thenReturn(Mono.just(PaymentStatus.SUCCEEDED));
-    StepVerifier.create(service.processNextPaymentStep(attempt(PaymentStatus.PAYMENT_PENDING))).verifyComplete();
-    var calls = inOrder(outbox, manager, partner);
-    calls.verify(outbox).append(anyString(), eq("order-1"), anyString(), eq("PaymentStatusChanged"), contains("SENT"), eq(1L));
-    calls.verify(manager).commit(tx);
-    calls.verify(partner).submitPayment(command);
-    calls.verify(outbox).append(anyString(), eq("order-1"), anyString(), eq("PaymentStatusChanged"), contains("POST_PENDING"), eq(2L));
-  }
-  @Test void failedClaimCommitMustNotCallPartner() {
-    when(manager.commit(tx)).thenReturn(Mono.error(new IllegalStateException("commit failed")));
-    StepVerifier.create(service.processNextPaymentStep(attempt(PaymentStatus.PAYMENT_PENDING)))
-        .expectErrorMessage("commit failed").verify();
-    verifyNoInteractions(partner);
+
+  private static void assertReply(PaymentWorkerOutboxMessage message, String wireState) {
+    org.junit.jupiter.api.Assertions.assertEquals("PaymentWorkerExecuted", message.eventType());
+    org.junit.jupiter.api.Assertions.assertEquals("payment_worker_execute_order_reply", message.topic());
+    try {
+      var data = new ObjectMapper().readTree(message.payload());
+      org.junit.jupiter.api.Assertions.assertEquals(wireState, data.get("paymentWorkerSagaState").asText());
+    } catch (Exception e) {
+      org.junit.jupiter.api.Assertions.fail("Cannot parse reply payload: " + e.getMessage());
+    }
   }
 }

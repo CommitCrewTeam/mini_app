@@ -5,6 +5,7 @@ import com.miniecommerce.order.app.port.outbound.messaging.PublishShipmentComman
 import com.miniecommerce.order.app.port.outbound.persistence.OrderOutboxRepositoryPort;
 import com.miniecommerce.order.domain.OrderFlowKeys;
 import com.miniecommerce.order.domain.OrderFlowPojo.ShipmentCommand;
+import com.miniecommerce.order.domain.OrderOutboxMessage;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -30,14 +31,7 @@ public class ShipmentCommandAdapter implements PublishShipmentCommandPort {
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public Mono<Void> publish(ShipmentCommand command) {
-    return Mono.fromCallable(() -> mapper.writeValueAsString(command))
-        .flatMap(
-            payload ->
-                outbox.append(
-                    OrderFlowKeys.shipmentCommand(command.orderId()),
-                    command.orderId().toString(),
-                    topic,
-                    "ShipmentCommand",
-                    payload));
+    return outbox.append(OrderOutboxMessage.of(mapper, OrderFlowKeys.shipmentCommand(command.orderId()),
+        command.orderId().toString(), topic, "CreateShipmentCommand", command));
   }
 }

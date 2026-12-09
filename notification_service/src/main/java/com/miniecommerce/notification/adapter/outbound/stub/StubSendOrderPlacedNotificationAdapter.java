@@ -1,7 +1,7 @@
 package com.miniecommerce.notification.adapter.outbound.stub;
 
 import com.miniecommerce.notification.app.port.outbound.SendOrderPlacedNotificationPort;
-import com.miniecommerce.notification.domain.event.OrderPlacedEvent;
+import com.miniecommerce.notification.domain.event.OrderPlaced;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -17,7 +17,7 @@ public class StubSendOrderPlacedNotificationAdapter implements SendOrderPlacedNo
     }
 
     @Override
-    public String send(OrderPlacedEvent event) {
+    public String send(OrderPlaced event) {
         log.info("Sending order placed notification for orderId={}, customerId={}, totalAmount={}",
                 event.orderId(), event.customerId(), event.totalAmount());
         return "ORDER_PLACED_NOTIFICATION_SENT_BY_STUB_ADAPTER";
