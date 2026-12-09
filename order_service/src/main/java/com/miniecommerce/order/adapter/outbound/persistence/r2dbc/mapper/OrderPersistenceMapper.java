@@ -15,12 +15,12 @@ import org.mapstruct.Mapper;
 
 @Mapper(componentModel = "spring")
 public interface OrderPersistenceMapper {
-  default OrderEntity toEntity(OrderAggregateRoot order) {
+  default OrderEntity toEntity(OrderAggregateRoot order, String idempotencyKey) {
     return new OrderEntity(order.getId(), order.getCustomerId(), order.getStatus().name(),
         order.getShippingFee().getAmount(), order.totalAmount().getAmount(),
         LocalDateTime.ofInstant(order.getCreatedAt(), ZoneOffset.UTC),
         LocalDateTime.ofInstant(order.getUpdatedAt(), ZoneOffset.UTC),
-        SagaStepFail.toNames(order.getSagaStepFail()), order.getError(), null);
+        SagaStepFail.toNames(order.getSagaStepFail()), order.getError(), null, idempotencyKey);
   }
 
   default OrderItemEntity toEntity(Long orderId, OrderItem item) {

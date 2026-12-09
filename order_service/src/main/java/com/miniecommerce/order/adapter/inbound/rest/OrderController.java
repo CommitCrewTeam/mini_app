@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -43,9 +44,15 @@ public class OrderController {
         this.orderRestMapper = orderRestMapper;
     }
 
+    /**
+     * Optional {@code Idempotency-Key} header: one order per key. A replay returns the order the
+     * first request created; the same key with a different order is a 409.
+     */
     @PostMapping
-    public reactor.core.publisher.Mono<ApiResponse<OrderResponse>> placeOrder(@jakarta.validation.Valid @RequestBody OrderRequest request) {
-        CreateOrderCommand command = orderRestMapper.toCommand(request);
+    public reactor.core.publisher.Mono<ApiResponse<OrderResponse>> placeOrder(
+            @jakarta.validation.Valid @RequestBody OrderRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        CreateOrderCommand command = orderRestMapper.toCommand(request, idempotencyKey);
         return createOrderUseCase.placeOrder(command).map(orderRestMapper::toResponse).map(ApiResponse::success);
     }
 

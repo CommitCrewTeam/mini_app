@@ -4,10 +4,15 @@ import org.springframework.data.r2dbc.repository.*;
 import org.springframework.data.repository.Repository;
 import reactor.core.publisher.Mono;
 public interface OrderOutboxReactiveRepository extends Repository<OrderOutboxEntity, String> {
+  /**
+   * One outbox row per (aggregate, event type): a re-run of the same step reuses the same
+   * deterministic id and is dropped here, so no duplicate message is ever published.
+   */
   @Modifying
   @Query("""
       INSERT INTO order_outbox (id, aggregate_id, aggregate_type, topic, message_key, event_type, payload)
       VALUES (:id, :orderId, 'Order', :topic, :orderId, :eventType, :payload)
+      ON CONFLICT (aggregate_id, event_type) DO NOTHING
       """)
   Mono<Void> append(String id, String orderId, String topic, String eventType, String payload);
 

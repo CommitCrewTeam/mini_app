@@ -33,7 +33,8 @@ All responses are wrapped in the shared `ApiResponse<T>` (from the `common` modu
 
 ## POST /api/v1/orders
 
-Place an order. `OrderRestMapper` translates the request into a plain
+Place an order. The optional `Idempotency-Key` header goes into `CreateOrderCommand`.
+`OrderRestMapper` translates the request into a plain
 `CreateOrderCommand` (no business logic); `PlaceOrderApplicationService` builds the
 `OrderAggregateRoot` (via `Order.create(customerId, shippingFee)` then
 `addItem(...)` for each line), validates it, persists it, and publishes the event.
@@ -41,6 +42,7 @@ Place an order. `OrderRestMapper` translates the request into a plain
 ```bash
 curl -s -w "\nHTTP %{http_code}\n" -X POST http://localhost:6005/api/v1/orders \
   -H "Content-Type: application/json" \
+  -H "Idempotency-Key: cart-7f1c-001" \
   -d '{
     "customerId": 1,
     "shippingFee": 20000,
@@ -49,6 +51,17 @@ curl -s -w "\nHTTP %{http_code}\n" -X POST http://localhost:6005/api/v1/orders \
     ]
   }'
 ```
+
+### Header `Idempotency-Key` (optional)
+
+The client picks the key and reuses it for every retry of the same order. Rules:
+
+- Max 64 characters, trimmed. An empty header counts as no key.
+- One order per key (`orders.idempotency_key`, unique partial index).
+- A replay with the same key returns the order the first request created (`200 OK`) and does not
+  reserve stock or publish events a second time. The background saga of the first request goes on.
+- The same key with a different order body is `409 CONFLICT`.
+- Orders created by batch import and other internal paths have no key (`NULL`).
 
 Request body (`OrderRequest`):
 

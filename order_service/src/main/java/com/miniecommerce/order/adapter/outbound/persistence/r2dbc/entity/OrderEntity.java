@@ -8,5 +8,6 @@ import org.springframework.data.relational.core.mapping.Table;
 @Table("orders")
 public record OrderEntity(@Id Long id, Long customerId, String status, long shippingFee,
                           long totalAmount, LocalDateTime createdAt, LocalDateTime updatedAt,
-                          String[] sagaStepFail, String error, Long batchId) {
+                          String[] sagaStepFail, String error, Long batchId,
+                          String idempotencyKey) {
 }
