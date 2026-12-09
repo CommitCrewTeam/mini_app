@@ -15,11 +15,12 @@ import com.miniecommerce.order.app.port.outbound.messaging.PublishOrderEventPort
 import com.miniecommerce.order.app.port.outbound.persistence.OrderPersistencePort;
 import com.miniecommerce.order.domain.MoneyValue;
 import com.miniecommerce.order.domain.OrderAggregateRoot;
+import com.miniecommerce.order.domain.OrderFlowKeys;
 import com.miniecommerce.order.domain.OrderFlowPojo.ReserveStockCommand;
 import com.miniecommerce.order.domain.PlaceOrderDomainService;
 import java.time.Duration;
 import java.util.List;
-import java.util.UUID;
+import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.reactive.TransactionalOperator;
 import reactor.core.publisher.Mono;
@@ -69,6 +70,29 @@ public class PlaceOrderApplicationService implements CreateOrderUseCase {
     if (command.items() == null || command.items().isEmpty()) {
       throw new AppException(ErrorCode.BAD_REQUEST, "Order must contain items");
     }
+
+    // One order per Idempotency-Key: a replay returns the order created by the first request
+    // and does not reserve stock or publish anything a second time. The background saga of the
+    // original request keeps running; every later hop is keyed on the order id, so nothing
+    // duplicates even if two same-key requests race (the unique index picks one winner).
+    String idempotencyKey = normalizeKey(command.idempotencyKey());
+    if (idempotencyKey != null) {
+      return orderPersistence
+          .findByIdempotencyKey(idempotencyKey)
+          .flatMap(
+              existing ->
+                  samePayload(existing, command)
+                      ? Mono.just(existing)
+                      : Mono.<OrderAggregateRoot>error(
+                          new AppException(
+                              ErrorCode.CONFLICT,
+                              "Idempotency key already used with a different order")))
+          .switchIfEmpty(Mono.defer(() -> createOrder(command, idempotencyKey)));
+    }
+    return createOrder(command, null);
+  }
+
+  private Mono<OrderAggregateRoot> createOrder(CreateOrderCommand command, String idempotencyKey) {
     OrderAggregateRoot order =
         OrderAggregateRoot.create(command.customerId(), MoneyValue.of(command.shippingFee()), command.sagaStepFail());
     command
@@ -81,20 +105,18 @@ public class PlaceOrderApplicationService implements CreateOrderUseCase {
       throw new AppException(ErrorCode.BAD_REQUEST, "Payment amount must be positive");
     }
 
-    ReserveStockCommand reservation = toReserveStockCommand(order);
-
     // 1) Commit orders + order_items + order.placed outbox locally.
     // 2) Only after commit, call inventory over HTTP. No database transaction is held during HTTP.
     // 3) On RESERVED, create the payment command; on REJECTED, cancel the order.
     return orderPersistence
-        .save(order)
+        .save(order, idempotencyKey)
         .flatMap(
             saved ->
                 publishOrderEventPort
                     .publishOrderCreated(OrderPlacedEventMapper.toOrderPlacedEvent(saved))
                     .thenReturn(saved))
         .as(transactions::transactional)
-        .flatMap(saved -> continuePlaceOrderAfterCreation(saved, reservation));
+        .flatMap(this::continuePlaceOrderAfterCreation);
   }
 
   /**
@@ -102,13 +124,7 @@ public class PlaceOrderApplicationService implements CreateOrderUseCase {
    * then create the payment command or cancel the order. Shared with the manual batch execute flow.
    */
   public Mono<OrderAggregateRoot> continuePlaceOrderAfterCreation(OrderAggregateRoot order) {
-    return continuePlaceOrderAfterCreation(order, toReserveStockCommand(order));
-  }
-
-  private Mono<OrderAggregateRoot> continuePlaceOrderAfterCreation(
-      OrderAggregateRoot order, ReserveStockCommand reservation) {
-    return reserveStock(new ReserveStockCommand(
-            reservation.messageId(), order.getId(), reservation.schemaVersion(), reservation.items(), order.getSagaStepFail()))
+    return reserveStock(toReserveStockCommand(order))
         .flatMap(status -> applyReservation(order, status))
         .onErrorResume(error -> paymentTracking.failOpenOrder(order.getId(), error.getMessage())
             .onErrorResume(saveError -> Mono.empty())
@@ -162,6 +178,49 @@ public class PlaceOrderApplicationService implements CreateOrderUseCase {
                   return new ReserveStockCommand.Item(phoneId, item.getQuantity());
                 })
             .toList();
-    return new ReserveStockCommand(UUID.randomUUID().toString(), order.getId(), 1, items, order.getSagaStepFail());
+    // Deterministic message id: inventory dedups on the order id and the payload fingerprint,
+    // so a retried reservation must send the same key, not a fresh UUID.
+    return new ReserveStockCommand(
+        OrderFlowKeys.stockReservation(order.getId()), order.getId(), 1, items,
+        order.getSagaStepFail());
+  }
+
+  /** A replay of the same key is only valid for the same order payload. */
+  private boolean samePayload(OrderAggregateRoot existing, CreateOrderCommand command) {
+    boolean sameCustomer = Objects.equals(existing.getCustomerId(), command.customerId());
+    boolean sameShipping = existing.getShippingFee().getAmount() == command.shippingFee();
+    boolean sameSaga = Objects.equals(existing.getSagaStepFail(), command.sagaStepFail());
+    return sameCustomer && sameShipping && sameSaga && sameItems(existing, command);
+  }
+
+  /** Same items in the same order, including quantity and unit price. */
+  private boolean sameItems(OrderAggregateRoot existing, CreateOrderCommand command) {
+    if (existing.getItems().size() != command.items().size()) {
+      return false;
+    }
+    for (int i = 0; i < command.items().size(); i++) {
+      var aggregateItem = existing.getItems().get(i);
+      var requestItem = command.items().get(i);
+      if (!Objects.equals(aggregateItem.getProductId(), requestItem.productId())
+          || aggregateItem.getQuantity() != requestItem.quantity()
+          || aggregateItem.getUnitPrice().getAmount() != requestItem.unitPrice()) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private static String normalizeKey(String key) {
+    if (key == null) {
+      return null;
+    }
+    String trimmed = key.trim();
+    if (trimmed.isEmpty()) {
+      return null;
+    }
+    if (trimmed.length() > 64) {
+      throw new AppException(ErrorCode.BAD_REQUEST, "Idempotency-Key must be at most 64 characters");
+    }
+    return trimmed;
   }
 }

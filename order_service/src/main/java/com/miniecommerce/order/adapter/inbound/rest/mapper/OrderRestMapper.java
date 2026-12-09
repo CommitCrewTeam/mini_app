@@ -16,11 +16,13 @@ import java.util.List;
 @Component
 public class OrderRestMapper {
 
-    public CreateOrderCommand toCommand(OrderRequest request) {
+    /** {@code idempotencyKey} is the optional Idempotency-Key header of the POST. */
+    public CreateOrderCommand toCommand(OrderRequest request, String idempotencyKey) {
         List<CreateOrderCommand.Item> items = request.items().stream()
                 .map(item -> new CreateOrderCommand.Item(item.productId(), item.quantity(), item.unitPrice()))
                 .toList();
-        return new CreateOrderCommand(request.accountId(), request.shippingFee(), items, request.sagaStepFail());
+        return new CreateOrderCommand(request.accountId(), request.shippingFee(), items, request.sagaStepFail(),
+                idempotencyKey);
     }
 
     public PreviewOrderCommand toPreviewCommand(OrderRequest request) {

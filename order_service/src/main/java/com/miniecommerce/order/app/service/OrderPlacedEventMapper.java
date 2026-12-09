@@ -2,8 +2,8 @@ package com.miniecommerce.order.app.service;
 
 import com.miniecommerce.order.domain.OrderAggregateRoot;
 import com.miniecommerce.order.domain.event.OrderPlacedEvent;
+import com.miniecommerce.order.domain.OrderFlowKeys;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * Builds the {@link OrderPlacedEvent} payload that is written to the outbox.
@@ -24,7 +24,7 @@ public final class OrderPlacedEventMapper {
                         item.getProductId(), item.getQuantity(), item.getUnitPrice().getAmount()))
             .toList();
     return new OrderPlacedEvent(
-        UUID.randomUUID().toString(),
+        OrderFlowKeys.orderPlacedEvent(order.getId()),
         order.getId(),
         order.getCustomerId(),
         items,
