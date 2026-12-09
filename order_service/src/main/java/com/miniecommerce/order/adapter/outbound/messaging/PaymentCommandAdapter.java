@@ -20,7 +20,7 @@ public class PaymentCommandAdapter implements PublishPaymentCommandPort {
   public PaymentCommandAdapter(
       OrderOutboxRepositoryPort outbox,
       ObjectMapper mapper,
-      @Value("${app.kafka.topics.create-payment-command:payment_order.create_payment.command}") String topic) {
+      @Value("${app.kafka.topics.create-payment-command:order.create_payment.command.payment_order}") String topic) {
     this.outbox = outbox;
     this.mapper = mapper;
     this.topic = topic;

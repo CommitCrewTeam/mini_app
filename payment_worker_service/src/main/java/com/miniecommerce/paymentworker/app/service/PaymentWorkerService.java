@@ -45,7 +45,7 @@ public class PaymentWorkerService implements PaymentWorkerUseCase {
   public PaymentWorkerService(PaymentAttemptRepositoryPort repository, PaymentPartnerPort partner,
       PaymentTransactionPort transaction, PaymentWorkerOutboxRepositoryPort outbox,
       TransactionalOperator tx, ObjectMapper mapper,
-      @Value("${app.kafka.topics.worker-reply:payment_worker.execute_order.reply}") String replyTopic) {
+      @Value("${app.kafka.topics.worker-reply:payment_worker.execute_order.reply.payment_order}") String replyTopic) {
     this.repository = repository;
     this.partner = partner;
     this.transaction = transaction;

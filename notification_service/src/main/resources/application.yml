@@ -31,7 +31,7 @@ spring:
 app:
   kafka:
     topics:
-      order-placed: ${KAFKA_TOPIC_ORDER_PLACED:notification.order_placed.command}
+      order-placed: ${KAFKA_TOPIC_ORDER_PLACED:order.order_placed.command.notification}
 
 # Show group joins, partition assignments and revocations in each instance's console.
 logging:

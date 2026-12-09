@@ -29,8 +29,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 
 /**
- * Approves an order batch by turning every draft row into a PENDING order, its item and
- * the outbox messages that let inventory and payment continue through the normal flow.
+ * Approves an order batch by turning every draft row into a PENDING order and its item.
+ * Approval does not start stock reservation or payment; the batch execute endpoint does that.
  */
 @Component
 public class ApproveOrderBatchImportJob {

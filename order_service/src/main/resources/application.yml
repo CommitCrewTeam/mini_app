@@ -87,6 +87,6 @@ app:
     url: ${PAYMENT_URL:http://localhost:6006}
   kafka:
     topics:
-      order-placed: ${KAFKA_TOPIC_ORDER_PLACED:notification.order_placed.command}
-      create-payment-command: ${KAFKA_TOPIC_CREATE_PAYMENT_COMMAND:payment_order.create_payment.command}
-      order-payment-result: ${KAFKA_TOPIC_ORDER_PAYMENT_RESULT:order.payment_result.reply}
+      order-placed: ${KAFKA_TOPIC_ORDER_PLACED:order.order_placed.command.notification}
+      create-payment-command: ${KAFKA_TOPIC_CREATE_PAYMENT_COMMAND:order.create_payment.command.payment_order}
+      order-payment-result: ${KAFKA_TOPIC_ORDER_PAYMENT_RESULT:payment_order.payment_result.reply.order}

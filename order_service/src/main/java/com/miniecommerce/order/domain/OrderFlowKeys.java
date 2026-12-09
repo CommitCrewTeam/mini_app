@@ -16,13 +16,13 @@ package com.miniecommerce.order.domain;
  *   <li>{@code inventory.reserve} (HTTP): inventory keys the reservation row on the order id and
  *       rejects a same-order-different-items call through the payload fingerprint; the message id
  *       sent alongside is {@link #stockReservation(Long)}, stable across retries.
- *   <li>{@code payment_order.create_payment.command} (outbox/Kafka): the payment_order row is
+ *   <li>{@code order.create_payment.command.payment_order} (outbox/Kafka): the payment_order row is
  *       keyed on the order id ({@code ON CONFLICT (id) DO NOTHING}) plus a full payload compare;
  *       the outbox row id is {@link #paymentCommand(Long)} with
  *       {@code ON CONFLICT (aggregate_id, event_type) DO NOTHING}.
- *   <li>{@code notification.order_placed.command} (outbox/Kafka): event id
+ *   <li>{@code order.order_placed.command.notification} (outbox/Kafka): event id
  *       {@link #orderPlacedEvent(Long)}; one event per order even if the publishing job retries.
- *   <li>{@code order.payment_result.reply} (inbox/Kafka): {@code (consumer, orderId)} inbox row,
+ *   <li>{@code payment_order.payment_result.reply.order} (inbox/Kafka): {@code (consumer, orderId)} inbox row,
  *       so a redelivered reply moves the order exactly once.
  *   <li>{@code inventory.commit_reservation} / {@code inventory.release_reservation} (HTTP):
  *       path parameter is the order id; both endpoints are idempotent per order.

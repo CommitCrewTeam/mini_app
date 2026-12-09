@@ -3,7 +3,7 @@
 > **Snapshot:** 2026-12-07, đối chiếu trực tiếp với code trong repo.
 > **Mục đích:** mô tả đủ để người và AI khác đọc ra ngay: chỗ nào **sync**, chỗ nào **async**, chỗ nào **buffer**, **ordering** dựa trên gì, **idempotency** nằm ở đâu, và flow hiện còn **đứt** ở đâu.
 >
-> **Thay đổi lớn so với bản trước:** order_service **giữ kho đồng bộ qua HTTP** tới inventory_service; đã bỏ toàn bộ nhánh Kafka/outbox `inventory.reserve_stock.*`. `notification.order_placed.command` vẫn là outbox async cho notification. Topic dùng pattern `<service>.<action>.<command/reply>` (dấu chấm, service/action dùng `_`). Worker command/reply có **3 partition** và listener chạy **3 consumer đồng thời**. order_service consume `order.payment_result.reply` để đóng saga và gọi inventory commit/release tương ứng.
+> **Thay đổi lớn so với bản trước:** order_service **giữ kho đồng bộ qua HTTP** tới inventory_service; đã bỏ toàn bộ nhánh Kafka/outbox `inventory.reserve_stock.*`. `order.order_placed.command.notification` vẫn là outbox async cho notification. Topic dùng pattern `<sender>.<action>.<direction>.<receiver>` (dấu chấm, service/action dùng `_`). Worker command/reply có **3 partition** và listener chạy **3 consumer đồng thời**. order_service consume `payment_order.payment_result.reply.order` để đóng saga và gọi inventory commit/release tương ứng.
 >
 > Tài liệu cũ `order-flow.md` / `order-flow-debug.md` / `order-sequence.puml` đã lỗi thời ở nhánh kho; file này thay thế phần place-order.
 
@@ -14,7 +14,7 @@
 ```text
 POST /api/v1/orders
   ├─ SYNC + LOCAL_TX #1 (order_service):
-  │    INSERT orders (PENDING) + order_items + order_outbox(notification.order_placed.command), COMMIT.
+  │    INSERT orders (PENDING) + order_items + order_outbox(order.order_placed.command.notification), COMMIT.
   │
   ├─ SYNC HTTP (order_service -> inventory_service):
   │    POST /internal/v1/stock-reservations  (timeout 5s)
@@ -22,7 +22,7 @@ POST /api/v1/orders
   │
   ├─ RESERVED  -> LOCAL_TX #2 (order_service):
   │    orders PENDING -> AWAITING_PAYMENT
-  │    + INSERT order_outbox(payment_order.create_payment.command)
+  │    + INSERT order_outbox(order.create_payment.command.payment_order)
   │    + orders AWAITING_PAYMENT -> PAYMENT_PROCESSING
   │    -> trả client order PAYMENT_PROCESSING
   │
@@ -32,12 +32,12 @@ POST /api/v1/orders
   └─ inventory lỗi/timeout -> HTTP 502 BAD_GATEWAY; order đã commit ở bước 1 nên nằm PENDING.
 
 ASYNC OUTBOX: order_outbox -> Kafka
-  └─ notification.order_placed.command -> notification_service (hiện chỉ log)
+  └─ order.order_placed.command.notification -> notification_service (hiện chỉ log)
 
 ASYNC OUTBOX: order_outbox -> Kafka
-  └─ payment_order.create_payment.command -> payment_order_service
+  └─ order.create_payment.command.payment_order -> payment_order_service
 
-Kafka payment_worker.execute_order.command (3 partition, key=orderId)
+Kafka payment_order.execute_order.command.payment_worker (3 partition, key=orderId)
   -> payment_worker_service: 3 consumer đồng thời (concurrency=3), mỗi partition 1 consumer
   -> PaymentWorkerPollingJob state machine:
        PENDING/HOLD_PENDING -> transaction_service (HTTP) -> auth HOLD -> AUTHORIZATION_PENDING
@@ -51,11 +51,11 @@ partner_service callback (HTTP):
   -> POST /internal/v1/payment-attempts/{orderId}/partner-callback
   -> worker ghi nhận kết quả; polling job chạy tiếp bước kế.
 
-payment_worker_outbox -> Kafka payment_worker.execute_order.reply (3 partition)
+payment_worker_outbox -> Kafka payment_worker.execute_order.reply.payment_order (3 partition)
   -> payment_order_service: inbox + applyWorkerStatus(sagaVersion).
   -> terminal SUCCEEDED/FAILED + payment_order update -> payment_order_outbox(OrderPaymentResult), commit cùng transaction.
 
-order.payment_result.reply -> order_service: inbox + CAS PAYMENT_PROCESSING -> CONFIRMED | CANCELLED.
+payment_order.payment_result.reply.order -> order_service: inbox + CAS PAYMENT_PROCESSING -> CONFIRMED | CANCELLED.
   -> inventory commit (SUCCEEDED) hoặc release (FAILED); endpoint inventory idempotent.
 Client xem payment qua GET /api/v1/orders/{id}/payment (order -> payment_order, HTTP sync).
 ```
@@ -120,12 +120,12 @@ services:
   - {name: auth_service,         port: 6003, db: auth_service}
 
 topics:
-  - {name: notification.order_placed.command,     key: orderId, producer: order_service,         consumer: notification_service, partitions: 1}
-  - {name: payment_order.create_payment.command, key: orderId, producer: order_service,         consumer: payment_order_service, partitions: 1}
-  - {name: payment_order.create_payment.reply,   key: orderId, producer: none,                  consumer: none, partitions: 1, note: "legacy, unused"}
-  - {name: payment_worker.execute_order.command, key: orderId, producer: payment_order_service, consumer: payment_worker_service, partitions: 3}
-  - {name: payment_worker.execute_order.reply,   key: orderId, producer: payment_worker_service, consumer: payment_order_service, partitions: 3}
-  - {name: order.payment_result.reply,           key: orderId, producer: payment_order_service, consumer: order_service, partitions: 1}
+  - {name: order.order_placed.command.notification,     key: orderId, producer: order_service,         consumer: notification_service, partitions: 1}
+  - {name: order.create_payment.command.payment_order, key: orderId, producer: order_service,         consumer: payment_order_service, partitions: 1}
+  - {name: payment_order.create_payment.reply.order,   key: orderId, producer: none,                  consumer: none, partitions: 1, note: "legacy, unused"}
+  - {name: payment_order.execute_order.command.payment_worker, key: orderId, producer: payment_order_service, consumer: payment_worker_service, partitions: 3}
+  - {name: payment_worker.execute_order.reply.payment_order,   key: orderId, producer: payment_worker_service, consumer: payment_order_service, partitions: 3}
+  - {name: payment_order.payment_result.reply.order,           key: orderId, producer: payment_order_service, consumer: order_service, partitions: 1}
 
 steps:
   - id: S01
@@ -134,10 +134,10 @@ steps:
     trigger: "Client POST /api/v1/orders"
     mode: [SYNC_HTTP, LOCAL_TX]
     transport: "HTTP (api_gateway -> order_service)"
-    tx: "insert orders + order_items + order_outbox(notification.order_placed.command)"
+    tx: "insert orders + order_items + order_outbox(order.order_placed.command.notification)"
     ordering: "một transaction; chưa đụng Kafka trong request"
     idempotency: "chưa có idempotency cho POST tạo order"
-    buffer: "DB commit là barrier; notification.order_placed.command được relay async sau đó"
+    buffer: "DB commit là barrier; order.order_placed.command.notification được relay async sau đó"
     next: [S02, S03]
 
   - id: S02
@@ -156,7 +156,7 @@ steps:
   - id: S03
     phase: notification
     owner: notification_service
-    trigger: "Kafka notification.order_placed.command"
+    trigger: "Kafka order.order_placed.command.notification"
     mode: [ASYNC_KAFKA]
     transport: "Kafka"
     tx: "không có"
@@ -188,7 +188,7 @@ steps:
     transport: "R2DBC transaction"
     tx: >
       CAS orders PENDING->AWAITING_PAYMENT,
-      append payment_order.create_payment.command vào order_outbox,
+      append order.create_payment.command.payment_order vào order_outbox,
       CAS orders AWAITING_PAYMENT->PAYMENT_PROCESSING
     ordering: "CAS updateStatusIfIn chặn xử lý lặp"
     idempotency: "status CAS; nếu order đã khác PENDING/AWAITING_PAYMENT thì no-op"
@@ -206,7 +206,7 @@ steps:
   - id: S07
     phase: payment-order-intake
     owner: payment_order_service
-    trigger: "Kafka payment_order.create_payment.command"
+    trigger: "Kafka order.create_payment.command.payment_order"
     mode: [ASYNC_KAFKA, LOCAL_TX]
     transport: "Kafka -> R2DBC transaction"
     tx: "inbox + payment_order.createIfAbsent(PENDING) + payment_order_outbox(worker command)"
@@ -229,7 +229,7 @@ steps:
   - id: S09
     phase: worker-intake
     owner: payment_worker_service
-    trigger: "Kafka payment_worker.execute_order.command (3 partition)"
+    trigger: "Kafka payment_order.execute_order.command.payment_worker (3 partition)"
     mode: [ASYNC_KAFKA, LOCAL_TX]
     transport: "Kafka concurrent listener (concurrency=3) -> R2DBC transaction"
     concurrency: "3 consumer, mỗi partition 1 consumer; key=orderId giữ thứ tự trong 1 order"
@@ -309,7 +309,7 @@ steps:
     owner: payment_worker_service
     trigger: "mỗi transition ở S11-S15"
     mode: [ASYNC_OUTBOX]
-    transport: "payment_worker_outbox -> Kafka payment_worker.execute_order.reply (3 partition)"
+    transport: "payment_worker_outbox -> Kafka payment_worker.execute_order.reply.payment_order (3 partition)"
     tx: "transition + reply outbox cùng local transaction"
     ordering: "outbox chặn version sau khi version trước còn PENDING; Kafka key=orderId"
     idempotency: "unique (aggregate_id, saga_version); version tăng đơn điệu"
@@ -318,7 +318,7 @@ steps:
   - id: S17
     phase: payment-order-apply-reply
     owner: payment_order_service
-    trigger: "Kafka payment_worker.execute_order.reply"
+    trigger: "Kafka payment_worker.execute_order.reply.payment_order"
     mode: [ASYNC_KAFKA, LOCAL_TX]
     transport: "Kafka -> R2DBC transaction"
     tx: "inbox + applyWorkerStatus WHERE saga_version < :version AND status IN ('PENDING','PROCESSING','UNKNOWN')"
@@ -331,7 +331,7 @@ steps:
     owner: payment_order_service
     trigger: "S17 update thật sự đổi sang terminal SUCCEEDED | FAILED"
     mode: [ASYNC_OUTBOX, ASYNC_POLL]
-    transport: "payment_order_outbox -> Kafka order.payment_result.reply (1 partition)"
+    transport: "payment_order_outbox -> Kafka payment_order.payment_result.reply.order (1 partition)"
     tx: "applyWorkerStatus + append OrderPaymentResult trong cùng local transaction"
     ordering: "unique (aggregate_id, event_type) giới hạn một OrderPaymentResult/order"
     idempotency: "updated == 0 hoặc status không terminal thì không append; message_id = outbox.id"
@@ -341,7 +341,7 @@ steps:
   - id: S19
     phase: order-close-saga-and-settle-stock
     owner: "order_service -> inventory_service"
-    trigger: "Kafka order.payment_result.reply"
+    trigger: "Kafka payment_order.payment_result.reply.order"
     mode: [ASYNC_KAFKA, LOCAL_TX, SYNC_HTTP]
     transport: "Kafka -> order DB, rồi Feign POST /internal/v1/stock-reservations/{orderId}/commit|release (timeout 5s)"
     tx: >
@@ -391,7 +391,7 @@ sequenceDiagram
     Note over O,ODB: SYNC + LOCAL TX #1 — commit trước khi gọi kho
     O->>O: validate customerId UUID, items, total > 0
     O->>ODB: INSERT orders (PENDING) + order_items
-    O->>ODB: INSERT order_outbox (notification.order_placed.command)
+    O->>ODB: INSERT order_outbox (order.order_placed.command.notification)
     ODB-->>O: COMMIT
     end
 
@@ -415,7 +415,7 @@ sequenceDiagram
         rect rgb(235, 255, 235)
         Note over O,ODB: LOCAL TX #2
         O->>ODB: CAS orders PENDING -> AWAITING_PAYMENT
-        O->>ODB: INSERT order_outbox (payment_order.create_payment.command)
+        O->>ODB: INSERT order_outbox (order.create_payment.command.payment_order)
         O->>ODB: CAS orders AWAITING_PAYMENT -> PAYMENT_PROCESSING
         ODB-->>O: COMMIT
         end
@@ -429,9 +429,9 @@ sequenceDiagram
 
     rect rgb(255, 248, 225)
     Note over ODB,K: ASYNC OUTBOX — relay 1s, batch 50, tuần tự
-    ODB->>K: notification.order_placed.command (key=orderId)
+    ODB->>K: order.order_placed.command.notification (key=orderId)
     end
-    K->>N: notification.order_placed.command
+    K->>N: order.order_placed.command.notification
     Note over N: hiện chỉ log, chưa gửi thông báo thật
 ```
 
@@ -449,14 +449,14 @@ sequenceDiagram
     participant AU as auth_service :6003
     participant P as PaymentPartner<br/>(hiện simulated)
 
-    K->>PO: payment_order.create_payment.command
+    K->>PO: order.create_payment.command.payment_order
     rect rgb(235, 245, 255)
     Note over PO,PODB: ASYNC KAFKA + LOCAL TX
     PO->>PODB: inbox + payment_order(PENDING)
     PO->>PODB: payment_order_outbox(StartPaymentCommand)
     end
-    PODB->>K: payment_worker.execute_order.command (relay, key=orderId)
-    K->>W: payment_worker.execute_order.command<br/>(3 partition / 3 consumer)
+    PODB->>K: payment_order.execute_order.command.payment_worker (relay, key=orderId)
+    K->>W: payment_order.execute_order.command.payment_worker<br/>(3 partition / 3 consumer)
     rect rgb(235, 245, 255)
     Note over W,WDB: ASYNC KAFKA + LOCAL TX
     W->>WDB: inbox + payment_attempt(PENDING)
@@ -505,7 +505,7 @@ sequenceDiagram
         end
     end
 
-    WDB->>K: payment_worker.execute_order.reply (outbox relay, version order)
+    WDB->>K: payment_worker.execute_order.reply.payment_order (outbox relay, version order)
     K->>PO: PaymentStatusChanged
     rect rgb(235, 245, 255)
     Note over PO,PODB: ASYNC KAFKA + LOCAL TX
@@ -536,8 +536,8 @@ sequenceDiagram
     end
     end
 
-    PODB->>K: order.payment_result.reply (key=orderId, message_id=outbox.id)
-    K->>O: order.payment_result.reply
+    PODB->>K: payment_order.payment_result.reply.order (key=orderId, message_id=outbox.id)
+    K->>O: payment_order.payment_result.reply.order
 
     rect rgb(235, 255, 235)
     Note over O,ODB: LOCAL TX (S19) — đóng saga trước
@@ -586,11 +586,11 @@ sequenceDiagram
 | Hop | Mode | Caller chờ gì? | Timeout / retry |
 |---|---|---|---|
 | Client → API Gateway → order_service | `SYNC_HTTP` | Chờ order DB commit + inventory HTTP + status/payment DB commit | Gateway response-timeout 120s |
-| order_service → order DB #1 (orders, items, `notification.order_placed.command`) | `LOCAL_TX` | Chờ COMMIT | Rollback nếu bất kỳ insert lỗi |
+| order_service → order DB #1 (orders, items, `order.order_placed.command.notification`) | `LOCAL_TX` | Chờ COMMIT | Rollback nếu bất kỳ insert lỗi |
 | order_service → inventory_service | `SYNC_HTTP` | Chờ stock result | Timeout 5s; lỗi → 502, order PENDING |
 | inventory_service → inventory DB | `LOCAL_TX` | Chờ COMMIT | All-or-nothing |
 | order_service → order DB #2 (status + payment outbox) | `LOCAL_TX` | Chờ COMMIT | Chỉ chạy sau khi có stock result |
-| order_outbox → Kafka (`notification.order_placed.command`) | `ASYNC_OUTBOX` | Không ai chờ | acks=all, idempotence; backoff cap 300s |
+| order_outbox → Kafka (`order.order_placed.command.notification`) | `ASYNC_OUTBOX` | Không ai chờ | acks=all, idempotence; backoff cap 300s |
 | order_outbox → Kafka (payment command) | `ASYNC_OUTBOX` | Không ai chờ | như trên |
 | Kafka → notification_service | `ASYNC_KAFKA` | Consumer xử lý | hiện chỉ log |
 | Kafka → payment_order_service | `ASYNC_KAFKA` | Consumer chờ local tx commit | inbox + outbox cùng tx |
@@ -601,7 +601,7 @@ sequenceDiagram
 | worker → payment partner | `SYNC_HTTP` | Worker chờ partner ACK; kết quả thật về qua webhook | 5s; lỗi/timeout → `markForRetry` +5s, state giữ nguyên và poll gọi lặp mỗi 1s |
 | worker_outbox → Kafka reply | `ASYNC_OUTBOX` | Không ai chờ | relay 1s; version ordering |
 | Kafka → payment_order (reply) | `ASYNC_KAFKA` | Consumer chờ apply status | inbox + version guard |
-| payment_order_outbox → Kafka (`order.payment_result.reply`) | `ASYNC_OUTBOX` | Không ai chờ | Chỉ append khi `payment_order` update thật sang terminal; unique `(aggregate_id, event_type)` |
+| payment_order_outbox → Kafka (`payment_order.payment_result.reply.order`) | `ASYNC_OUTBOX` | Không ai chờ | Chỉ append khi `payment_order` update thật sang terminal; unique `(aggregate_id, event_type)` |
 | Kafka → order_service (payment result) | `ASYNC_KAFKA` | Consumer chờ order CAS commit | inbox `(order.payment_result, message_id)` + CAS status |
 | order_service → inventory_service (commit/release) | `SYNC_HTTP` | Chờ settlement result | Timeout 5s; lỗi → throw → Kafka redelivery vô hạn mỗi 1s (chặn partition) |
 | Client → order → payment_order (read) | `SYNC_HTTP` | Chờ read | Feign/WebClient 5s |
@@ -617,9 +617,9 @@ sequenceDiagram
 | `order_outbox` | order DB | Hấp thụ burst POST, tách API khỏi Kafka | relay 1s, batch 50, `FOR UPDATE SKIP LOCKED`, backoff cap 300s |
 | `payment_order_outbox` | payment_order DB | Tách intake khỏi worker command | relay 1s, batch 50 |
 | `payment_worker_outbox` | worker DB | Tách state transition khỏi Kafka reply | relay 1s, batch 50; **chặn version sau khi version trước còn PENDING** |
-| Kafka topic | broker | Buffer giữa producer/consumer | `notification.order_placed.command` 1 partition; worker command/reply **3 partition**; retention 7 ngày; key=orderId |
+| Kafka topic | broker | Buffer giữa producer/consumer | `order.order_placed.command.notification` 1 partition; worker command/reply **3 partition**; retention 7 ngày; key=orderId |
 | `stock_reservation` | inventory DB | Chống xử lý trùng; lưu fingerprint; trạng thái cuối `COMMITTED`/`RELEASED` | PK `order_id`; unique `message_id`; DB là authority |
-| `inbox` (order) | order DB | Chống xử lý trùng `order.payment_result.reply` | PK `(consumer, event_id)`; ghi cùng transaction CAS order |
+| `inbox` (order) | order DB | Chống xử lý trùng `payment_order.payment_result.reply.order` | PK `(consumer, event_id)`; ghi cùng transaction CAS order |
 | `payment_attempt.next_check_at` | worker DB | Backpressure + retry lịch | `UNKNOWN`: +30s; trạng thái khác: +1s; lỗi: `markForRetry` +5s |
 | `payment_attempt` batch | worker DB | Giới hạn việc mỗi vòng | `LIMIT 50`, `concatMap` tuần tự |
 | Worker consumer | Kafka | Xử lý song song 3 partition | `concurrency=3`; key=orderId giữ thứ tự trong từng order |
@@ -793,7 +793,7 @@ HOLD_PENDING -> HELD -> POST_PENDING -> SUCCEEDED
 | Lỗi | Ai phát hiện | Hành vi hiện tại | Kết quả |
 |---|---|---|---|
 | Order DB insert/outbox lỗi | order_service | transaction rollback | Client nhận lỗi, không có order/message |
-| Kafka down lúc relay `notification.order_placed.command` | outbox job | markForRetry, backoff 2^n cap 300s | Message nằm DB, gửi lại sau |
+| Kafka down lúc relay `order.order_placed.command.notification` | outbox job | markForRetry, backoff 2^n cap 300s | Message nằm DB, gửi lại sau |
 | Inventory hết hàng | inventory | reservation `REJECTED` | order `CANCELLED`, client nhận 200 |
 | Inventory HTTP lỗi/timeout | order_service | map sang `BAD_GATEWAY` | Client nhận 502; order đã commit và ở `PENDING` |
 | Inventory DB lỗi | inventory | transaction rollback | HTTP 500; order_service trả 502, order `PENDING` |
@@ -801,7 +801,7 @@ HOLD_PENDING -> HELD -> POST_PENDING -> SUCCEEDED
 | order_service crash sau RESERVED, trước LOCAL_TX #2 | — | stock đã giữ, order `PENDING` | Gap: retry cùng orderId an toàn nhờ idempotency kho |
 | payment_order intake lỗi | listener | rollback inbox + payment_order + outbox | Kafka redeliver |
 | Worker HOLD timeout | worker | HTTP 5s timeout → job `markForRetry` +5s | Attempt giữ `PENDING`/`HOLD_PENDING`, retry cùng operation key |
-| HOLD insufficient funds / partner fail | auth / partner | worker RELEASE rồi reply `FAILED` terminal | payment_order `FAILED` → `order.payment_result.reply` → order `CANCELLED` + inventory release |
+| HOLD insufficient funds / partner fail | auth / partner | worker RELEASE rồi reply `FAILED` terminal | payment_order `FAILED` → `payment_order.payment_result.reply.order` → order `CANCELLED` + inventory release |
 | Partner timeout / lỗi HTTP | worker | `markForRetry` +5s, state giữ nguyên | Poll gọi lại; partner idempotent theo `(operation, orderId)` |
 | Partner FAILED | worker | callback → `REVERSAL_PENDING` | Gọi transaction RELEASE → auth release |
 | POST lỗi | transaction | giữ `POST_PENDING`, trả lỗi | Worker retry cùng operation key |
@@ -820,7 +820,7 @@ HOLD_PENDING -> HELD -> POST_PENDING -> SUCCEEDED
 
 ## 10. Những chỗ flow hiện tại bị đứt / nợ kỹ thuật
 
-1. **Đã nối (2026-12-07):** order_service consume `order.payment_result.reply`, CAS `PAYMENT_PROCESSING -> CONFIRMED | CANCELLED`; inbox chống trùng theo `message_id`.
+1. **Đã nối (2026-12-07):** order_service consume `payment_order.payment_result.reply.order`, CAS `PAYMENT_PROCESSING -> CONFIRMED | CANCELLED`; inbox chống trùng theo `message_id`.
 2. **Đã nối (2026-12-07):** sau payment result, order_service gọi inventory `commit` khi `SUCCEEDED` hoặc `release` khi `FAILED`; cả hai endpoint idempotent.
 3. **Không có timeout/expiry cho order treo.** Không có job hủy order `PENDING`/`PAYMENT_PROCESSING` quá hạn, không release stock.
 4. **Inventory lỗi giữa chừng để lại order `PENDING` mồ côi.** LOCAL_TX #1 đã commit trước khi gọi kho; nếu HTTP fail, client nhận 502 nhưng order vẫn tồn tại.
@@ -832,7 +832,7 @@ HOLD_PENDING -> HELD -> POST_PENDING -> SUCCEEDED
 10. **Không có API đọc trạng thái order** (chỉ có `GET /{id}/payment`); client không biết order đã confirm/cancel.
 11. **`payment_order.findPendingPaymentOrders()` còn trong port nhưng không còn job dùng** — dead code sau khi bỏ polling.
 12. **Worker poll chưa an toàn multi-instance.** Comment yêu cầu 1 instance; query không `SKIP LOCKED`/lease.
-13. **`payment_order.create_payment.reply` là topic legacy không còn producer/consumer.** Vẫn khai báo trong `kafka_gitops/topics.local.yaml` để tương thích.
+13. **`payment_order.create_payment.reply.order` là topic legacy không còn producer/consumer.** Vẫn khai báo trong `kafka_gitops/topics.local.yaml` để tương thích.
 14. **Webhook partner không về** → attempt kẹt `AUTHORIZATION_PENDING`/`CAPTURE_PENDING`; chưa có timeout job đẩy sang `REVERSAL_PENDING`.
 15. **Settlement kho lỗi kéo dài chặn partition.** `OrderPaymentResultListener` retry vô hạn 1s tại chỗ, không có DLQ/job riêng hay cảnh báo.
 
@@ -844,7 +844,7 @@ HOLD_PENDING -> HELD -> POST_PENDING -> SUCCEEDED
 |---|---|
 | API entry | `order_service/.../adapter/inbound/rest/OrderController.java` |
 | Tạo order + gọi kho + outbox | `order_service/.../app/service/PlaceOrderApplicationService.java` |
-| Ghi outbox `notification.order_placed.command` | `order_service/.../adapter/outbound/messaging/OrderOutboxAdapter.java` |
+| Ghi outbox `order.order_placed.command.notification` | `order_service/.../adapter/outbound/messaging/OrderOutboxAdapter.java` |
 | Ghi outbox payment command | `order_service/.../adapter/outbound/messaging/PaymentCommandAdapter.java` |
 | Relay order outbox | `order_service/.../app/job/OrderOutboxPublishingJob.java` |
 | Order state + payment command | `order_service/.../app/service/OrderPaymentTrackingService.java` |

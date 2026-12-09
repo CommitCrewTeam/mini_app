@@ -36,3 +36,5 @@ databaseChangeLog:
                   defaultValueBoolean: true
                   constraints:
                     nullable: false
+  - include:
+      file: db/changelog/changes/002-shipping-tables.sql

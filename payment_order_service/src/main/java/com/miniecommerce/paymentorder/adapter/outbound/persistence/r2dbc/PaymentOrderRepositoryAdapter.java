@@ -31,7 +31,7 @@ public class PaymentOrderRepositoryAdapter implements PaymentOrderRepositoryPort
       PaymentOrderOutboxRepositoryPort outbox,
       PaymentOrderPersistenceMapper mapper,
       ObjectMapper objectMapper,
-      @Value("${app.kafka.topics.order-payment-result:order.payment_result.reply}")
+      @Value("${app.kafka.topics.order-payment-result:payment_order.payment_result.reply.order}")
           String orderPaymentResultTopic) {
     this.repository = repository;
     this.outbox = outbox;

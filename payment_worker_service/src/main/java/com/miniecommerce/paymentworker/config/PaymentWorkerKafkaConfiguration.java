@@ -12,14 +12,14 @@ public class PaymentWorkerKafkaConfiguration {
 
   @Bean
   public NewTopic workerCommandTopic(
-      @Value("${app.kafka.topics.worker-command:payment_worker.execute_order.command}")
+      @Value("${app.kafka.topics.worker-command:payment_order.execute_order.command.payment_worker}")
           String topic) {
     return TopicBuilder.name(topic).partitions(PARTITIONS).replicas(1).build();
   }
 
   @Bean
   public NewTopic workerReplyTopic(
-      @Value("${app.kafka.topics.worker-reply:payment_worker.execute_order.reply}") String topic) {
+      @Value("${app.kafka.topics.worker-reply:payment_worker.execute_order.reply.payment_order}") String topic) {
     return TopicBuilder.name(topic).partitions(PARTITIONS).replicas(1).build();
   }
 }

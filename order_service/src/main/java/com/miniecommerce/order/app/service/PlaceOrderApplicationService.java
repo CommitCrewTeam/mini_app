@@ -11,6 +11,7 @@ import com.miniecommerce.order.adapter.outbound.client.InventoryClient;
 import com.miniecommerce.order.adapter.outbound.client.dto.StockReservationResponse;
 import com.miniecommerce.order.app.command.CreateOrderCommand;
 import com.miniecommerce.order.app.port.inbound.CreateOrderUseCase;
+import com.miniecommerce.order.app.port.inbound.ExecuteOrderAfterCreationUseCase;
 import com.miniecommerce.order.app.port.outbound.messaging.PublishOrderEventPort;
 import com.miniecommerce.order.app.port.outbound.persistence.OrderPersistencePort;
 import com.miniecommerce.order.domain.MoneyValue;
@@ -27,7 +28,7 @@ import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
 @Service
-public class PlaceOrderApplicationService implements CreateOrderUseCase {
+public class PlaceOrderApplicationService implements CreateOrderUseCase, ExecuteOrderAfterCreationUseCase {
 
   private static final String RESERVED = "RESERVED";
   private static final String REJECTED = "REJECTED";
@@ -61,7 +62,7 @@ public class PlaceOrderApplicationService implements CreateOrderUseCase {
       next = {
         // Stock is reserved synchronously by inventory_service before the client gets a result.
         @FlowNext(step = "inventory.reserve", via = FlowTransport.HTTP),
-        @FlowNext(step = "notification.order_placed.command", via = FlowTransport.OUTBOX_KAFKA)
+        @FlowNext(step = "order.order_placed.command.notification", via = FlowTransport.OUTBOX_KAFKA)
       })
   public Mono<OrderAggregateRoot> placeOrder(CreateOrderCommand command) {
     if (command.customerId() == null || command.customerId() <= 0) {
@@ -129,6 +130,16 @@ public class PlaceOrderApplicationService implements CreateOrderUseCase {
         .onErrorResume(error -> paymentTracking.failOpenOrder(order.getId(), error.getMessage())
             .onErrorResume(saveError -> Mono.empty())
             .then(Mono.error(error)));
+  }
+
+  @Override
+  public Mono<OrderAggregateRoot> execute(Long orderId) {
+    if (orderId == null || orderId <= 0) {
+      return Mono.error(new AppException(ErrorCode.BAD_REQUEST, "orderId must be positive"));
+    }
+    return orderPersistence.findById(orderId)
+        .switchIfEmpty(Mono.error(new AppException(ErrorCode.NOT_FOUND, "Order not found")))
+        .flatMap(this::continuePlaceOrderAfterCreation);
   }
 
   private Mono<String> reserveStock(ReserveStockCommand command) {
