@@ -35,6 +35,9 @@ spring:
     change-log: classpath:db/changelog/db.changelog-master.yaml
 
 app:
+  partner:
+    url: ${PARTNER_URL:http://localhost:6016}
+    shipping-code: ${PARTNER_SHIPPING_CODE:GHN}
   kafka:
     topics:
       create-shipment-command: ${KAFKA_TOPIC_CREATE_SHIPMENT_COMMAND:order.create_shipment.command.shipping}

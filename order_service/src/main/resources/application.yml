@@ -90,3 +90,5 @@ app:
       order-placed: ${KAFKA_TOPIC_ORDER_PLACED:order.order_placed.command.notification}
       create-payment-command: ${KAFKA_TOPIC_CREATE_PAYMENT_COMMAND:order.create_payment.command.payment_order}
       order-payment-result: ${KAFKA_TOPIC_ORDER_PAYMENT_RESULT:payment_order.payment_result.reply.order}
+      create-shipment-command: ${KAFKA_TOPIC_CREATE_SHIPMENT_COMMAND:order.create_shipment.command.shipping}
+      shipment-result: ${KAFKA_TOPIC_SHIPMENT_RESULT:shipping.shipment_result.reply.order}
