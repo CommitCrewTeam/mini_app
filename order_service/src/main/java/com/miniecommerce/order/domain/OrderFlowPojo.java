@@ -1,5 +1,9 @@
 package com.miniecommerce.order.domain;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonAlias;
+
+import com.miniecommerce.common.domain.SagaStepFail;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
@@ -11,8 +15,15 @@ public final class OrderFlowPojo {
 
     /** Stable messageId across retries; orderId is the business idempotency key. */
     public record ReserveStockCommand(
+            String messageId, Long orderId, int schemaVersion, List<Item> items,
+    @JsonProperty("saga_step_fail") @JsonAlias("sagaStepFail") List<SagaStepFail> sagaStepFail) {
+  public ReserveStockCommand { sagaStepFail = SagaStepFail.normalize(sagaStepFail); }
+  public ReserveStockCommand(
             String messageId, Long orderId, int schemaVersion, List<Item> items) {
-        public record Item(Long productId, int quantity) { }
+    this(messageId, orderId, schemaVersion, items, List.of());
+  }
+
+        public record Item(Long phoneId, int quantity) { }
     }
 
     /** Stable order reference is the idempotency key at every hop; amounts are minor units. */
@@ -20,7 +31,17 @@ public final class OrderFlowPojo {
             @NotNull Long orderId,
             @NotNull Long sourceAccountId,
             @Positive long amount,
-            @Pattern(regexp = "[A-Z]{3}") @NotNull String currency) { }
+            @Pattern(regexp = "[A-Z]{3}") @NotNull String currency,
+    @JsonProperty("saga_step_fail") @JsonAlias("sagaStepFail") List<SagaStepFail> sagaStepFail) {
+  public PaymentCommand { sagaStepFail = SagaStepFail.normalize(sagaStepFail); }
+  public PaymentCommand(
+            Long orderId,
+            Long sourceAccountId,
+            long amount,
+            String currency) {
+    this(orderId, sourceAccountId, amount, currency, List.of());
+  }
+ }
 
     public enum PaymentStatus {
         PENDING, HOLD_PENDING, HELD, PAYMENT_PENDING, PROCESSING, SENT, UNKNOWN,

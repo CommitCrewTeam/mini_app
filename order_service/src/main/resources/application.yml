@@ -55,11 +55,17 @@ spring:
     url: ${R2DBC_URL:r2dbc:postgresql://localhost:5432/order_service}
     username: ${DB_USER:ecommerce_user}
     password: ${DB_PASSWORD:ecommerce_password}
+  jpa:
+    # Schema is owned by Liquibase; JPA is only the blocking write side for batch jobs.
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
   liquibase:
     url: ${JDBC_URL:jdbc:postgresql://localhost:5432/order_service}
     user: ${DB_USER:ecommerce_user}
     password: ${DB_PASSWORD:ecommerce_password}
     change-log: classpath:db/changelog/db.changelog-master.yaml
+    clear-checksums: true
 
 security:
   jwt:

@@ -24,9 +24,9 @@ public interface PaymentAttemptReactiveRepository
   @Query(
       """
       INSERT INTO payment_attempt
-          (id, source_account, amount, currency, status)
+          (id, source_account, amount, currency, status, saga_step_fail)
       VALUES
-          (:id, :source, :amount, :currency, :status)
+          (:id, :source, :amount, :currency, :status, :sagaStepFail)
       ON CONFLICT (id) DO NOTHING
       """)
   Mono<Void> insertIfAbsent(
@@ -34,7 +34,8 @@ public interface PaymentAttemptReactiveRepository
       @Param("source") Long source,
       @Param("amount") long amount,
       @Param("currency") String currency,
-      @Param("status") String status);
+      @Param("status") String status,
+      @Param("sagaStepFail") String[] sagaStepFail);
 
   Mono<PaymentAttemptEntity> findById(String id);
 

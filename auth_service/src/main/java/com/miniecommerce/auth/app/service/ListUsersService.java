@@ -6,7 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.miniecommerce.auth.app.port.inbound.ListUsersUseCase;
-import com.miniecommerce.auth.app.port.outbound.AuthRepositoryPort;
+import com.miniecommerce.auth.app.port.outbound.persistence.AuthRepositoryPort;
 import com.miniecommerce.auth.app.result.AuthUserResult;
 
 import lombok.RequiredArgsConstructor;

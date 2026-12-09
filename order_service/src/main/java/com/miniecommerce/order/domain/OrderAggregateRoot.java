@@ -1,5 +1,6 @@
 package com.miniecommerce.order.domain;
 
+import com.miniecommerce.common.domain.SagaStepFail;
 import com.miniecommerce.common.exception.AppException;
 import com.miniecommerce.common.exception.ErrorCode;
 
@@ -11,6 +12,8 @@ import java.util.List;
 public final class OrderAggregateRoot {
 
     private final Long id;
+    private final List<SagaStepFail> sagaStepFail;
+    private final String error;
     private final Long customerId;
     private final List<OrderItem> items;
     private final MoneyValue shippingFee;
@@ -19,8 +22,11 @@ public final class OrderAggregateRoot {
     private Instant updatedAt;
 
     private OrderAggregateRoot(Long id, Long customerId, MoneyValue shippingFee, OrderStatus status,
-                               List<OrderItem> items, Instant createdAt, Instant updatedAt) {
+                               List<OrderItem> items, Instant createdAt, Instant updatedAt,
+                               List<SagaStepFail> sagaStepFail, String error) {
         this.id = id;
+        this.sagaStepFail = SagaStepFail.normalize(sagaStepFail);
+        this.error = error;
         this.customerId = customerId;
         this.shippingFee = shippingFee;
         this.status = status;
@@ -30,6 +36,10 @@ public final class OrderAggregateRoot {
     }
 
     public static OrderAggregateRoot create(Long customerId, MoneyValue shippingFee) {
+        return create(customerId, shippingFee, List.of());
+    }
+
+    public static OrderAggregateRoot create(Long customerId, MoneyValue shippingFee, List<SagaStepFail> sagaStepFail) {
         if (customerId == null || customerId <= 0) {
             throw new AppException(ErrorCode.BAD_REQUEST, "customerId must be positive");
         }
@@ -38,13 +48,15 @@ public final class OrderAggregateRoot {
         }
         Instant now = Instant.now();
         return new OrderAggregateRoot(null, customerId, shippingFee,
-                OrderStatus.PENDING, new ArrayList<>(), now, now);
+                OrderStatus.PENDING, new ArrayList<>(), now, now, sagaStepFail, null);
     }
 
     public static OrderAggregateRoot rehydrate(Long id, Long customerId, MoneyValue shippingFee,
                                                OrderStatus status, List<OrderItem> items,
-                                               Instant createdAt, Instant updatedAt) {
-        return new OrderAggregateRoot(id, customerId, shippingFee, status, new ArrayList<>(items), createdAt, updatedAt);
+                                               Instant createdAt, Instant updatedAt,
+                                               List<SagaStepFail> sagaStepFail, String error) {
+        return new OrderAggregateRoot(id, customerId, shippingFee, status, new ArrayList<>(items),
+                createdAt, updatedAt, sagaStepFail, error);
     }
 
     public void addItem(String productId, int quantity, MoneyValue unitPrice) {
@@ -121,6 +133,10 @@ public final class OrderAggregateRoot {
     public List<OrderItem> getItems() {
         return Collections.unmodifiableList(new ArrayList<>(items));
     }
+
+    public List<SagaStepFail> getSagaStepFail() { return sagaStepFail; }
+
+    public String getError() { return error; }
 
     public Long getId() {
         return id;

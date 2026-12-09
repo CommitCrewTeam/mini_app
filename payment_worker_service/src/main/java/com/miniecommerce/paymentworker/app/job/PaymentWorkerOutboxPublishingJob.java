@@ -1,6 +1,8 @@
 package com.miniecommerce.paymentworker.app.job;
 
 import java.nio.charset.StandardCharsets;
+import com.miniecommerce.common.domain.SagaStepFail;
+import com.miniecommerce.common.saga.SagaFailInjection;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.springframework.kafka.core.KafkaTemplate;
 import com.miniecommerce.paymentworker.app.port.outbound.persistence.PaymentWorkerOutboxRepositoryPort;
@@ -13,6 +15,9 @@ import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
 @Component
+@SagaFailInjection(step = SagaStepFail.PAYMENT,
+    topic = "${app.kafka.topics.worker-reply:payment_worker.execute_order.reply}",
+    eventType = "PaymentStatusChanged")
 public class PaymentWorkerOutboxPublishingJob {
   private final PaymentWorkerOutboxRepositoryPort outbox;
   private final KafkaTemplate<String, String> kafka;

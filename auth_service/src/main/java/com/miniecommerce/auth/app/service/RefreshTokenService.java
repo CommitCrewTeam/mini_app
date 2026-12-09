@@ -7,7 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.miniecommerce.auth.app.command.RefreshTokenCommand;
 import com.miniecommerce.auth.app.port.inbound.RefreshTokenUseCase;
-import com.miniecommerce.auth.app.port.outbound.AuthRepositoryPort;
+import com.miniecommerce.auth.app.port.outbound.persistence.AuthRepositoryPort;
 import com.miniecommerce.auth.app.port.outbound.RefreshTokenGeneratorPort;
 import com.miniecommerce.auth.app.port.outbound.RefreshTokenRepositoryPort;
 import com.miniecommerce.auth.app.port.outbound.TokenIssuerPort;

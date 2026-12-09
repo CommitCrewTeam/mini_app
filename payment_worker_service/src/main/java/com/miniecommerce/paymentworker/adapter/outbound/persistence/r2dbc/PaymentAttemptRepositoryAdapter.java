@@ -1,5 +1,6 @@
 package com.miniecommerce.paymentworker.adapter.outbound.persistence.r2dbc;
 
+import com.miniecommerce.common.domain.SagaStepFail;
 import com.miniecommerce.paymentworker.domain.PaymentWorkerPojo.PaymentCommand;
 import com.miniecommerce.paymentworker.domain.PaymentWorkerPojo.PaymentStatus;
 import com.miniecommerce.paymentworker.adapter.outbound.persistence.r2dbc.mapper.PaymentAttemptPersistenceMapper;
@@ -37,7 +38,7 @@ public class PaymentAttemptRepositoryAdapter implements PaymentAttemptRepository
             command.sourceAccount(),
             command.amount(),
             command.currency(),
-            initial.name())
+            initial.name(), SagaStepFail.toNames(command.sagaStepFail()))
         .then(findByOrderId(command.orderId()))
         .flatMap(row -> samePayload(row, command));
   }

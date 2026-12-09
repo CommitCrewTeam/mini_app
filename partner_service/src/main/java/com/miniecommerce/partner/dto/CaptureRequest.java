@@ -1,5 +1,9 @@
 package com.miniecommerce.partner.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonAlias;
+import java.util.List;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
@@ -15,4 +19,15 @@ public record CaptureRequest(
     @Positive long amount,
     @Pattern(regexp = "[A-Z]{3}") @NotBlank String currency,
     @NotBlank String callbackUrl,
-    boolean fail) {}
+    boolean fail,
+    @JsonProperty("saga_step_fail") @JsonAlias("sagaStepFail") List<String> sagaStepFail) {
+  public CaptureRequest { sagaStepFail = sagaStepFail == null ? List.of() : List.copyOf(sagaStepFail); }
+  public CaptureRequest(
+    String orderId,
+    long amount,
+    String currency,
+    String callbackUrl,
+    boolean fail) {
+    this(orderId, amount, currency, callbackUrl, fail, List.of());
+  }
+}

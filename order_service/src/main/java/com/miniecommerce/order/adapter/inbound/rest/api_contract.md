@@ -33,7 +33,8 @@ All responses are wrapped in the shared `ApiResponse<T>` (from the `common` modu
 
 ## POST /api/v1/orders
 
-Place an order. `OrderRestMapper` translates the request into a plain
+Place an order. The optional `Idempotency-Key` header goes into `CreateOrderCommand`.
+`OrderRestMapper` translates the request into a plain
 `CreateOrderCommand` (no business logic); `PlaceOrderApplicationService` builds the
 `OrderAggregateRoot` (via `Order.create(customerId, shippingFee)` then
 `addItem(...)` for each line), validates it, persists it, and publishes the event.
@@ -41,6 +42,7 @@ Place an order. `OrderRestMapper` translates the request into a plain
 ```bash
 curl -s -w "\nHTTP %{http_code}\n" -X POST http://localhost:6005/api/v1/orders \
   -H "Content-Type: application/json" \
+  -H "Idempotency-Key: cart-7f1c-001" \
   -d '{
     "customerId": 1,
     "shippingFee": 20000,
@@ -49,6 +51,17 @@ curl -s -w "\nHTTP %{http_code}\n" -X POST http://localhost:6005/api/v1/orders \
     ]
   }'
 ```
+
+### Header `Idempotency-Key` (optional)
+
+The client picks the key and reuses it for every retry of the same order. Rules:
+
+- Max 64 characters, trimmed. An empty header counts as no key.
+- One order per key (`orders.idempotency_key`, unique partial index).
+- A replay with the same key returns the order the first request created (`200 OK`) and does not
+  reserve stock or publish events a second time. The background saga of the first request goes on.
+- The same key with a different order body is `409 CONFLICT`.
+- Orders created by batch import and other internal paths have no key (`NULL`).
 
 Request body (`OrderRequest`):
 
@@ -324,12 +337,15 @@ Base path: `/api/v1/orders/imports`.
 | GET | `/api/v1/orders/imports?page=0&size=20` | — | 200, paged imports |
 | GET | `/api/v1/orders/imports/{importId}?page=0&size=20` | — | 200, header + draft rows |
 | POST | `/api/v1/orders/imports/{importId}/approve` | — | 202, `data = importId` |
+| POST | `/api/v1/orders/imports/{importId}/execute` | — | 202, `data = { importId, pendingOrders }` |
 
 CSV header and columns:
 
 ```csv
-accountId,productId,quantity,unitPrice,shippingFee
-6f2a8e9d-1e3a-4b2c-9d8f-0a1b2c3d4e5f,1,2,1000,20000
+accountId,productId,quantity,unitPrice,shippingFee,saga_step_fail
+3,1,2,1000,20000,PAYMENT
+3,1,1,1000,20000,PAYMENT|SHIPPING
+3,1,1,1000,20000,
 ```
 
 - One row is one single-item order. `accountId` must be a positive numeric auth account ID.
@@ -342,7 +358,35 @@ accountId,productId,quantity,unitPrice,shippingFee
   transaction commits, the approval worker reserves stock synchronously per order: `RESERVED`
   moves the order to `PAYMENT_PROCESSING` and appends a payment command; `REJECTED` cancels it;
   an inventory error leaves it `PENDING` for a later retry.
+- Execute is the manual retry for the gap above. It accepts only an import in
+  `APPROVE_SUCCEEDED` or `APPROVE_FAILED`, loads the `PENDING` orders where
+  `orders.batch_id = importId`, and re-runs the post-commit `place_order` work
+  (`inventory.reserve`, then payment command or cancellation) in the background. The response
+  returns the number of orders accepted for the run; orders that fail stay `PENDING` and can be
+  executed again. A second execute for the same import while a run is active returns `409`.
 - Import states: `UPLOAD_IN_PROGRESS`, `UPLOAD_FAILED`, `PENDING`,
   `APPROVE_IN_PROGRESS`, `APPROVE_SUCCEEDED`, `APPROVE_FAILED`.
 - Draft states: `PENDING`, `APPROVED`, `FAILED`.
 
+
+### Optional saga failure metadata
+
+`POST /api/v1/orders` accepts `"saga_step_fail": ["PAYMENT", "SHIPPING"]`.
+The field is also returned on orders and batch drafts. Missing/null means `[]`.
+Only `PAYMENT` and `SHIPPING` are allowed; duplicate values are removed and order is normalized.
+
+The optional sixth CSV column is `saga_step_fail`. Use `PAYMENT`, `SHIPPING`,
+`PAYMENT|SHIPPING`, or a blank cell. Quoted `"PAYMENT,SHIPPING"` is also accepted.
+Existing five-column CSV files remain supported. Invalid step names fail the upload.
+
+`orders.saga_step_fail` and `order_batch_draft.saga_step_fail` use PostgreSQL `text[]`,
+NOT NULL with an empty-array default. Approval copies the draft values to the order.
+The same JSON field accompanies stock reservation commands, order-placed events,
+payment commands, worker status events, final order payment results, transaction/auth
+balance commands, and partner requests/callbacks. Payment-order, worker and transaction
+persist it so reads/retries retain the values.
+
+These values are metadata only: they do not yet trigger payment/shipping failures or
+add a shipping saga. The existing payment-result stock compensation is unchanged.
+Schema changes are in the original changelogs per repository convention; an already
+initialized development database needs a schema reset before running this version.

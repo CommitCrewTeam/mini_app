@@ -1,5 +1,7 @@
 package com.miniecommerce.order.app.service;
 
+import com.miniecommerce.common.domain.SagaStepFail;
+
 import com.miniecommerce.common.anotation.flow.FlowNext;
 import com.miniecommerce.common.anotation.flow.FlowStep;
 import com.miniecommerce.common.anotation.flow.FlowTransport;
@@ -22,6 +24,9 @@ import reactor.core.publisher.Mono;
 @Service
 public class OrderPaymentTrackingService {
   private static final Duration INVENTORY_TIMEOUT = Duration.ofSeconds(5);
+  private static final int ERROR_LIMIT = 1000;
+  private static final List<OrderStatus> OPEN_STATUSES =
+      List.of(OrderStatus.PENDING, OrderStatus.AWAITING_PAYMENT, OrderStatus.PAYMENT_PROCESSING);
 
   private final OrderPersistencePort orders;
   private final PaymentOrderClient paymentOrderClient;
@@ -64,7 +69,7 @@ public class OrderPaymentTrackingService {
                                     order.getId(),
                                     order.getCustomerId(),
                                     order.totalAmount().getAmount(),
-                                    "VND"))
+                                    "VND", order.getSagaStepFail()))
                                 .then(updateOrderPaymentStatus(orderId))))
         .then()
         .as(transactions::transactional);
@@ -74,9 +79,20 @@ public class OrderPaymentTrackingService {
   public Mono<Void> cancelOrderAfterStockRejection(Long orderId) {
     return orders.findById(orderId)
         .switchIfEmpty(Mono.error(new IllegalArgumentException("Order not found: " + orderId)))
-        .flatMap(order -> orders.updateStatusIfIn(orderId, OrderStatus.CANCELLED, List.of(OrderStatus.PENDING)))
+        .flatMap(order -> orders.updateStatusAndErrorIfIn(
+            orderId, OrderStatus.CANCELLED, "Stock reservation rejected", List.of(OrderStatus.PENDING)))
         .then()
         .as(transactions::transactional);
+  }
+
+  /**
+   * Closes an order that is still in progress when a saga step fails before a terminal status.
+   * Inventory reserve and payment-command failures use this. The original error is rethrown by
+   * the caller after the row is updated.
+   */
+  public Mono<Void> failOpenOrder(Long orderId, String error) {
+    return orders.updateStatusAndErrorIfIn(orderId, OrderStatus.CANCELLED, limit(error), OPEN_STATUSES)
+        .then();
   }
 
   private Mono<Void> updateOrderPaymentStatus(Long orderId) {
@@ -97,12 +113,12 @@ public class OrderPaymentTrackingService {
       next = @FlowNext(step = "order.settle_stock", via = FlowTransport.LOCAL))
   public Mono<Void> applyPaymentResult(OrderPaymentResult result) {
     OrderStatus next = result.paid() ? OrderStatus.CONFIRMED : OrderStatus.CANCELLED;
+    List<OrderStatus> from = List.of(OrderStatus.PAYMENT_PROCESSING, OrderStatus.AWAITING_PAYMENT);
     // AWAITING_PAYMENT is accepted for orders created before this listener existed.
-    return orders.updateStatusIfIn(
-            result.orderId(),
-            next,
-            List.of(OrderStatus.PAYMENT_PROCESSING, OrderStatus.AWAITING_PAYMENT))
-        .then();
+    if (result.paid()) {
+      return orders.updateStatusIfIn(result.orderId(), next, from).then();
+    }
+    return orders.updateStatusAndErrorIfIn(result.orderId(), next, paymentFailure(result), from).then();
   }
 
   /**
@@ -132,7 +148,26 @@ public class OrderPaymentTrackingService {
         .subscribeOn(Schedulers.boundedElastic())
         .timeout(INVENTORY_TIMEOUT)
         .flatMap(response -> checkSettlement(orderId, paid, response))
+        .then(paid ? orders.clearError(orderId).then() : Mono.empty())
+        .onErrorResume(error -> orders.updateError(orderId, limit(error.getMessage()))
+            .onErrorResume(saveError -> Mono.empty())
+            .then(Mono.error(error)))
         .then();
+  }
+
+  private static String paymentFailure(OrderPaymentResult result) {
+    String state = result.sagaState();
+    if (state == null || state.isBlank()) {
+      return "Payment failed";
+    }
+    return limit("Payment failed: " + state);
+  }
+
+  private static String limit(String error) {
+    if (error == null || error.isBlank()) {
+      return "Saga step failed";
+    }
+    return error.length() <= ERROR_LIMIT ? error : error.substring(0, ERROR_LIMIT);
   }
 
   private Mono<Void> checkSettlement(

@@ -1,4 +1,6 @@
 package com.miniecommerce.order.adapter.outbound.persistence.r2dbc.mapper;
+
+import com.miniecommerce.common.domain.SagaStepFail;
 import com.miniecommerce.order.adapter.outbound.persistence.r2dbc.entity.*;
 import com.miniecommerce.order.domain.*;
 import com.miniecommerce.order.domain.enums.*;
@@ -12,7 +14,7 @@ public interface OrderBatchPersistenceMapper {
   default OrderBatchDraft toDomain(OrderBatchDraftEntity row) {
     return new OrderBatchDraft(row.id(), row.batchId(), row.rowNumber(), row.accountId(), row.productId(),
         row.quantity(), row.unitPrice(), row.shippingFee(), row.orderId(),
-        OrderBatchDraftStatus.valueOf(row.status()), normalizeError(row.error()), row.createdAt(), row.updatedAt());
+        OrderBatchDraftStatus.valueOf(row.status()), normalizeError(row.error()), row.createdAt(), row.updatedAt(), SagaStepFail.fromNames(row.sagaStepFail()));
   }
   default String normalizeError(String error) {
     return error == null || error.isBlank() ? null : error;

@@ -33,7 +33,7 @@ public record PaymentTransactionRecord(
         settlementAccount,
         command.amount(),
         command.currency(),
-        1);
+        1, command.sagaStepFail());
   }
 
   public PaymentView toPaymentView() {

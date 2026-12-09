@@ -1,6 +1,7 @@
 package com.miniecommerce.paymentorder.adapter.inbound.messaging;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.miniecommerce.common.saga.KafkaReplyMessages;
 import com.miniecommerce.paymentorder.app.port.outbound.persistence.PaymentOrderRepositoryPort;
 import com.miniecommerce.paymentorder.domain.event.PaymentStatusChanged;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -19,7 +20,7 @@ public class PaymentWorkerReplyListener {
   @KafkaListener(topics = "${app.kafka.topics.worker-reply:payment_worker.execute_order.reply}",
       groupId = "${spring.kafka.consumer.group-id}")
   public void handle(String payload) throws Exception {
-    PaymentStatusChanged reply = mapper.readValue(payload, PaymentStatusChanged.class);
+    PaymentStatusChanged reply = KafkaReplyMessages.readValue(mapper, payload, PaymentStatusChanged.class);
     if (reply.paymentOrderId() == null || reply.sagaVersion() < 1
         || reply.sagaState() == null || reply.sagaState().isBlank()
         || reply.status() == null || !java.util.Set.of("PROCESSING", "UNKNOWN", "SUCCEEDED", "FAILED").contains(reply.status())) {

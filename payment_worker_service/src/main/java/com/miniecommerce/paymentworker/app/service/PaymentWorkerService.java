@@ -1,6 +1,8 @@
 package com.miniecommerce.paymentworker.app.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.miniecommerce.common.domain.SagaStepFail;
+import com.miniecommerce.common.saga.SagaFaults;
 import com.miniecommerce.paymentworker.app.port.outbound.client.PaymentPartnerPort;
 import com.miniecommerce.paymentworker.app.port.outbound.client.PaymentTransactionPort;
 import com.miniecommerce.paymentworker.app.port.outbound.persistence.PaymentAttemptRepositoryPort;
@@ -65,6 +67,12 @@ public class PaymentWorkerService implements PaymentWorkerUseCase {
 
   @FlowStep(flow = "place_order", id = "payment_worker.process")
   public Mono<Void> processNextPaymentStep(PaymentAttemptRecord attempt) {
+    // Fail before the first external money operation. The outbox injection decides whether
+    // to deliver this FAILED reply (MESSAGE_ERROR) or withhold it (TIMEOUT).
+    if (attempt.status() == PaymentStatus.PENDING
+        && SagaFaults.matches(attempt.command().sagaStepFail(), SagaStepFail.PAYMENT)) {
+      return transition(attempt, PaymentStatus.FAILED, null, null);
+    }
     String id = attempt.command().orderId();
     return switch (attempt.status()) {
       case PENDING, HOLD_PENDING ->
@@ -169,7 +177,7 @@ public class PaymentWorkerService implements PaymentWorkerUseCase {
     return repository.transition(id, attempt.status(), attempt.version(), next, hold, ledger)
         .flatMap(changed -> !changed ? Mono.just(false)
             : Mono.fromCallable(() -> mapper.writeValueAsString(new PaymentStatusChanged(id, version,
-                next.name(), replyStatus(next), hold, ledger)))
+                next.name(), replyStatus(next), hold, ledger, attempt.command().sagaStepFail())))
                 .flatMap(payload -> outbox.append(UUID.randomUUID().toString(), id, replyTopic,
                     "PaymentStatusChanged", payload, version)).thenReturn(true))
         .as(tx::transactional)

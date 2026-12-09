@@ -20,10 +20,10 @@ public interface PaymentOrderReactiveRepository extends Repository<PaymentOrderE
 
   @Modifying
   @Query("""
-      INSERT INTO payment_order (id,source_account_id,amount,currency,status)
-      VALUES (:id,:source,:amount,:currency,:status) ON CONFLICT (id) DO NOTHING
+      INSERT INTO payment_order (id,source_account_id,amount,currency,status,saga_step_fail)
+      VALUES (:id,:source,:amount,:currency,:status,:sagaStepFail) ON CONFLICT (id) DO NOTHING
       """)
-  Mono<Void> createIfAbsent(Long id, Long source, long amount, String currency, String status);
+  Mono<Void> createIfAbsent(Long id, Long source, long amount, String currency, String status, String[] sagaStepFail);
   Mono<PaymentOrderEntity> findById(Long id);
 
   @Query("""

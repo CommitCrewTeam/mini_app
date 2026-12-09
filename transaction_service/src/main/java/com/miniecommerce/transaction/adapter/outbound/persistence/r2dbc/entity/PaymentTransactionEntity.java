@@ -12,4 +12,5 @@ public record PaymentTransactionEntity(
     String currency,
     String status,
     String holdId,
-    String ledgerTxnId) {}
+    String ledgerTxnId,
+    String[] sagaStepFail) {}

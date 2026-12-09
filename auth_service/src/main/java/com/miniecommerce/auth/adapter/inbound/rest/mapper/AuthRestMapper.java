@@ -1,39 +1,36 @@
 package com.miniecommerce.auth.adapter.inbound.rest.mapper;
 
-import org.springframework.stereotype.Component;
-
-import com.miniecommerce.auth.adapter.inbound.rest.dto.*;
+import com.miniecommerce.auth.adapter.inbound.rest.dto.LoginRequest;
+import com.miniecommerce.auth.adapter.inbound.rest.dto.LoginResponse;
+import com.miniecommerce.auth.adapter.inbound.rest.dto.RefreshTokenRequest;
+import com.miniecommerce.auth.adapter.inbound.rest.dto.RegisterRequest;
+import com.miniecommerce.auth.adapter.inbound.rest.dto.RegisterResponse;
 import com.miniecommerce.auth.app.command.LoginCommand;
 import com.miniecommerce.auth.app.command.RefreshTokenCommand;
 import com.miniecommerce.auth.app.command.RegisterCommand;
 import com.miniecommerce.auth.app.result.LoginResult;
 import com.miniecommerce.auth.domain.Auth;
+import org.mapstruct.InjectionStrategy;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
-@Component
-public class AuthRestMapper {
+@Mapper(componentModel = "spring", injectionStrategy = InjectionStrategy.CONSTRUCTOR)
+public interface AuthRestMapper {
 
-  public RegisterCommand toRegisterCommand(RegisterRequest request) {
-    return new RegisterCommand(request.username(), request.password());
-  }
+  @Mapping(target = "rawPassword", source = "password")
+  RegisterCommand toRegisterCommand(RegisterRequest request);
 
-  public RegisterResponse toRegisterResponse(Auth auth) {
-    return new RegisterResponse(auth.id(), auth.username(), auth.active());
-  }
+  RegisterResponse toRegisterResponse(Auth auth);
 
-  public LoginCommand toLoginCommand(LoginRequest request) {
-    return new LoginCommand(request.username(), request.password());
-  }
+  @Mapping(target = "rawPassword", source = "password")
+  LoginCommand toLoginCommand(LoginRequest request);
 
-  public LoginResponse toLoginResponse(LoginResult result) {
-    return new LoginResponse(
-        result.accessToken(),
-        "Bearer",
-        result.auth().id(),
-        result.auth().username(),
-        result.refreshToken());
-  }
+  @Mapping(target = "accessToken", source = "accessToken")
+  @Mapping(target = "tokenType", constant = "Bearer")
+  @Mapping(target = "userId", source = "auth.id")
+  @Mapping(target = "username", source = "auth.username")
+  @Mapping(target = "refreshToken", source = "refreshToken")
+  LoginResponse toLoginResponse(LoginResult result);
 
-  public RefreshTokenCommand toRefreshTokenCommand(RefreshTokenRequest request) {
-    return new RefreshTokenCommand(request.refreshToken());
-  }
+  RefreshTokenCommand toRefreshTokenCommand(RefreshTokenRequest request);
 }

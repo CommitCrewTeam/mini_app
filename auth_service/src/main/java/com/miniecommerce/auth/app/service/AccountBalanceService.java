@@ -3,39 +3,36 @@ package com.miniecommerce.auth.app.service;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.miniecommerce.auth.adapter.outbound.persistence.AccountBalanceEntity;
-import com.miniecommerce.auth.adapter.outbound.persistence.AccountBalanceJpaRepository;
-import com.miniecommerce.auth.adapter.outbound.persistence.AccountInboxJpaRepository;
-import com.miniecommerce.auth.adapter.outbound.persistence.LedgerHoldEntity;
-import com.miniecommerce.auth.adapter.outbound.persistence.LedgerHoldJpaRepository;
-import com.miniecommerce.auth.adapter.outbound.persistence.LedgerOperationEntity;
-import com.miniecommerce.auth.adapter.outbound.persistence.LedgerOperationJpaRepository;
+import com.miniecommerce.auth.app.port.outbound.persistence.AccountBalancePort;
+import com.miniecommerce.auth.app.port.outbound.persistence.AccountInboxPort;
+import com.miniecommerce.auth.app.port.outbound.persistence.LedgerHoldPort;
+import com.miniecommerce.auth.app.port.outbound.persistence.LedgerOperationPort;
 import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountCommand;
 import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountReply;
+import com.miniecommerce.auth.domain.LedgerPojo.BalanceSnapshot;
+import com.miniecommerce.auth.domain.LedgerPojo.HoldSnapshot;
 import com.miniecommerce.common.anotation.flow.FlowStep;
 
 @Service
 public class AccountBalanceService {
-  private final AccountInboxJpaRepository accountInbox;
-  private final LedgerHoldJpaRepository ledgerHolds;
-  private final LedgerOperationJpaRepository ledgerOperations;
-  private final AccountBalanceJpaRepository accountBalances;
+  private final AccountInboxPort accountInbox;
+  private final LedgerHoldPort ledgerHolds;
+  private final LedgerOperationPort ledgerOperations;
+  private final AccountBalancePort accountBalances;
   private final AccountJournalService journal;
   private final ObjectMapper mapper;
 
   public AccountBalanceService(
-      AccountInboxJpaRepository accountInbox,
-      LedgerHoldJpaRepository ledgerHolds,
-      LedgerOperationJpaRepository ledgerOperations,
-      AccountBalanceJpaRepository accountBalances,
+      AccountInboxPort accountInbox,
+      LedgerHoldPort ledgerHolds,
+      LedgerOperationPort ledgerOperations,
+      AccountBalancePort accountBalances,
       ObjectMapper mapper,
       AccountJournalService journal) {
     this.accountInbox = accountInbox;
@@ -56,9 +53,7 @@ public class AccountBalanceService {
       if (fingerprints.isEmpty() || fingerprints.stream().anyMatch(value -> !value.equals(command.fingerprint()))) {
         throw new IllegalArgumentException("Account command idempotency conflict");
       }
-      String response = accountInbox.findByOperationKey(command.operationKey())
-          .map(inbox -> inbox.getResponse())
-          .orElse(null);
+      String response = accountInbox.findResponse(command.operationKey()).orElse(null);
       try {
         return mapper.readValue(response, AccountReply.class);
       } catch (JsonProcessingException error) {
@@ -71,7 +66,7 @@ public class AccountBalanceService {
           command.settlementAccount(), command.amount(), command.currency());
     }
 
-    LedgerHoldEntity hold = ledgerHolds.findByIdForUpdate(command.holdId()).orElse(null);
+    HoldSnapshot hold = ledgerHolds.findForUpdate(command.holdId()).orElse(null);
     if (hold == null) {
       return storeCommandResult(command, false, "HOLD_NOT_FOUND", null, null, null);
     }
@@ -79,32 +74,30 @@ public class AccountBalanceService {
       return storeCommandResult(command, false, "HOLD_PAYLOAD_CONFLICT", null, null, null);
     }
     String expected = "HOLD".equals(command.action()) ? "HOLD_PENDING" : "HELD";
-    if (!expected.equals(hold.getStatus())) {
+    if (!expected.equals(hold.status())) {
       return storeCommandResult(command, false, "HOLD_STATE_CONFLICT", null, null, null);
     }
 
     // Lock hold first, then both balances in account-ID order.
-    Map<Long, AccountBalanceEntity> balances = accountBalances
-        .findForUpdateByAccountIdIn(List.of(command.sourceAccount(), command.settlementAccount()))
-        .stream()
-        .collect(Collectors.toMap(AccountBalanceEntity::getAccountId, Function.identity()));
-    AccountBalanceEntity source = balances.get(command.sourceAccount());
-    AccountBalanceEntity settlement = balances.get(command.settlementAccount());
+    Map<Long, BalanceSnapshot> balances = accountBalances
+        .findForUpdateByAccountIdIn(List.of(command.sourceAccount(), command.settlementAccount()));
+    BalanceSnapshot source = balances.get(command.sourceAccount());
+    BalanceSnapshot settlement = balances.get(command.settlementAccount());
     boolean release = "RELEASE".equals(command.action());
     if (source == null
-        || !source.getCurrency().trim().equals(command.currency())
-        || (!release && (settlement == null || !settlement.getCurrency().trim().equals(command.currency())))) {
+        || !source.currency().trim().equals(command.currency())
+        || (!release && (settlement == null || !settlement.currency().trim().equals(command.currency())))) {
       return rejectBalanceCommand(command, "ACCOUNT_OR_CURRENCY_INVALID");
     }
-    if ("HOLD".equals(command.action()) && source.getBalance() - source.getHeldAmount() < command.amount()) {
+    if ("HOLD".equals(command.action()) && source.balance() - source.heldAmount() < command.amount()) {
       return rejectBalanceCommand(command, "INSUFFICIENT_FUNDS");
     }
-    if (!"HOLD".equals(command.action()) && source.getHeldAmount() < command.amount()) {
+    if (!"HOLD".equals(command.action()) && source.heldAmount() < command.amount()) {
       return rejectBalanceCommand(command, "HELD_BALANCE_MISMATCH");
     }
 
-    long sourceAfter = source.getBalance();
-    Long settlementAfter = settlement == null ? null : settlement.getBalance();
+    long sourceAfter = source.balance();
+    Long settlementAfter = settlement == null ? null : settlement.balance();
     UUID transactionId = null;
     String status;
     switch (command.action()) {
@@ -114,11 +107,11 @@ public class AccountBalanceService {
       }
       case "POST" -> {
         try {
-          settlementAfter = Math.addExact(settlement.getBalance(), command.amount());
+          settlementAfter = Math.addExact(settlement.balance(), command.amount());
         } catch (ArithmeticException overflow) {
           return rejectBalanceCommand(command, "BALANCE_OVERFLOW");
         }
-        sourceAfter = Math.subtractExact(source.getBalance(), command.amount());
+        sourceAfter = Math.subtractExact(source.balance(), command.amount());
         accountBalances.postDebit(command.sourceAccount(), sourceAfter, command.amount());
         accountBalances.credit(command.settlementAccount(), settlementAfter);
         transactionId = UUID.randomUUID();
@@ -146,13 +139,8 @@ public class AccountBalanceService {
   }
 
   private void recordBalanceOperation(AccountCommand command, boolean success) {
-    ledgerOperations.save(LedgerOperationEntity.builder()
-        .operationKey(command.operationKey())
-        .holdId(command.holdId())
-        .messageId(command.messageId())
-        .action(command.action())
-        .status(success ? "SUCCEEDED" : "REJECTED")
-        .build());
+    ledgerOperations.record(command.operationKey(), command.holdId(), command.messageId(), command.action(),
+        success ? "SUCCEEDED" : "REJECTED");
   }
 
   private AccountReply storeCommandResult(
@@ -173,11 +161,11 @@ public class AccountBalanceService {
     return reply;
   }
 
-  private boolean matches(LedgerHoldEntity hold, AccountCommand c) {
-    return hold.getReferenceId().equals(c.referenceId())
-        && hold.getAccountId().equals(c.sourceAccount())
-        && hold.getSettlementAccount().equals(c.settlementAccount())
-        && hold.getAmount() == c.amount()
-        && hold.getCurrency().equals(c.currency());
+  private boolean matches(HoldSnapshot hold, AccountCommand c) {
+    return hold.referenceId().equals(c.referenceId())
+        && hold.accountId().equals(c.sourceAccount())
+        && hold.settlementAccount().equals(c.settlementAccount())
+        && hold.amount() == c.amount()
+        && hold.currency().equals(c.currency());
   }
 }

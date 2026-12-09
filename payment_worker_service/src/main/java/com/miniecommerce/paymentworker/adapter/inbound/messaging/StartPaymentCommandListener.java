@@ -50,11 +50,29 @@ public class StartPaymentCommandListener {
     if (!violations.isEmpty()) {
       throw new ConstraintViolationException(violations);
     }
-    UUID eventId = UUID.fromString(new String(messageId, StandardCharsets.UTF_8));
+    UUID eventId = toEventId(new String(messageId, StandardCharsets.UTF_8));
     inbox
         .insertIfAbsent("payment-worker.start", eventId)
         .flatMap(inserted -> inserted ? payments.createPaymentAttempt(command).then() : Mono.empty())
         .as(tx::transactional)
         .block();
+  }
+
+  /**
+   * Normalizes the Kafka message_id header to a UUID for inbox dedupe.
+   *
+   * <p>Some producers send a UUID, others send a numeric outbox id (e.g. "16"). The inbox stores
+   * event_id as UUID, so non-UUID ids are converted deterministically to keep dedupe stable.
+   */
+  static UUID toEventId(String rawMessageId) {
+    String value = rawMessageId == null ? "" : rawMessageId.trim();
+    if (value.isEmpty()) {
+      throw new IllegalArgumentException("message_id header is required");
+    }
+    try {
+      return UUID.fromString(value);
+    } catch (IllegalArgumentException notUuid) {
+      return UUID.nameUUIDFromBytes(value.getBytes(StandardCharsets.UTF_8));
+    }
   }
 }
