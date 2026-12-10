@@ -99,13 +99,16 @@ public class SagaFaultAutoConfiguration {
 
     @Around("execution(* org.springframework.kafka.core.KafkaTemplate.send(org.apache.kafka.clients.producer.ProducerRecord)) && args(record)")
     public Object send(ProceedingJoinPoint invocation, ProducerRecord<?, ?> record) throws Throwable {
-      var header = record.headers().lastHeader("event_type");
-      if (!(record.value() instanceof String payload) || header == null || header.value() == null) {
+      if (!(record.value() instanceof String payload)) {
         return invocation.proceed();
       }
-      String eventType = new String(header.value(), StandardCharsets.UTF_8);
+      // The relay no longer attaches event_type; when present it only narrows matching.
+      var header = record.headers().lastHeader("event_type");
+      String headerEventType = header == null || header.value() == null
+          ? null : new String(header.value(), StandardCharsets.UTF_8);
       for (var rule : registry.rules()) {
-        if (!rule.topic().equals(record.topic()) || !rule.eventType().equals(eventType)
+        if (!rule.topic().equals(record.topic())
+            || (headerEventType != null && !rule.eventType().equals(headerEventType))
             || !SagaFaults.matchesPayload(payload, rule.step())) {
           continue;
         }

@@ -1,5 +1,7 @@
 package com.miniecommerce.paymentorder.adapter.outbound.persistence.r2dbc.entity;
 
+import com.miniecommerce.common.anotation.KeyTakeWay;
+import com.miniecommerce.common.anotation.KeyTakeWayType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -22,9 +24,17 @@ public class PaymentOrderEntity {
   private long amount;
   private String currency;
   private String status;
+  @KeyTakeWay(type = KeyTakeWayType.DOMAIN,
+      message = "Hold id from the transaction service; null until the hold exists.")
   private String holdId;
+  @KeyTakeWay(type = KeyTakeWayType.DOMAIN,
+      message = "Ledger posting id; null when the payment was reversed or failed.")
   private String ledgerTxnId;
-  private long sagaVersion;
-  private String sagaState;
+  @KeyTakeWay(type = KeyTakeWayType.CONCURRENCY,
+      message = "Last applied worker transition. Replies with a lower number update zero rows, so a stale or replayed reply cannot overwrite a newer state.")
+  private long paymentWorkerSagaVersion;
+  @KeyTakeWay(type = KeyTakeWayType.READABILITY,
+      message = "Worker saga step after the last applied transition. Stored for tracing only; the own status column drives the state machine.")
+  private String paymentWorkerSagaState;
   private String[] sagaStepFail;
 }

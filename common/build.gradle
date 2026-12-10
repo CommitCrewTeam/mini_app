@@ -15,7 +15,7 @@ dependencies {
     api platform('org.springframework.boot:spring-boot-dependencies:3.3.5')
     api 'org.springframework:spring-web'
     api 'org.springframework:spring-context'
-    compileOnly 'org.springframework.kafka:spring-kafka'
+    api 'org.springframework.kafka:spring-kafka'
     api 'org.springframework.data:spring-data-relational'
     api 'jakarta.validation:jakarta.validation-api'
     api 'org.springframework.security:spring-security-core'
@@ -30,6 +30,9 @@ dependencies {
     // AOP - @Aspect, @Around (dùng cho annotation-based distributed lock)
     api 'org.springframework.boot:spring-boot-starter-aop'
 
+    api 'org.mapstruct:mapstruct:1.6.3'
+    annotationProcessor 'org.mapstruct:mapstruct-processor:1.6.3'
+
     // Sources in this module use Lombok annotations (see aspect, redis).
     compileOnly 'org.projectlombok:lombok:1.18.34'
     annotationProcessor 'org.projectlombok:lombok:1.18.34'
@@ -37,6 +40,7 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.5'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.kafka:spring-kafka'
+    testImplementation 'io.projectreactor:reactor-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 

@@ -114,7 +114,7 @@ public class PlaceOrderApplicationService implements CreateOrderUseCase, Execute
         .flatMap(
             saved ->
                 publishOrderEventPort
-                    .publishOrderCreated(OrderPlacedEventMapper.toOrderPlacedEvent(saved))
+                    .publishOrderCreated(OrderPlacedMapper.toOrderPlaced(saved))
                     .thenReturn(saved))
         .as(transactions::transactional)
         .flatMap(this::continuePlaceOrderAfterCreation);

@@ -1,7 +1,9 @@
 package com.miniecommerce.paymentorder.adapter.outbound.persistence.r2dbc;
+import com.miniecommerce.common.messaging.outbox.OutboxMessage;
 import com.miniecommerce.paymentorder.adapter.outbound.persistence.r2dbc.mapper.PaymentOrderOutboxPersistenceMapper;
 import com.miniecommerce.paymentorder.app.port.outbound.persistence.PaymentOrderOutboxRepositoryPort;
-import com.miniecommerce.paymentorder.domain.OutboxMessage;
+import com.miniecommerce.paymentorder.domain.PaymentOrderOutboxMessage;
+import java.util.List;
 import org.springframework.stereotype.Repository;
 import reactor.core.publisher.Mono;
 @Repository
@@ -14,16 +16,18 @@ public class PaymentOrderOutboxRepositoryAdapter implements PaymentOrderOutboxRe
   }
   @org.springframework.transaction.annotation.Transactional(
       propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
-  public Mono<Void> append(Long orderId, String topic, String eventType, String payload) {
-    return repository.append(orderId, topic, eventType, payload);
+  public Mono<Void> append(PaymentOrderOutboxMessage message) {
+    return repository.append(message.orderId(), message.topic(), message.eventType(), message.payload());
   }
-  public Mono<OutboxMessage> lockNextPending() {
-    return repository.lockNextPending().map(mapper::toDomain);
+  public Mono<List<OutboxMessage>> claimPendingBatch(int batchSize) {
+    return repository.claimPendingBatch(batchSize)
+        .<OutboxMessage>map(mapper::toDomain)
+        .collectList();
   }
-  public Mono<Void> markForRetry(Long id, String error) {
-    return repository.markForRetry(id, error);
+  public Mono<Void> markForRetry(String id, String error) {
+    return repository.markForRetry(Long.valueOf(id), error);
   }
-  public Mono<Void> markPublished(Long id) {
-    return repository.markPublished(id);
+  public Mono<Void> markPublished(String id) {
+    return repository.markPublished(Long.valueOf(id));
   }
 }

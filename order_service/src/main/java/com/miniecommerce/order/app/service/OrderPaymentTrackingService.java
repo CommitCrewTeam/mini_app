@@ -15,7 +15,7 @@ import com.miniecommerce.order.app.port.outbound.messaging.PublishPaymentCommand
 import com.miniecommerce.order.app.port.outbound.messaging.PublishShipmentCommandPort;
 import com.miniecommerce.order.domain.OrderFlowPojo.ShipmentCommand;
 import com.miniecommerce.order.domain.OrderStatus;
-import com.miniecommerce.order.domain.event.OrderPaymentResult;
+import com.miniecommerce.order.domain.event.PaymentOrderResolved;
 import java.time.Duration;
 import reactor.core.scheduler.Schedulers;
 import java.util.List;
@@ -114,22 +114,26 @@ public class OrderPaymentTrackingService {
             via = FlowTransport.OUTBOX_KAFKA,
             when = "payment SUCCEEDED")
       })
-  public Mono<Void> applyPaymentResult(OrderPaymentResult result) {
+  public Mono<Void> applyPaymentResult(PaymentOrderResolved result) {
     List<OrderStatus> from = List.of(OrderStatus.PAYMENT_PROCESSING);
-    if (!result.paid()) {
-      return orders
-          .updateStatusAndErrorIfIn(result.orderId(), OrderStatus.CANCELLED, paymentFailure(result), from)
+    return switch (result.paymentOrderSagaState()) {
+      case PaymentOrderResolved.FAILED -> orders
+          .updatePaymentResultIfIn(result.orderId(), OrderStatus.CANCELLED, "Payment failed",
+              result.paymentOrderSagaState(), from)
           .then();
-    }
-    // The status guard also blocks a redelivered payment reply, so the shipment command is written
-    // once, in the same local transaction as the CONFIRMED status.
-    return orders.findById(result.orderId())
-        .switchIfEmpty(Mono.error(new IllegalArgumentException("Order not found: " + result.orderId())))
-        .flatMap(order -> orders.updateStatusIfIn(result.orderId(), OrderStatus.PAYMENT_PROCESSED, from)
-            .filter(updated -> updated > 0)
-            .flatMap(updated -> shipmentCommands.publish(
-                new ShipmentCommand(order.getId(), order.getCustomerId(), null, order.getSagaStepFail())))
-            .then());
+      case PaymentOrderResolved.SUCCEEDED ->
+          // The status guard also blocks a redelivered payment reply, so the shipment command is written
+          // once, in the same local transaction as the PAYMENT_PROCESSED status.
+          orders.findById(result.orderId())
+              .switchIfEmpty(Mono.error(new IllegalArgumentException("Order not found: " + result.orderId())))
+              .flatMap(order -> orders.updatePaymentResultIfIn(result.orderId(), OrderStatus.PAYMENT_PROCESSED,
+                      null, result.paymentOrderSagaState(), from)
+                  .filter(updated -> updated > 0)
+                  .flatMap(updated -> shipmentCommands.publish(
+                      new ShipmentCommand(order.getId(), order.getCustomerId(), null, order.getSagaStepFail())))
+                  .then());
+      default -> Mono.error(new IllegalArgumentException("Unknown payment result state: " + result.paymentOrderSagaState()));
+    };
   }
 
   /**
@@ -164,14 +168,6 @@ public class OrderPaymentTrackingService {
             .onErrorResume(saveError -> Mono.empty())
             .then(Mono.error(error)))
         .then();
-  }
-
-  private static String paymentFailure(OrderPaymentResult result) {
-    String state = result.sagaState();
-    if (state == null || state.isBlank()) {
-      return "Payment failed";
-    }
-    return limit("Payment failed: " + state);
   }
 
   private static String limit(String error) {

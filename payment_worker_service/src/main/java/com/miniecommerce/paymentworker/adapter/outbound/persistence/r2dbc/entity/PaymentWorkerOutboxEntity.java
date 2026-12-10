@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
 /** Outbox row waiting for the publishing job to send it to Kafka. */
@@ -18,9 +19,8 @@ import org.springframework.data.relational.core.mapping.Table;
 public class PaymentWorkerOutboxEntity {
 
   @Id private String id;
-  private String aggregateId;
-  private String aggregateType;
-  private String messageKey;
+  @Column("order_id")
+  private String orderId;
   private String eventType;
   private String topic;
   private String payload;

@@ -24,9 +24,6 @@ public class ShipmentService {
 
     @Transactional(readOnly = true)
     public List<ShipmentEntity> findByOrderId(Long orderId) {
-        // simple filter in memory if no query method; better add method, but keep simple
-        return shipmentJpaRepository.findAll().stream()
-                .filter(s -> s.orderId != null && s.orderId.equals(orderId))
-                .toList();
+        return shipmentJpaRepository.findAllByOrderIdOrderByIdAsc(orderId);
     }
 }

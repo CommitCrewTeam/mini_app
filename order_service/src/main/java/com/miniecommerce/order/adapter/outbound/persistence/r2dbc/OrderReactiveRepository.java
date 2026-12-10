@@ -27,10 +27,28 @@ public interface OrderReactiveRepository extends Repository<OrderEntity, Long> {
   Mono<OrderEntity> insert(OrderEntity order);
   @Modifying
   @Query("""
-      UPDATE orders SET status=:status,updated_at=CURRENT_TIMESTAMP
+      UPDATE orders SET status=:status, updated_at=CURRENT_TIMESTAMP
       WHERE id=:id AND status IN (:previousStatuses)
       """)
   Mono<Long> updateStatusIfIn(Long id, String status, List<String> previousStatuses);
+
+  @Modifying
+  @Query("""
+      UPDATE orders SET status=:status, error=:error,
+          payment_order_saga_state=:paymentOrderSagaState, updated_at=CURRENT_TIMESTAMP
+      WHERE id=:id AND status IN (:previousStatuses)
+      """)
+  Mono<Long> updatePaymentResultIfIn(Long id, String status, String error,
+      String paymentOrderSagaState, List<String> previousStatuses);
+
+  @Modifying
+  @Query("""
+      UPDATE orders SET status=:status, error=:error,
+          shipping_saga_state=:shippingSagaState, updated_at=CURRENT_TIMESTAMP
+      WHERE id=:id AND status IN (:previousStatuses)
+      """)
+  Mono<Long> updateShipmentResultIfIn(Long id, String status, String error,
+      String shippingSagaState, List<String> previousStatuses);
 
   @Modifying
   @Query("""

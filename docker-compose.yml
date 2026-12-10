@@ -26,6 +26,8 @@ services:
           transaction_service \
           payment_order_service \
           payment_worker_service \
+          deb_cred_service \
+          deb_cred_worker_service \
           shipping_service \
           pricing_service \
           notification_service \

@@ -2,22 +2,23 @@ package com.miniecommerce.paymentorder.adapter.outbound.persistence.r2dbc;
 import com.miniecommerce.paymentorder.adapter.outbound.persistence.r2dbc.entity.PaymentOrderOutboxEntity;
 import org.springframework.data.r2dbc.repository.*;
 import org.springframework.data.repository.Repository;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 public interface PaymentOrderOutboxReactiveRepository extends Repository<PaymentOrderOutboxEntity, Long> {
   @Modifying
   @Query("""
-      INSERT INTO payment_order_outbox (aggregate_id, aggregate_type, topic, message_key, event_type, payload)
-      VALUES (:orderId, 'PaymentOrder', :topic, CAST(:orderId AS varchar), :eventType, :payload)
-      ON CONFLICT (aggregate_id, event_type) DO NOTHING
+      INSERT INTO payment_order_outbox (order_id, topic, event_type, payload)
+      VALUES (:orderId, :topic, :eventType, :payload)
+      ON CONFLICT (order_id, event_type) DO NOTHING
       """)
   Mono<Void> append(Long orderId, String topic, String eventType, String payload);
 
   @Query("""
-      SELECT id, aggregate_id, aggregate_type, message_key, event_type, topic, payload FROM payment_order_outbox
+      SELECT id, order_id, event_type, topic, payload FROM payment_order_outbox
       WHERE status = 'PENDING' AND next_attempt_at <= CURRENT_TIMESTAMP
-      ORDER BY created_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
+      ORDER BY created_at, id LIMIT :limit FOR UPDATE SKIP LOCKED
       """)
-  Mono<PaymentOrderOutboxEntity> lockNextPending();
+  Flux<PaymentOrderOutboxEntity> claimPendingBatch(int limit);
 
   @Modifying
   @Query("""

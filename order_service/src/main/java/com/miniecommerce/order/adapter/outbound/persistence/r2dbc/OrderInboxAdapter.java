@@ -1,5 +1,6 @@
 package com.miniecommerce.order.adapter.outbound.persistence.r2dbc;
 
+import com.miniecommerce.common.messaging.inbox.InboxPort;
 import com.miniecommerce.order.app.port.outbound.persistence.OrderInboxPort;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -17,13 +18,7 @@ public class OrderInboxAdapter implements OrderInboxPort {
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public Mono<Boolean> insertIfAbsent(String consumer, Long eventId) {
-    if (consumer == null || consumer.isBlank() || consumer.length() > 100) {
-      return Mono.error(
-          new IllegalArgumentException("Inbox consumer must contain 1 to 100 characters"));
-    }
-    if (eventId == null) {
-      return Mono.error(new IllegalArgumentException("Inbox eventId is required"));
-    }
-    return repository.insertIfAbsent(consumer, eventId);
+    return InboxPort.validate(consumer, eventId)
+        .flatMap(id -> repository.insertIfAbsent(consumer, id));
   }
 }

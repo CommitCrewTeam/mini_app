@@ -2,11 +2,13 @@ package com.miniecommerce.paymentworker.app.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.miniecommerce.common.domain.SagaStepFail;
+import com.miniecommerce.paymentworker.domain.PaymentWorkerSagaState;
 import com.miniecommerce.common.saga.SagaFaults;
 import com.miniecommerce.paymentworker.app.port.outbound.client.PaymentPartnerPort;
 import com.miniecommerce.paymentworker.app.port.outbound.client.PaymentTransactionPort;
 import com.miniecommerce.paymentworker.app.port.outbound.persistence.PaymentAttemptRepositoryPort;
-import com.miniecommerce.paymentworker.domain.event.PaymentStatusChanged;
+import com.miniecommerce.paymentworker.domain.PaymentWorkerOutboxMessage;
+import com.miniecommerce.paymentworker.domain.event.PaymentWorkerExecuted;
 import com.miniecommerce.common.anotation.flow.FlowNext;
 import com.miniecommerce.common.anotation.flow.FlowStep;
 import com.miniecommerce.common.anotation.flow.FlowTransport;
@@ -38,18 +40,21 @@ public class PaymentWorkerService implements PaymentWorkerUseCase {
   private final PaymentPartnerPort partner;
   private final PaymentTransactionPort transaction;
   private final PaymentWorkerOutboxRepositoryPort outbox;
+  private final PaymentAttemptRecordMapper recordMapper;
   private final TransactionalOperator tx;
   private final ObjectMapper mapper;
   private final String replyTopic;
 
   public PaymentWorkerService(PaymentAttemptRepositoryPort repository, PaymentPartnerPort partner,
       PaymentTransactionPort transaction, PaymentWorkerOutboxRepositoryPort outbox,
+      PaymentAttemptRecordMapper recordMapper,
       TransactionalOperator tx, ObjectMapper mapper,
       @Value("${app.kafka.topics.worker-reply:payment_worker.execute_order.reply.payment_order}") String replyTopic) {
     this.repository = repository;
     this.partner = partner;
     this.transaction = transaction;
     this.outbox = outbox;
+    this.recordMapper = recordMapper;
     this.tx = tx;
     this.mapper = mapper;
     this.replyTopic = replyTopic;
@@ -57,12 +62,12 @@ public class PaymentWorkerService implements PaymentWorkerUseCase {
 
   @FlowStep(flow = "place_order", id = "payment_worker.create")
   public Mono<PaymentView> createPaymentAttempt(PaymentCommand command) {
-    return repository.createIfAbsent(command, PaymentStatus.PENDING).map(PaymentAttemptRecord::toPaymentView);
+    return repository.createIfAbsent(command, PaymentStatus.PENDING).map(recordMapper::toView);
   }
 
   @FlowStep(flow = "place_order", id = "payment_worker.find")
   public Mono<PaymentView> findByOrderId(String id) {
-    return repository.findByOrderId(id).map(PaymentAttemptRecord::toPaymentView);
+    return repository.findByOrderId(id).map(recordMapper::toView);
   }
 
   @FlowStep(flow = "place_order", id = "payment_worker.process")
@@ -145,11 +150,11 @@ public class PaymentWorkerService implements PaymentWorkerUseCase {
   }
 
   private Mono<Void> postingResult(PaymentAttemptRecord attempt, PaymentView result) {
-    if (result.status() != PaymentStatus.POST_PENDING
-        && result.status() != PaymentStatus.SUCCEEDED) {
-      return Mono.error(new IllegalStateException("Unexpected post status: " + result.status()));
-    }
-    return transition(attempt, result.status(), result.ledgerHoldId(), result.ledgerTxnId());
+    return switch (result.status()) {
+      case POST_PENDING, SUCCEEDED ->
+          transition(attempt, result.status(), result.ledgerHoldId(), result.ledgerTxnId());
+      default -> Mono.error(new IllegalStateException("Unexpected post status: " + result.status()));
+    };
   }
 
   private Mono<Void> reversalResult(PaymentAttemptRecord attempt, PaymentView result) {
@@ -171,26 +176,35 @@ public class PaymentWorkerService implements PaymentWorkerUseCase {
 
   private Mono<Boolean> transitionAndReply(PaymentAttemptRecord attempt, PaymentStatus next, String hold, String ledger) {
     String id = attempt.command().orderId();
-    long version = attempt.version() + 1;
+    long paymentWorkerSagaVersion = attempt.version() + 1;
     // Each accepted saga transition and its reply are one local atomic write.
     // Emit the claim only after commit, before allowing any external partner call.
     return repository.transition(id, attempt.status(), attempt.version(), next, hold, ledger)
         .flatMap(changed -> !changed ? Mono.just(false)
-            : Mono.fromCallable(() -> mapper.writeValueAsString(new PaymentStatusChanged(id, version,
-                next.name(), replyStatus(next), hold, ledger, attempt.command().sagaStepFail())))
-                .flatMap(payload -> outbox.append(UUID.randomUUID().toString(), id, replyTopic,
-                    "PaymentStatusChanged", payload, version)).thenReturn(true))
-        .as(tx::transactional)
-        .flux().collectList().map(results -> !results.isEmpty() && results.getFirst());
+            : outbox.append(PaymentWorkerOutboxMessage.of(mapper, UUID.randomUUID().toString(), id, replyTopic,
+                    "PaymentWorkerExecuted", new PaymentWorkerExecuted(id, paymentWorkerSagaVersion,
+                        wireState(next), hold, ledger, attempt.command().sagaStepFail()),
+                paymentWorkerSagaVersion)).thenReturn(true))
+        .as(tx::transactional);
   }
 
-  /** Keep the payment-order contract unchanged while exposing the richer saga state. */
-  private String replyStatus(PaymentStatus status) {
+  /**
+   * The wire vocabulary is a small progressive set; the worker's internal enum mixes in
+   * transaction-service response states, so each emitted transition is mapped explicitly.
+   */
+  private PaymentWorkerSagaState wireState(PaymentStatus status) {
     return switch (status) {
-      case SUCCEEDED, REFUNDED -> "SUCCEEDED";
-      case REVERSED, FAILED -> "FAILED";
-      case UNKNOWN -> "UNKNOWN";
-      default -> "PROCESSING";
+      case HOLD_PENDING -> PaymentWorkerSagaState.HOLDING;
+      case AUTHORIZATION_PENDING -> PaymentWorkerSagaState.AUTHORIZING;
+      case AUTHORIZED -> PaymentWorkerSagaState.AUTHORIZED;
+      case CAPTURE_PENDING -> PaymentWorkerSagaState.CAPTURING;
+      case CAPTURED -> PaymentWorkerSagaState.CAPTURED;
+      case POST_PENDING -> PaymentWorkerSagaState.POSTING;
+      case SUCCEEDED -> PaymentWorkerSagaState.SUCCEEDED;
+      case REVERSAL_PENDING -> PaymentWorkerSagaState.REVERSING;
+      case REVERSED -> PaymentWorkerSagaState.REVERSED;
+      case FAILED -> PaymentWorkerSagaState.FAILED;
+      default -> throw new IllegalStateException("Worker state without a wire form: " + status);
     };
   }
 }

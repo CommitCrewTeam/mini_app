@@ -1,5 +1,7 @@
 package com.miniecommerce.auth.adapter.outbound.persistence.jpa.entity.ledger;
 
+import com.miniecommerce.common.anotation.KeyTakeWay;
+import com.miniecommerce.common.anotation.KeyTakeWayType;
 import java.time.Instant;
 
 import jakarta.persistence.Column;
@@ -24,6 +26,7 @@ import lombok.ToString;
 /**
  * Authoritative account balance. Payment journal entries commit in the same auth DB transaction.
  */
+@KeyTakeWay(type = KeyTakeWayType.PERSISTENCE, message = "Account balance is the money authority: balance is booked money, held_amount is reserved money, version is optimistic lock. Money changes (hold/post/release) commit in the same transaction as ledger_hold and account_inbox.")
 @Entity
 @Table(name = "account_balance")
 @Getter

@@ -24,6 +24,14 @@ public interface OrderPersistencePort {
 
   Mono<Long> updateStatusIfIn(Long id, OrderStatus status, List<OrderStatus> previousStatuses);
 
+  /** Applies the payment_order reply: moves the order and stores payment_order's own state. */
+  Mono<Long> updatePaymentResultIfIn(
+      Long id, OrderStatus status, String error, String paymentOrderSagaState, List<OrderStatus> previousStatuses);
+
+  /** Applies the shipping reply: moves the order and stores shipping's own state. */
+  Mono<Long> updateShipmentResultIfIn(
+      Long id, OrderStatus status, String error, String shippingSagaState, List<OrderStatus> previousStatuses);
+
   /** Moves the order and stores the saga step failure on the same row. */
   Mono<Long> updateStatusAndErrorIfIn(Long id, OrderStatus status, String error, List<OrderStatus> previousStatuses);
 

@@ -137,6 +137,20 @@ public class OrderPersistenceAdapter implements OrderPersistencePort {
   }
 
   @Override
+  public Mono<Long> updatePaymentResultIfIn(
+      Long id, OrderStatus status, String error, String paymentOrderSagaState, List<OrderStatus> previousStatuses) {
+    return orders.updatePaymentResultIfIn(
+        id, status.name(), error, paymentOrderSagaState, previousStatuses.stream().map(Enum::name).toList());
+  }
+
+  @Override
+  public Mono<Long> updateShipmentResultIfIn(
+      Long id, OrderStatus status, String error, String shippingSagaState, List<OrderStatus> previousStatuses) {
+    return orders.updateShipmentResultIfIn(
+        id, status.name(), error, shippingSagaState, previousStatuses.stream().map(Enum::name).toList());
+  }
+
+  @Override
   public Mono<Long> updateStatusAndErrorIfIn(
       Long id, OrderStatus status, String error, List<OrderStatus> previousStatuses) {
     return orders.updateStatusAndErrorIfIn(

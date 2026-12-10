@@ -34,6 +34,12 @@ databaseChangeLog:
                     nullable: false
                     checkConstraint: "status IN ('PENDING','PAYMENT_PROCESSING','PAYMENT_PROCESSED','SHIPPED','CANCELLED')"
               - column:
+                  name: payment_order_saga_state
+                  type: VARCHAR(32)
+              - column:
+                  name: shipping_saga_state
+                  type: VARCHAR(32)
+              - column:
                   name: shipping_fee
                   type: BIGINT
                   constraints:
@@ -69,6 +75,10 @@ databaseChangeLog:
             sql: "CREATE UNIQUE INDEX uq_orders_idempotency_key ON orders(idempotency_key) WHERE idempotency_key IS NOT NULL;"
         - sql:
             sql: "COMMENT ON COLUMN orders.idempotency_key IS 'Client-supplied Idempotency-Key header: one order per key. NULL for batch-import and other internal orders.';"
+        - sql:
+            sql: "COMMENT ON COLUMN orders.payment_order_saga_state IS 'State reported by payment_order_service in its PaymentOrderResolved reply; orders.status stays the state of the order itself.';"
+        - sql:
+            sql: "COMMENT ON COLUMN orders.shipping_saga_state IS 'State reported by shipping_service in its ShipmentResolved reply; orders.status stays the state of the order itself.';"
   - changeSet:
       id: 002-create-order-items-table
       author: codex

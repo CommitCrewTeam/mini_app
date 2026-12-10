@@ -23,10 +23,8 @@ COMMENT ON TABLE inbox IS 'Inbox deduplication for shipping_service consumers; o
 
 CREATE TABLE shipping_outbox (
     id VARCHAR(64) PRIMARY KEY,
-    aggregate_id VARCHAR(64) NOT NULL,
-    aggregate_type VARCHAR(100) NOT NULL,
+    order_id VARCHAR(64) NOT NULL,
     topic VARCHAR(255) NOT NULL,
-    message_key VARCHAR(255) NOT NULL,
     event_type VARCHAR(100) NOT NULL,
     payload TEXT NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'PUBLISHED')),

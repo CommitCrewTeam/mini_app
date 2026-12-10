@@ -2,7 +2,7 @@ package com.miniecommerce.notification.app.service;
 
 import com.miniecommerce.notification.app.port.inbound.NotifyOrderPlacedUseCase;
 import com.miniecommerce.notification.app.port.outbound.SendOrderPlacedNotificationPort;
-import com.miniecommerce.notification.domain.event.OrderPlacedEvent;
+import com.miniecommerce.notification.domain.event.OrderPlaced;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -20,7 +20,7 @@ public class NotificationService implements NotifyOrderPlacedUseCase {
     }
 
     @Override
-    public String notifyOrderPlaced(OrderPlacedEvent event) {
+    public String notifyOrderPlaced(OrderPlaced event) {
         return sendOrderPlacedNotificationPort.send(event);
     }
 }
