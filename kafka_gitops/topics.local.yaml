@@ -21,3 +21,4 @@ topics:
   - name: payment_order.payment_result.reply.order
   - name: order.create_shipment.command.shipping
   - name: shipping.shipment_result.reply.order
+  - name: deb_cred.execute.command

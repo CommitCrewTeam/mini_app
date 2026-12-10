@@ -19,6 +19,26 @@ public interface AccountBalanceJpaRepository extends JpaRepository<AccountBalanc
   @Query("SELECT b FROM AccountBalanceEntity b WHERE b.accountId IN :ids ORDER BY b.accountId")
   List<AccountBalanceEntity> findForUpdateByAccountIdIn(@Param("ids") List<Long> ids);
 
+  List<AccountBalanceEntity> findByAccountIdIn(List<Long> accountIds);
+
+  /** Direct debit for the perf adjustment endpoint; 0 when missing or insufficient. */
+  @Modifying
+  @Query(value = """
+      UPDATE account_balance
+      SET balance = balance - :amount, version = version + 1, updated_at = CURRENT_TIMESTAMP
+      WHERE account_id = :accountId AND balance - held_amount >= :amount
+      """, nativeQuery = true)
+  int debit(@Param("accountId") Long accountId, @Param("amount") long amount);
+
+  /** Direct credit for the perf adjustment endpoint; 0 when the account is missing. */
+  @Modifying
+  @Query(value = """
+      UPDATE account_balance
+      SET balance = balance + :amount, version = version + 1, updated_at = CURRENT_TIMESTAMP
+      WHERE account_id = :accountId
+      """, nativeQuery = true)
+  int creditAmount(@Param("accountId") Long accountId, @Param("amount") long amount);
+
   @Modifying
   @Query(value = """
       UPDATE account_balance
