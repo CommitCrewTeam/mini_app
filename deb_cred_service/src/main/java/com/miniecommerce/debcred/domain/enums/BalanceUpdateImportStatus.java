@@ -1,0 +1,20 @@
+package com.miniecommerce.debcred.domain.enums;
+
+public enum BalanceUpdateImportStatus {
+    /** Upload row was accepted and is being parsed/validated. */
+    UPLOAD_IN_PROGRESS,
+    /** Upload could not read balances or persist entries. */
+    UPLOAD_FAILED,
+    /** Validation passed; the import is ready to approve. */
+    VALIDATE_SUCCEEDED,
+    /** At least one entry is invalid; approval is blocked. */
+    VALIDATE_FAILED,
+    /** Approval is validating live balance versions and queueing commands. */
+    APPROVE_IN_PROGRESS,
+    /** Every eligible entry was queued; terminal state. */
+    APPROVE_SUCCEEDED,
+    /** Approval failed unexpectedly. */
+    APPROVE_FAILED,
+    /** Approval re-check found invalid entries before queueing anything. */
+    APPROVE_VALIDATION_FAILED
+}

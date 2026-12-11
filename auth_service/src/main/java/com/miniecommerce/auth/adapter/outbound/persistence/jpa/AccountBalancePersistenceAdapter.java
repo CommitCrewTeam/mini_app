@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 
 import com.miniecommerce.auth.adapter.outbound.persistence.jpa.entity.ledger.AccountBalanceEntity;
 import com.miniecommerce.auth.app.port.outbound.persistence.AccountBalancePort;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountBalanceView;
 import com.miniecommerce.auth.domain.LedgerPojo.BalanceSnapshot;
 
 @Component
@@ -32,6 +33,22 @@ public class AccountBalancePersistenceAdapter implements AccountBalancePort {
   }
 
   @Override
+  public List<AccountBalanceView> findViewsByAccountIdIn(List<Long> accountIds) {
+    if (accountIds == null || accountIds.isEmpty()) {
+      return List.of();
+    }
+    return repository.findByAccountIdIn(accountIds).stream()
+        .map(entity -> new AccountBalanceView(
+            entity.getAccountId(),
+            entity.getBalance(),
+            entity.getHeldAmount(),
+            entity.getCurrency() == null ? null : entity.getCurrency().trim(),
+            entity.getVersion(),
+            entity.getUpdatedAt()))
+        .toList();
+  }
+
+  @Override
   public int holdAmount(Long accountId, long amount) {
     return repository.holdAmount(accountId, amount);
   }
@@ -49,5 +66,15 @@ public class AccountBalancePersistenceAdapter implements AccountBalancePort {
   @Override
   public int releaseAmount(Long accountId, long amount) {
     return repository.releaseAmount(accountId, amount);
+  }
+
+  @Override
+  public int debit(Long accountId, long amount) {
+    return repository.debit(accountId, amount);
+  }
+
+  @Override
+  public int creditAmount(Long accountId, long amount) {
+    return repository.creditAmount(accountId, amount);
   }
 }

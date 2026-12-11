@@ -13,6 +13,9 @@ import com.miniecommerce.auth.app.port.outbound.persistence.AccountBalancePort;
 import com.miniecommerce.auth.app.port.outbound.persistence.AccountInboxPort;
 import com.miniecommerce.auth.app.port.outbound.persistence.LedgerHoldPort;
 import com.miniecommerce.auth.app.port.outbound.persistence.LedgerOperationPort;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountAdjustmentCommand;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountAdjustmentReply;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountBalanceView;
 import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountCommand;
 import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountReply;
 import com.miniecommerce.auth.domain.LedgerPojo.BalanceSnapshot;
@@ -129,6 +132,62 @@ public class AccountBalanceService {
     recordBalanceOperation(command, true);
     return storeCommandResult(command, true, null, sourceAfter, settlementAfter,
         transactionId == null ? null : transactionId.toString());
+  }
+
+  /**
+   * Direct single-account debit/credit for the deb_cred performance flow, straight onto the real
+   * account_balance rows. No idempotency bookkeeping here: the worker's balance_update_attempt
+   * table is the only ledger for that.
+   */
+  @Transactional
+  public AccountAdjustmentReply executeAdjustment(AccountAdjustmentCommand command) {
+    command.validate();
+    return applyAdjustment(command, UUID.randomUUID().toString());
+  }
+
+  public List<AccountBalanceView> findBalances(List<Long> accountIds) {
+    return accountBalances.findViewsByAccountIdIn(accountIds);
+  }
+
+  private AccountAdjustmentReply applyAdjustment(AccountAdjustmentCommand command, String commandId) {
+    boolean succeeded;
+    String failureCode = null;
+    Long balanceAfter = null;
+    String ledgerTxnId = null;
+    switch (command.direction()) {
+      case "CREDIT" -> {
+        if (accountBalances.creditAmount(command.accountId(), command.amount()) == 0) {
+          failureCode = "ACCOUNT_NOT_FOUND";
+          succeeded = false;
+        } else {
+          succeeded = true;
+          ledgerTxnId = UUID.randomUUID().toString();
+        }
+      }
+      case "DEBIT" -> {
+        if (accountBalances.debit(command.accountId(), command.amount()) == 0) {
+          boolean exists = accountBalances
+              .findViewsByAccountIdIn(List.of(command.accountId())).stream()
+              .anyMatch(view -> view.accountId().equals(command.accountId()));
+          failureCode = exists ? "INSUFFICIENT_FUNDS" : "ACCOUNT_NOT_FOUND";
+          succeeded = false;
+        } else {
+          succeeded = true;
+          ledgerTxnId = UUID.randomUUID().toString();
+        }
+      }
+      default -> throw new IllegalArgumentException(
+          "Unsupported direction: " + command.direction());
+    }
+    if (succeeded) {
+      balanceAfter = accountBalances.findViewsByAccountIdIn(List.of(command.accountId())).stream()
+          .findFirst()
+          .map(AccountBalanceView::balance)
+          .orElse(null);
+    }
+    return new AccountAdjustmentReply(command.messageId(), commandId, command.operationKey(),
+        command.accountId(), command.direction(), succeeded, failureCode, balanceAfter, ledgerTxnId,
+        1);
   }
 
   private AccountReply rejectBalanceCommand(AccountCommand command, String reason) {

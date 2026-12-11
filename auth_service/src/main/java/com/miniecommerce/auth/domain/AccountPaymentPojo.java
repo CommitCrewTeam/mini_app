@@ -2,6 +2,7 @@ package com.miniecommerce.auth.domain;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonAlias;
+import java.time.Instant;
 import java.util.List;
 
 import com.miniecommerce.common.domain.SagaStepFail;
@@ -50,4 +51,32 @@ public final class AccountPaymentPojo {
             String holdId, String action, boolean succeeded, String failureCode,
             Long sourceBalance, Long settlementBalance, int schemaVersion, AccountCommand command,
             String ledgerTxnId) { }
+
+    /** Single-account debit/credit from deb_cred_worker_service; no hold flow, hits account_balance. */
+    public record AccountAdjustmentCommand(
+            String messageId, String operationKey, Long accountId, String direction,
+            long amount, String currency, int schemaVersion) {
+
+        public void validate() {
+            if (schemaVersion != 1
+                    || messageId == null || messageId.isBlank()
+                    || operationKey == null || operationKey.isBlank() || operationKey.length() > 100
+                    || accountId == null || accountId <= 0
+                    || !java.util.Set.of("DEBIT", "CREDIT").contains(direction == null ? "" : direction)
+                    || amount <= 0
+                    || currency == null || !currency.matches("[A-Z]{3}")) {
+                throw new IllegalArgumentException("Invalid account adjustment command");
+            }
+        }
+    }
+
+    public record AccountAdjustmentReply(
+            String messageId, String commandId, String operationKey, Long accountId, String direction,
+            boolean succeeded, String failureCode, Long balanceAfter, String ledgerTxnId,
+            int schemaVersion) { }
+
+    /** Read-only balance snapshot returned by the internal query endpoint. */
+    public record AccountBalanceView(
+            Long accountId, long balance, long heldAmount, String currency, Long version,
+            Instant updatedAt) { }
 }

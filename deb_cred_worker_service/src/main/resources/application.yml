@@ -1,0 +1,49 @@
+server:
+  port: 6018
+
+spring:
+  application:
+    name: deb_cred_worker_service
+  batch:
+    job:
+      enabled: false
+    jdbc:
+      initialize-schema: never
+  datasource:
+    # Shares the deb_cred_service database: the worker reads QUEUED entries and writes its
+    # attempts into the same schema as the coordinator.
+    url: ${JDBC_URL:jdbc:postgresql://localhost:5432/deb_cred_service}
+    username: ${DB_USER:ecommerce_user}
+    password: ${DB_PASSWORD:ecommerce_password}
+    hikari:
+      maximum-pool-size: 50
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  liquibase:
+    enabled: false
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    listener:
+      ack-mode: record
+    consumer:
+      enable-auto-commit: false
+      group-id: ${KAFKA_CONSUMER_GROUP:deb_cred_worker_service}
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
+app:
+  auth:
+    url: ${AUTH_URL:http://localhost:6003}
+  worker:
+    # poll: scheduled job reads QUEUED entries from the shared DB and calls account_service.
+    # kafka: consumes execute commands published by the leader.
+    mode: ${WORKER_MODE:poll}
+    poll-delay-ms: ${WORKER_POLL_DELAY_MS:500}
+    poll-batch-size: ${WORKER_POLL_BATCH_SIZE:100}
+    poll-threads: ${WORKER_POLL_THREADS:10}
+  kafka:
+    topics:
+      execute-command: ${KAFKA_TOPIC_DEB_CRED_EXECUTE:deb_cred.execute.command}
