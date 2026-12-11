@@ -6,6 +6,8 @@ import com.miniecommerce.debcred.domain.BalanceUpdateEntry;
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateApprovalSummary;
 import com.miniecommerce.debcred.domain.enums.BalanceUpdateEntryStatus;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
 
@@ -50,19 +52,17 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
     }
 
     @Override
-    public BalanceUpdateApprovalSummary summarizeForApproval(Long importId) {
-        return summarizeStatuses(importId);
-    }
-
-    @Override
     public BalanceUpdateApprovalSummary summarizeStatuses(Long importId) {
-        var counts = repository.summarizeStatuses(importId);
-        long total = counts.stream().mapToLong(BalanceUpdateEntryJpaRepository.StatusCount::getCnt).sum();
-        long valid = count(counts, BalanceUpdateEntryStatus.VALID);
-        long warning = count(counts, BalanceUpdateEntryStatus.WARNING);
-        long invalid = count(counts, BalanceUpdateEntryStatus.INVALID);
-        long queued = count(counts, BalanceUpdateEntryStatus.QUEUED);
-        return new BalanceUpdateApprovalSummary(total, valid, warning, invalid, queued);
+        Map<String, Long> counts = repository.summarizeStatuses(importId).stream()
+                .collect(Collectors.toMap(
+                        BalanceUpdateEntryJpaRepository.StatusCount::getStatus,
+                        BalanceUpdateEntryJpaRepository.StatusCount::getCnt));
+        return new BalanceUpdateApprovalSummary(
+                counts.values().stream().mapToLong(Long::longValue).sum(),
+                count(counts, BalanceUpdateEntryStatus.VALID),
+                count(counts, BalanceUpdateEntryStatus.WARNING),
+                count(counts, BalanceUpdateEntryStatus.INVALID),
+                count(counts, BalanceUpdateEntryStatus.QUEUED));
     }
 
     @Override
@@ -70,11 +70,7 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
         return BalanceUpdateEntry.approvableStatuses();
     }
 
-    private static long count(List<BalanceUpdateEntryJpaRepository.StatusCount> counts,
-            BalanceUpdateEntryStatus status) {
-        return counts.stream()
-                .filter(row -> status.name().equals(row.getStatus()))
-                .mapToLong(BalanceUpdateEntryJpaRepository.StatusCount::getCnt)
-                .sum();
+    private static long count(Map<String, Long> counts, BalanceUpdateEntryStatus status) {
+        return counts.getOrDefault(status.name(), 0L);
     }
 }

@@ -23,12 +23,11 @@ import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateStat;
 import com.miniecommerce.debcred.domain.enums.BalanceUpdateEntryStatus;
 import com.miniecommerce.debcred.domain.enums.BalanceUpdateImportStatus;
 import com.miniecommerce.debcred.domain.event.BalanceUpdateCommand;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.Objects;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -40,6 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class BalanceUpdateApplicationService implements BalanceUpdateUseCase {
     private static final Logger log = LoggerFactory.getLogger(BalanceUpdateApplicationService.class);
     private static final int BALANCE_BATCH_SIZE = 200;
+    private static final int MAX_PAGE_SIZE = 100;
 
     private final BalanceUpdateImportRepositoryPort imports;
     private final BalanceUpdateEntryRepositoryPort entries;
@@ -89,17 +89,14 @@ public class BalanceUpdateApplicationService implements BalanceUpdateUseCase {
 
             for (BalanceUpdateEntry entry : parsed) {
                 entry.setImportId(balanceImport.getId());
-                Long accountId = entry.getAccountId();
                 // Allow duplicate account_id rows (used for contention/load scenarios).
-                entry.validateForImport(false, accountId == null ? null : snapshots.get(accountId));
+                entry.validateForImport(false, snapshotFor(snapshots, entry));
             }
             entries.saveAll(balanceImport.getId(), parsed);
 
-            long total = parsed.size();
-            long valid = count(parsed, BalanceUpdateEntryStatus.VALID);
-            long warning = count(parsed, BalanceUpdateEntryStatus.WARNING);
-            long invalid = count(parsed, BalanceUpdateEntryStatus.INVALID);
-            balanceImport.applyUploadResult(total, valid, warning, invalid, null);
+            BalanceUpdateApprovalSummary summary = summarize(parsed);
+            balanceImport.applyUploadResult(summary.totalEntries(), summary.validEntries(),
+                    summary.warningEntries(), summary.invalidEntries(), null);
             imports.save(balanceImport);
             return balanceImport.getId();
         } catch (RuntimeException error) {
@@ -134,49 +131,56 @@ public class BalanceUpdateApplicationService implements BalanceUpdateUseCase {
 
         List<BalanceUpdateEntry> approvable = entries.findApprovable(importId);
         if (approvable.isEmpty()) {
-            balanceImport.markApprovalValidationFailed("Import has no approvable entries");
-            imports.save(balanceImport);
-            return new BalanceUpdateApprovalResult(importId, false, false, true, 0, 0,
-                    "Import has no approvable entries");
+            return reject(balanceImport, List.of(), "Import has no approvable entries",
+                    false, true, 0, balanceImport::markApprovalValidationFailed);
         }
 
         Map<Long, AccountBalanceSnapshot> snapshots = loadBalances(approvable);
         for (BalanceUpdateEntry entry : approvable) {
-            entry.validateForApproval(snapshots.get(entry.getAccountId()));
+            entry.validateForApproval(snapshotFor(snapshots, entry));
         }
 
         BalanceUpdateApprovalSummary summary = summarize(approvable);
         if (summary.invalidEntries() > 0) {
-            entries.saveAll(importId, approvable);
             String message = summary.invalidEntries() + " entries became invalid at approval";
-            balanceImport.markApprovalValidationFailed(message);
-            imports.save(balanceImport);
-            return new BalanceUpdateApprovalResult(importId, false, false, true,
-                    summary.warningEntries(), 0, message);
+            return reject(balanceImport, approvable, message, false, true,
+                    summary.warningEntries(), balanceImport::markApprovalValidationFailed);
         }
         if (summary.warningEntries() > 0 && !command.warningSkip()) {
-            entries.saveAll(importId, approvable);
             String message = summary.warningEntries()
                     + " entries changed since upload; resend with warningSkip=true to approve";
-            balanceImport.markWarningsUnconfirmed(message);
-            imports.save(balanceImport);
-            return new BalanceUpdateApprovalResult(importId, false, true, false,
-                    summary.warningEntries(), 0, message);
+            return reject(balanceImport, approvable, message, true, false,
+                    summary.warningEntries(), balanceImport::markWarningsUnconfirmed);
         }
 
-        long queued = 0;
         for (BalanceUpdateEntry entry : approvable) {
             entry.markQueued();
             if (isKafkaMode()) {
                 publishToKafka(importId, entry);
             }
-            queued++;
         }
         entries.saveAll(importId, approvable);
         balanceImport.markApprovalSucceeded();
         imports.save(balanceImport);
-        return new BalanceUpdateApprovalResult(importId, true, false, false, 0, queued,
-                isKafkaMode() ? "Balance updates published to Kafka" : "Balance updates queued for polling");
+        return new BalanceUpdateApprovalResult(importId, true, false, false, 0, approvable.size(),
+                isKafkaMode() ? "Balance updates published to Kafka"
+                        : "Balance updates queued for polling");
+    }
+
+    /**
+     * Persists a rejected approval (entry states + header status) and returns the expected
+     * rejection result, so callers stay free of repeated save/mark/save blocks.
+     */
+    private BalanceUpdateApprovalResult reject(BalanceUpdateImport balanceImport,
+            List<BalanceUpdateEntry> toSave, String message, boolean requiresWarningConfirmation,
+            boolean validationFailed, long warningCount, Consumer<String> headerTransition) {
+        if (!toSave.isEmpty()) {
+            entries.saveAll(balanceImport.getId(), toSave);
+        }
+        headerTransition.accept(message);
+        imports.save(balanceImport);
+        return new BalanceUpdateApprovalResult(balanceImport.getId(), false,
+                requiresWarningConfirmation, validationFailed, warningCount, 0, message);
     }
 
     /**
@@ -186,9 +190,12 @@ public class BalanceUpdateApplicationService implements BalanceUpdateUseCase {
     private void publishToKafka(Long importId, BalanceUpdateEntry entry) {
         BalanceUpdateCommand command = BalanceUpdateCommand.of(importId, entry.getId(),
                 entry.getAccountId(), entry.getDirection().name(), entry.getAmount(), entry.getCurrency());
+        kafkaTemplate.send(executeTopic, String.valueOf(entry.getId()), toJson(command));
+    }
+
+    private String toJson(Object value) {
         try {
-            kafkaTemplate.send(executeTopic, String.valueOf(entry.getId()),
-                    mapper.writeValueAsString(command));
+            return mapper.writeValueAsString(value);
         } catch (JsonProcessingException error) {
             throw new IllegalStateException("Cannot serialize balance update command", error);
         }
@@ -200,10 +207,11 @@ public class BalanceUpdateApplicationService implements BalanceUpdateUseCase {
 
     @Override
     public BalanceUpdateDetail getDetail(Long importId, int page, int size) {
-        if (importId == null || importId <= 0 || page < 0 || size < 1 || size > 100) {
+        if (importId == null || importId <= 0) {
             throw new AppException(ErrorCode.BAD_REQUEST,
                     "Require positive importId, page >= 0 and size between 1 and 100");
         }
+        requirePage(page, size, "Require positive importId, page >= 0 and size between 1 and 100");
         BalanceUpdateImport header = requireImport(importId);
         List<BalanceUpdateEntry> content = entries.findPage(importId, page, size);
         long total = entries.countByImportId(importId);
@@ -221,15 +229,19 @@ public class BalanceUpdateApplicationService implements BalanceUpdateUseCase {
 
     @Override
     public BalanceUpdatePage list(ListBalanceUpdatesCommand command) {
-        if (command.page() < 0 || command.size() < 1 || command.size() > 100) {
-            throw new AppException(ErrorCode.BAD_REQUEST,
-                    "Require page >= 0 and size between 1 and 100");
-        }
+        requirePage(command.page(), command.size(),
+                "Require page >= 0 and size between 1 and 100");
         var content = imports.findPage(command.filters(), command.page(), command.size()).stream()
                 .map(listMapper::toListItem)
                 .toList();
         long total = imports.count(command.filters());
         return BalanceUpdatePage.of(content, command.page(), command.size(), total);
+    }
+
+    private static void requirePage(int page, int size, String message) {
+        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
+            throw new AppException(ErrorCode.BAD_REQUEST, message);
+        }
     }
 
     private BalanceUpdateImport requireImport(Long importId) {
@@ -238,31 +250,31 @@ public class BalanceUpdateApplicationService implements BalanceUpdateUseCase {
     }
 
     private Map<Long, AccountBalanceSnapshot> loadBalances(List<BalanceUpdateEntry> list) {
-        Set<Long> ids = new HashSet<>();
-        for (BalanceUpdateEntry entry : list) {
-            if (entry.getAccountId() != null) {
-                ids.add(entry.getAccountId());
-            }
-        }
-        if (ids.isEmpty()) {
-            return Map.of();
-        }
-        List<Long> all = new ArrayList<>(ids);
+        List<Long> ids = list.stream()
+                .map(BalanceUpdateEntry::getAccountId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
         Map<Long, AccountBalanceSnapshot> result = new HashMap<>();
-        for (int start = 0; start < all.size(); start += BALANCE_BATCH_SIZE) {
-            List<Long> batch = all.subList(start, Math.min(start + BALANCE_BATCH_SIZE, all.size()));
-            result.putAll(accountBalances.findByAccountIds(batch));
+        for (int start = 0; start < ids.size(); start += BALANCE_BATCH_SIZE) {
+            result.putAll(accountBalances.findByAccountIds(
+                    ids.subList(start, Math.min(start + BALANCE_BATCH_SIZE, ids.size()))));
         }
         return result;
     }
 
+    private static AccountBalanceSnapshot snapshotFor(Map<Long, AccountBalanceSnapshot> snapshots,
+            BalanceUpdateEntry entry) {
+        Long accountId = entry.getAccountId();
+        return accountId == null ? null : snapshots.get(accountId);
+    }
+
     private static BalanceUpdateApprovalSummary summarize(List<BalanceUpdateEntry> list) {
-        long total = list.size();
-        long valid = count(list, BalanceUpdateEntryStatus.VALID);
-        long warning = count(list, BalanceUpdateEntryStatus.WARNING);
-        long invalid = count(list, BalanceUpdateEntryStatus.INVALID);
-        long queued = count(list, BalanceUpdateEntryStatus.QUEUED);
-        return new BalanceUpdateApprovalSummary(total, valid, warning, invalid, queued);
+        return new BalanceUpdateApprovalSummary(list.size(),
+                count(list, BalanceUpdateEntryStatus.VALID),
+                count(list, BalanceUpdateEntryStatus.WARNING),
+                count(list, BalanceUpdateEntryStatus.INVALID),
+                count(list, BalanceUpdateEntryStatus.QUEUED));
     }
 
     private static long count(List<BalanceUpdateEntry> list, BalanceUpdateEntryStatus status) {
