@@ -38,6 +38,9 @@ public class BalanceUpdateEntryJpaEntity {
 
     public String currency;
 
+    @Column(name = "fake_key", length = 64)
+    public String fakeKey;
+
     @Column(name = "match_version")
     public Long matchVersion;
 

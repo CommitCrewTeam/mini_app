@@ -76,5 +76,5 @@ public final class BalanceUpdatePojo {
 
     /** Raw CSV row; parsing/validation happens in the domain entry factory. */
     public record BalanceUpdateSourceRow(long rowNumber, String accountId, String direction,
-            String amount, String currency, String parseError) { }
+            String amount, String currency, String parseError, boolean blankLine) { }
 }

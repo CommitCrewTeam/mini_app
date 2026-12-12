@@ -1,5 +1,6 @@
 com.miniecommerce.common.response.GlobalExceptionHandler
 com.miniecommerce.common.storage.FileUtil
+com.miniecommerce.common.storage.UploadTempFileStager
 com.miniecommerce.common.storage.UploadTempFileStagerReactor
 com.miniecommerce.common.redis.RedisConfig
 com.miniecommerce.common.redis.RedissonConfig

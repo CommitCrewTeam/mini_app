@@ -25,6 +25,11 @@ CREATE TABLE balance_update_entry (
     direction varchar(6),
     amount bigint,
     currency varchar(3),
+    -- Demo column: a fake key derived from the row content. The validation job checks the whole
+    -- file for duplicate keys chunk by chunk against the DB. No unique constraint on purpose:
+    -- rows are inserted before validation, so duplicate rows must stay insertable and are then
+    -- marked INVALID by the job instead of failing the upload.
+    fake_key varchar(64),
     -- account_balance.version observed when the file was uploaded; approval compares live value
     -- against this baseline and warns when it moved in the meantime.
     match_version bigint,
@@ -35,6 +40,7 @@ CREATE TABLE balance_update_entry (
     UNIQUE (import_id, row_number)
 );
 CREATE INDEX idx_balance_update_entry_import ON balance_update_entry(import_id, status, id);
+CREATE INDEX idx_balance_update_entry_fake_key ON balance_update_entry(import_id, fake_key);
 
 -- Worker attempt ledger. Lives in the same DB as the import tables on purpose: both services
 -- share one database, the worker reads QUEUED entries and writes its attempts here.

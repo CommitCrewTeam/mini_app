@@ -65,11 +65,9 @@ public class BlockingOrderBatchImportRepositoryAdapter
 
     @Override
     public void writeUploadResult(Long batchId, boolean succeeded) {
-        String target = succeeded
-                ? OrderBatchImportStatus.PENDING.name()
-                : OrderBatchImportStatus.UPLOAD_FAILED.name();
-        importRepository.transitionStatus(
-                batchId, OrderBatchImportStatus.UPLOAD_IN_PROGRESS.name(), target);
+        importRepository.writeResult(batchId, OrderBatchImportStatus.UPLOAD_IN_PROGRESS.name(),
+                succeeded, OrderBatchDraftStatus.PENDING.name(),
+                OrderBatchImportStatus.PENDING.name(), OrderBatchImportStatus.UPLOAD_FAILED.name());
     }
 
     @Override
@@ -109,11 +107,9 @@ public class BlockingOrderBatchImportRepositoryAdapter
 
     @Override
     public void writeApproveResult(Long batchId, boolean succeeded) {
-        String target = succeeded
-                ? OrderBatchImportStatus.APPROVE_SUCCEEDED.name()
-                : OrderBatchImportStatus.APPROVE_FAILED.name();
-        importRepository.transitionStatus(
-                batchId, OrderBatchImportStatus.APPROVE_IN_PROGRESS.name(), target);
+        importRepository.writeResult(batchId, OrderBatchImportStatus.APPROVE_IN_PROGRESS.name(),
+                succeeded, OrderBatchDraftStatus.APPROVED.name(),
+                OrderBatchImportStatus.APPROVE_SUCCEEDED.name(), OrderBatchImportStatus.APPROVE_FAILED.name());
     }
 
     private void markDraftsApproved(Long batchId, List<ApprovedOrder> orders, OffsetDateTime now) {

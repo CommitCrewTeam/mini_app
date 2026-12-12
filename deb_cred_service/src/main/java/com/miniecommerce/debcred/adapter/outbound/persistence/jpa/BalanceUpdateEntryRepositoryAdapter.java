@@ -5,14 +5,27 @@ import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateEntryRepositoryP
 import com.miniecommerce.debcred.domain.BalanceUpdateEntry;
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateApprovalSummary;
 import com.miniecommerce.debcred.domain.enums.BalanceUpdateEntryStatus;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRepositoryPort {
+
+    private static final Logger log = LoggerFactory.getLogger(BalanceUpdateEntryRepositoryAdapter.class);
+    private static final List<String> PENDING =
+            List.of(BalanceUpdateEntryStatus.PENDING_VALIDATION.name());
+    private static final List<String> APPROVABLE =
+            BalanceUpdateEntry.approvableStatuses().stream().map(Enum::name).toList();
 
     private final BalanceUpdateEntryJpaRepository repository;
     private final BalanceUpdateJpaMapper mapper;
@@ -24,11 +37,18 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
     }
 
     @Override
-    public void saveAll(Long importId, List<BalanceUpdateEntry> entries) {
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void saveImportedEntries(Long importId, List<? extends BalanceUpdateEntry> entries) {
         if (entries.isEmpty()) {
             return;
         }
-        repository.saveAll(entries.stream().map(entry -> mapper.toEntity(importId, entry)).toList());
+        var entities = entries.stream().map(entry -> {
+            var entity = mapper.toEntity(importId, entry);
+            entity.status = entry.getStatus() == BalanceUpdateEntryStatus.INVALID
+                    ? "INVALID" : "PENDING_VALIDATION";
+            return entity;
+        }).toList();
+        repository.saveAll(entities);
     }
 
     @Override
@@ -39,14 +59,79 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
     }
 
     @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public List<BalanceUpdateEntry> findPendingValidationEntries(Long importId, int size) {
+        return repository.findEntriesSkippingLocked(importId, size, PENDING).stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public List<BalanceUpdateEntry> findApprovableEntries(Long importId, int size) {
+        return repository.findEntriesSkippingLocked(importId, size, APPROVABLE).stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
+
+    @Override
     public long countByImportId(Long importId) {
         return repository.countByImportId(importId);
     }
 
     @Override
+    public long countApprovableEntries(Long importId) {
+        return repository.countByImportIdAndStatusIn(importId, APPROVABLE);
+    }
+
+    @Override
+    public long countPendingValidationEntries(Long importId) {
+        return repository.countByImportIdAndStatusIn(importId, PENDING);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public Set<String> findDuplicateFakeKeys(Long importId, Collection<String> fakeKeys) {
+        if (fakeKeys.isEmpty()) {
+            return Set.of();
+        }
+        return Set.copyOf(repository.findDuplicateFakeKeys(importId, fakeKeys));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void saveImportValidationResults(List<? extends BalanceUpdateEntry> entries) {
+        updateEntriesIfVersionMatches(entries, PENDING);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public List<BalanceUpdateEntry> saveApprovalEntryChanges(List<BalanceUpdateEntry> entries) {
+        return updateEntriesIfVersionMatches(entries, APPROVABLE);
+    }
+
+    /** One transaction per chunk; the affected-row count identifies individual version conflicts. */
+    private List<BalanceUpdateEntry> updateEntriesIfVersionMatches(
+            List<? extends BalanceUpdateEntry> rows, List<String> expectedStatuses) {
+        List<BalanceUpdateEntry> saved = new ArrayList<>();
+        for (BalanceUpdateEntry entry : rows) {
+            int count = repository.updateEntryIfVersionMatches(entry.getId(), entry.getVersion(),
+                    expectedStatuses, entry.getStatus().name(), entry.getMatchVersion(),
+                    entry.getErrorMessage());
+            if (count == 0) {
+                log.warn("Skipped validation write for entry {}: version/status changed", entry.getId());
+            } else if (count == 1) {
+                saved.add(entry);
+            } else {
+                throw new IllegalStateException("Cannot verify optimistic update for entry " + entry.getId());
+            }
+        }
+        return saved;
+    }
+
+    @Override
     public List<BalanceUpdateEntry> findApprovable(Long importId) {
-        return repository.findByImportIdAndStatusInOrderByIdAsc(importId,
-                        approvableStatuses().stream().map(Enum::name).toList()).stream()
+        return repository.findByImportIdAndStatusInOrderByIdAsc(importId, APPROVABLE).stream()
                 .map(mapper::toDomain)
                 .toList();
     }

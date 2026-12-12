@@ -5,6 +5,8 @@ public enum BalanceUpdateImportStatus {
     UPLOAD_IN_PROGRESS,
     /** Upload could not read balances or persist entries. */
     UPLOAD_FAILED,
+    /** Validation job is re-checking the uploaded entries. */
+    VALIDATE_IN_PROGRESS,
     /** Validation passed; the import is ready to approve. */
     VALIDATE_SUCCEEDED,
     /** At least one entry is invalid; approval is blocked. */

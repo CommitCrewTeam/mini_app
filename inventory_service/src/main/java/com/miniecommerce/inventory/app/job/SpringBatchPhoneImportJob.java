@@ -1,5 +1,8 @@
 package com.miniecommerce.inventory.app.job;
 
+import com.miniecommerce.common.batch.BatchJobSubmitter;
+import com.miniecommerce.common.batch.SpringBatchSupport.BatchFileLifecycle;
+import com.miniecommerce.common.batch.SpringBatchSupport;
 import com.miniecommerce.common.storage.FileUtil;
 import com.miniecommerce.inventory.adapter.outbound.mapper.PhoneDraftMapper;
 import com.miniecommerce.inventory.app.port.outbound.phone.BlockingPhoneDraftRepositoryPort;
@@ -13,7 +16,6 @@ import java.nio.file.Path;
 
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.JobExecutionListener;
 import org.springframework.batch.core.JobParametersBuilder;
 import org.springframework.batch.core.Step;
 import org.springframework.batch.core.configuration.annotation.StepScope;
@@ -39,7 +41,7 @@ public class SpringBatchPhoneImportJob {
     private final BatchJobSubmitter submitter;
     private final Job job;
     private final BlockingPhoneImportRepositoryPort phoneImportRepository;
-    private final FileUtil fileUtil;
+    private final BatchFileLifecycle fileLifecycle;
     private final DelimitedLineTokenizer csvTokenizer =
             new DelimitedLineTokenizer();
 
@@ -52,24 +54,19 @@ public class SpringBatchPhoneImportJob {
         this.submitter = submitter;
         this.job = job;
         this.phoneImportRepository = phoneImportRepository;
-        this.fileUtil = fileUtil;
+        this.fileLifecycle = new BatchFileLifecycle(fileUtil);
         this.csvTokenizer.setNames("key", "detail", "quantity");
     }
 
     public JobExecution submit(PhoneImportIngestionContext context) {
         PhoneImport phoneImport = context.phoneImport();
         Path input = context.inputFile();
-        return submitter.submit(job, new JobParametersBuilder()
+        return submitter.submitJob(job, new JobParametersBuilder()
                 .addLong("importId", phoneImport.getId())
                 .addString("mode", phoneImport.getMode().name())
                 .addString("inputFile", input.toAbsolutePath().toString())
-                .toJobParameters(), () -> {
-            try {
-                writeImportResult(phoneImport.getId(), false);
-            } finally {
-                fileUtil.deleteQuietly(input);
-            }
-        });
+                .toJobParameters(), fileLifecycle.onSubmissionFailed(input,
+                        () -> writeImportResult(phoneImport.getId(), false)));
     }
 
     private void writeImportResult(Long id, boolean importJobSucceeded) {
@@ -77,27 +74,19 @@ public class SpringBatchPhoneImportJob {
                 PhoneImport.uploadResultStatuses(), null);
     }
 
-    private JobExecutionListener statusListener() {
-        return new JobExecutionListener() {
-            @Override
-            public void afterJob(JobExecution execution) {
-                Long id = execution.getJobParameters().getLong("importId");
-                try {
-                    boolean uploadSucceeded = PhoneImportUtils.stepCompleted(
-                            execution, PhoneImportUtils.UPLOAD_STEP);
-                    if (!uploadSucceeded) {
-                        writeImportResult(id, false);
-                        return;
-                    }
-                    phoneImportRepository.writeValidationResult(id,
-                            PhoneImportUtils.jobCompleted(execution),
-                            PhoneDraft.approvableStatuses(), PhoneImport.uploadValidationResultStatuses());
-                } finally {
-                    // The job runs in the background, so it is the only owner of the file from here on.
-                    fileUtil.deleteQuietly(execution.getJobParameters().getString("inputFile"));
-                }
+    private void finishUpload(JobExecution execution) {
+        fileLifecycle.afterJob(execution, () -> {
+            Long id = execution.getJobParameters().getLong("importId");
+            boolean uploadSucceeded = SpringBatchSupport.isStepCompleted(
+                    execution, PhoneImportUtils.UPLOAD_STEP);
+            if (!uploadSucceeded) {
+                writeImportResult(id, false);
+                return;
             }
-        };
+            phoneImportRepository.writeValidationResult(id,
+                    SpringBatchSupport.isJobCompleted(execution),
+                    PhoneDraft.approvableStatuses(), PhoneImport.uploadValidationResultStatuses());
+        });
     }
 
     @Bean
@@ -168,7 +157,7 @@ public class SpringBatchPhoneImportJob {
 
         return new JobBuilder(PhoneImportUtils.UPLOAD_JOB, repository)
                 .preventRestart()
-                .listener(statusListener())
+                .listener(SpringBatchSupport.afterJobFactory(this::finishUpload))
                 .start(upload)
                 .next(validateStep)
                 .build();

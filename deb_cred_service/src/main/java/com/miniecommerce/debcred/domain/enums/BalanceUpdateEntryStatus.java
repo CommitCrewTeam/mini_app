@@ -1,6 +1,8 @@
 package com.miniecommerce.debcred.domain.enums;
 
 public enum BalanceUpdateEntryStatus {
+    /** Staged CSV row awaiting account validation. */
+    PENDING_VALIDATION,
     /** Row is valid and balance version matches the upload snapshot. */
     VALID,
     /** Row is valid but the balance changed since upload, or matched with drift. */

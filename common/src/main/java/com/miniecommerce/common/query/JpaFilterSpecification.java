@@ -1,9 +1,8 @@
-package com.miniecommerce.debcred.adapter.outbound.persistence.jpa.support;
+package com.miniecommerce.common.query;
 
 import com.miniecommerce.common.exception.AppException;
 import com.miniecommerce.common.exception.ErrorCode;
-import com.miniecommerce.common.query.Filter;
-import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import java.time.OffsetDateTime;
@@ -12,7 +11,10 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.data.jpa.domain.Specification;
 
-/** Translates the shared JSON filter model into a JPA Specification for blocking repositories. */
+/**
+ * Translates the shared JSON filter model into a JPA Specification. Blocking counterpart of
+ * {@link FilterConverter}, which targets R2DBC criteria.
+ */
 public final class JpaFilterSpecification {
 
     private JpaFilterSpecification() {
@@ -25,10 +27,7 @@ public final class JpaFilterSpecification {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             for (Filter filter : filters) {
-                Class<?> type = fieldTypes.get(filter.field());
-                if (type == null) {
-                    throw invalid("Unsupported filter field: " + filter.field());
-                }
+                Class<?> type = typeOf(filter.field(), fieldTypes);
                 predicates.add(predicate(cb, root.get(filter.field()), filter, type));
             }
             return cb.and(predicates.toArray(new Predicate[0]));
@@ -36,8 +35,7 @@ public final class JpaFilterSpecification {
     }
 
     @SuppressWarnings({ "unchecked", "rawtypes" })
-    private static Predicate predicate(jakarta.persistence.criteria.CriteriaBuilder cb, Path<Object> path,
-            Filter filter, Class<?> type) {
+    private static Predicate predicate(CriteriaBuilder cb, Path<Object> path, Filter filter, Class<?> type) {
         return switch (filter.operator()) {
             case EQ -> cb.equal(path, value(filter.value(), type));
             case NE -> cb.notEqual(path, value(filter.value(), type));
@@ -58,6 +56,14 @@ public final class JpaFilterSpecification {
             case IS_NULL -> cb.isNull(path);
             case IS_NOT_NULL -> cb.isNotNull(path);
         };
+    }
+
+    private static Class<?> typeOf(String field, Map<String, Class<?>> fieldTypes) {
+        Class<?> type = fieldTypes.get(field);
+        if (type == null) {
+            throw invalid("Unsupported filter field: " + field);
+        }
+        return type;
     }
 
     private static List<Object> values(List<String> rawValues, Class<?> type) {

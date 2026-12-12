@@ -13,6 +13,9 @@ public interface BalanceUpdateUseCase {
     /** Synchronously parses, validates and persists the upload; returns the import id. */
     Long importFile(ImportBalanceUpdatesCommand command);
 
+    /** Re-runs account validation for an import whose entries are already stored. */
+    Long validate(Long importId);
+
     /** Re-checks live balance versions and queues execute commands; expected rejections are returned. */
     BalanceUpdateApprovalResult approve(ApproveBalanceUpdateCommand command);
 

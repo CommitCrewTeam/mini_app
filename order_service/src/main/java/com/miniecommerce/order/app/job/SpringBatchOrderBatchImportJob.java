@@ -1,5 +1,9 @@
 package com.miniecommerce.order.app.job;
 
+import com.miniecommerce.common.batch.BatchJobSubmitter;
+import com.miniecommerce.common.batch.SpringBatchSupport.BatchFileLifecycle;
+import com.miniecommerce.common.batch.SpringBatchSupport;
+
 import com.miniecommerce.common.domain.SagaStepFail;
 import com.miniecommerce.common.exception.AppException;
 import com.miniecommerce.common.exception.ErrorCode;
@@ -11,7 +15,6 @@ import java.nio.file.Path;
 import java.util.List;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.JobExecutionListener;
 import org.springframework.batch.core.JobParametersBuilder;
 import org.springframework.batch.core.Step;
 import org.springframework.batch.core.configuration.annotation.StepScope;
@@ -44,7 +47,7 @@ public class SpringBatchOrderBatchImportJob {
     private final BatchJobSubmitter submitter;
     private final Job job;
     private final BlockingOrderBatchImportRepositoryPort blockingRepository;
-    private final FileUtil fileUtil;
+    private final BatchFileLifecycle fileLifecycle;
     // Excel writes ';' or tab delimited files in some locales, so accept those too.
     private final List<DelimitedLineTokenizer> csvTokenizers = List.of(
             new DelimitedLineTokenizer(","),
@@ -59,37 +62,26 @@ public class SpringBatchOrderBatchImportJob {
         this.submitter = submitter;
         this.job = job;
         this.blockingRepository = blockingRepository;
-        this.fileUtil = fileUtil;
+        this.fileLifecycle = new BatchFileLifecycle(fileUtil);
         // The optional sixth column is saga_step_fail; five-column files remain supported.
     }
 
     public JobExecution submit(Long importId, Path input) {
-        return submitter.submit(job, new JobParametersBuilder()
+        return submitter.submitJob(job, new JobParametersBuilder()
                 .addLong("importId", importId)
                 .addString("inputFile", input.toAbsolutePath().toString())
-                .toJobParameters(), () -> {
-            try {
-                blockingRepository.writeUploadResult(importId, false);
-            } finally {
-                fileUtil.deleteQuietly(input);
-            }
-        });
+                .toJobParameters(), fileLifecycle.onSubmissionFailed(input,
+                        () -> blockingRepository.writeUploadResult(importId, false)));
     }
 
-    private JobExecutionListener statusListener() {
-        return new JobExecutionListener() {
-            @Override
-            public void afterJob(JobExecution execution) {
-                Long id = execution.getJobParameters().getLong("importId");
-                try {
-                    boolean uploadSucceeded = OrderBatchImportUtils.stepCompleted(
-                            execution, OrderBatchImportUtils.UPLOAD_STEP);
-                    blockingRepository.writeUploadResult(id, uploadSucceeded);
-                } finally {
-                    fileUtil.deleteQuietly(execution.getJobParameters().getString("inputFile"));
-                }
-            }
-        };
+    private void finishUpload(JobExecution execution) {
+        fileLifecycle.afterJob(execution, () -> {
+            Long id = execution.getJobParameters().getLong("importId");
+            boolean uploadSucceeded = SpringBatchSupport.isJobCompleted(execution)
+                    && OrderBatchImportUtils.isStepCompleted(
+                    execution, OrderBatchImportUtils.UPLOAD_STEP);
+            blockingRepository.writeUploadResult(id, uploadSucceeded);
+        });
     }
 
     @Bean
@@ -250,7 +242,7 @@ public class SpringBatchOrderBatchImportJob {
 
         return new JobBuilder(OrderBatchImportUtils.UPLOAD_JOB, repository)
                 .preventRestart()
-                .listener(statusListener())
+                .listener(SpringBatchSupport.afterJobFactory(this::finishUpload))
                 .start(upload)
                 .build();
     }

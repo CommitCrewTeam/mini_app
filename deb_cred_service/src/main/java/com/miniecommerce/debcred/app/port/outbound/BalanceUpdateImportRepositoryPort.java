@@ -9,6 +9,12 @@ public interface BalanceUpdateImportRepositoryPort {
 
     BalanceUpdateImport save(BalanceUpdateImport balanceUpdateImport);
 
+    /** Atomically moves a retryable import to VALIDATE_IN_PROGRESS; false when it is not claimable. */
+    boolean claimForValidation(Long id);
+
+    /** Atomically moves a VALIDATE_SUCCEEDED import to APPROVE_IN_PROGRESS; false when it is not claimable. */
+    boolean claimImportForApproval(BalanceUpdateImport header);
+
     Optional<BalanceUpdateImport> findById(Long id);
 
     List<BalanceUpdateImport> findPage(List<Filter> filters, int page, int size);

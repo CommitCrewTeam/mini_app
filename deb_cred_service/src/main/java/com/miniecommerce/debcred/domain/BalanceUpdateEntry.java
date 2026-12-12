@@ -4,7 +4,11 @@ import com.miniecommerce.debcred.domain.BalanceUpdatePojo.AccountBalanceSnapshot
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateSourceRow;
 import com.miniecommerce.debcred.domain.enums.BalanceUpdateEntryStatus;
 import com.miniecommerce.debcred.domain.enums.Direction;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -23,6 +27,12 @@ public class BalanceUpdateEntry {
     private Direction direction;
     private Long amount;
     private String currency;
+    /**
+     * Fake key used only to exercise full-file duplicate detection: it is derived from the row
+     * content, so two identical rows get the same key and can be flagged by validation. It is
+     * NOT a real business key.
+     */
+    private String fakeKey;
     /** account_balance.version observed at upload; approval compares the live value against it. */
     private Long matchVersion;
     private BalanceUpdateEntryStatus status;
@@ -34,7 +44,7 @@ public class BalanceUpdateEntry {
     }
 
     public BalanceUpdateEntry(Long id, Long version, Long importId, long rowNumber, Long accountId,
-            Direction direction, Long amount, String currency, Long matchVersion,
+            Direction direction, Long amount, String currency, String fakeKey, Long matchVersion,
             BalanceUpdateEntryStatus status, String errorMessage, OffsetDateTime createdAt,
             OffsetDateTime updatedAt) {
         this.id = id;
@@ -45,6 +55,7 @@ public class BalanceUpdateEntry {
         this.direction = direction;
         this.amount = amount;
         this.currency = currency;
+        this.fakeKey = fakeKey;
         this.matchVersion = matchVersion;
         this.status = status;
         this.errorMessage = errorMessage;
@@ -81,26 +92,49 @@ public class BalanceUpdateEntry {
         }
         OffsetDateTime now = OffsetDateTime.now();
         return new BalanceUpdateEntry(null, null, null, rowNumber, accountId, direction, amount, currency,
+                fakeKey(rowNumber, accountId, direction, amount, currency),
                 null, error == null ? BalanceUpdateEntryStatus.VALID : BalanceUpdateEntryStatus.INVALID,
                 error, now, now);
     }
 
     private static BalanceUpdateEntry invalidRow(long rowNumber, String error) {
         OffsetDateTime now = OffsetDateTime.now();
-        return new BalanceUpdateEntry(null, null, null, rowNumber, null, null, null, null, null,
-                BalanceUpdateEntryStatus.INVALID, error, now, now);
+        return new BalanceUpdateEntry(null, null, null, rowNumber, null, null, null, null,
+                fakeKey(rowNumber, null, null, null, null),
+                null, BalanceUpdateEntryStatus.INVALID, error, now, now);
     }
 
     /**
-     * Upload-time validation. The account balance snapshot is the baseline; a missing account or
-     * currency mismatch is INVALID. Rows already INVALID from parsing keep their parse error.
+     * Deterministic fake key: identical parsed rows share a key so the validation job can detect
+     * duplicates in the whole file. Rows that did not parse fall back to a row-based key; they are
+     * already INVALID, so they only need to stay non-null and collision-free.
      */
-    public void validateForImport(boolean duplicate, AccountBalanceSnapshot snapshot) {
+    private static String fakeKey(long rowNumber, Long accountId, Direction direction, Long amount,
+            String currency) {
+        if (accountId == null || direction == null || amount == null || currency == null) {
+            return "row-" + rowNumber;
+        }
+        String content = accountId + "|" + direction + "|" + amount + "|" + currency;
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(content.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException error) {
+            throw new IllegalStateException("SHA-256 is not available", error);
+        }
+    }
+
+    /**
+     * Upload-time validation. Duplicate fake_key detection is done per chunk against the rows
+     * already persisted; the account service batch lookup is the only account check (a missing
+     * account is INVALID). Rows already INVALID from parsing keep their parse error.
+     */
+    public void validateForImport(boolean duplicateKey, AccountBalanceSnapshot snapshot) {
         if (status == BalanceUpdateEntryStatus.INVALID && errorMessage != null) {
             return;
         }
-        if (duplicate) {
-            markInvalid("Duplicate account_id in import");
+        if (duplicateKey) {
+            markInvalid("Duplicate fake_key in import");
             return;
         }
         if (snapshot == null) {
@@ -244,6 +278,14 @@ public class BalanceUpdateEntry {
 
     public void setCurrency(String currency) {
         this.currency = currency;
+    }
+
+    public String getFakeKey() {
+        return fakeKey;
+    }
+
+    public void setFakeKey(String fakeKey) {
+        this.fakeKey = fakeKey;
     }
 
     public Long getMatchVersion() {

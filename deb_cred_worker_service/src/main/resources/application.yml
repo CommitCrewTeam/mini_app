@@ -4,11 +4,6 @@ server:
 spring:
   application:
     name: deb_cred_worker_service
-  batch:
-    job:
-      enabled: false
-    jdbc:
-      initialize-schema: never
   datasource:
     # Shares the deb_cred_service database: the worker reads QUEUED entries and writes its
     # attempts into the same schema as the coordinator.
@@ -16,7 +11,8 @@ spring:
     username: ${DB_USER:ecommerce_user}
     password: ${DB_PASSWORD:ecommerce_password}
     hikari:
-      maximum-pool-size: 50
+      maximum-pool-size: 10
+      minimum-idle: 2
   jpa:
     hibernate:
       ddl-auto: validate

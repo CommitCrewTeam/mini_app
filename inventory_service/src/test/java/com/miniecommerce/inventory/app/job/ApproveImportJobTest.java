@@ -1,5 +1,7 @@
 package com.miniecommerce.inventory.app.job;
 
+import com.miniecommerce.common.batch.BatchJobSubmitter;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -20,13 +22,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
+import org.springframework.batch.core.BatchStatus;
+import org.springframework.batch.core.ExitStatus;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobParameters;
 import org.springframework.batch.core.JobParametersBuilder;
-import org.springframework.batch.core.JobExecutionListener;
-import org.springframework.batch.core.BatchStatus;
-import org.springframework.batch.core.ExitStatus;
 import org.springframework.batch.core.job.flow.JobExecutionDecider;
 import org.springframework.batch.core.launch.JobLauncher;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -87,13 +88,12 @@ class ApproveImportJobTest {
     })
     void listenerPreservesBusinessOutcome(String exit, BatchStatus status) {
         var repository = mock(BlockingPhoneImportRepositoryPort.class);
-        JobExecutionListener listener = ReflectionTestUtils.invokeMethod(
-                new ApproveImportJob.ApprovalConfiguration(), "approvalListener", repository);
         var execution = new JobExecution(1L, new JobParametersBuilder().addLong("importId", 10L).toJobParameters());
         execution.setStatus(status);
         execution.setExitStatus(new ExitStatus(exit));
 
-        listener.afterJob(execution);
+        ReflectionTestUtils.invokeMethod(
+                new ApproveImportJob.ApprovalConfiguration(), "finishApproval", execution, repository);
 
         switch (exit) {
             case "WARNINGS_UNCONFIRMED" -> verify(repository).writeStatusResult(10L, false,
