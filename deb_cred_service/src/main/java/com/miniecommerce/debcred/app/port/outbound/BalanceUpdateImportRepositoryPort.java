@@ -12,6 +12,9 @@ public interface BalanceUpdateImportRepositoryPort {
     /** Atomically moves a retryable import to VALIDATE_IN_PROGRESS; false when it is not claimable. */
     boolean claimForValidation(Long id);
 
+    /** Marks a still-running validation as failed without loading the import. */
+    boolean markValidationFailedIfInProgress(Long id, String error);
+
     /** Atomically moves a VALIDATE_SUCCEEDED import to APPROVE_IN_PROGRESS; false when it is not claimable. */
     boolean claimImportForApproval(BalanceUpdateImport header);
 

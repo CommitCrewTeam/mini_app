@@ -15,7 +15,7 @@ import org.springframework.batch.support.transaction.ResourcelessTransactionMana
 class BalanceImportEntryProcessorTest {
 
     private final BalanceImportJob job = new BalanceImportJob(
-            mock(BatchJobSubmitter.class), mock(Job.class), mock(Job.class),
+            mock(BatchJobSubmitter.class), mock(Job.class),
             mock(com.miniecommerce.debcred.app.port.outbound.BalanceUpdateImportRepositoryPort.class),
             mock(com.miniecommerce.debcred.app.port.outbound.BalanceUpdateEntryRepositoryPort.class),
             new SpringTransactionRunner(new ResourcelessTransactionManager()),
@@ -23,7 +23,7 @@ class BalanceImportEntryProcessorTest {
 
     @Test
     void missingAccountIdIsPersistedAsInvalidInsteadOfBeingDropped() throws Exception {
-        var entry = job.balanceImportEntryProcessor().process(
+        var entry = job.convertCsvRowToImportEntry().process(
                 new BalanceUpdateSourceRow(3, "", "DEBIT", "100", "USD", null, false));
         assertNotNull(entry);
         assertEquals(BalanceUpdateEntryStatus.INVALID, entry.getStatus());
@@ -32,7 +32,7 @@ class BalanceImportEntryProcessorTest {
 
     @Test
     void unparseableColumnsArePersistedAsInvalid() throws Exception {
-        var entry = job.balanceImportEntryProcessor().process(
+        var entry = job.convertCsvRowToImportEntry().process(
                 new BalanceUpdateSourceRow(4, null, null, null, null, "Cannot parse CSV columns", false));
         assertNotNull(entry);
         assertEquals(BalanceUpdateEntryStatus.INVALID, entry.getStatus());
@@ -41,7 +41,7 @@ class BalanceImportEntryProcessorTest {
 
     @Test
     void nonNumericAccountIdIsPersistedAsInvalid() throws Exception {
-        var entry = job.balanceImportEntryProcessor().process(
+        var entry = job.convertCsvRowToImportEntry().process(
                 new BalanceUpdateSourceRow(5, "abc", "DEBIT", "100", "USD", null, false));
         assertNotNull(entry);
         assertEquals(BalanceUpdateEntryStatus.INVALID, entry.getStatus());
@@ -50,7 +50,7 @@ class BalanceImportEntryProcessorTest {
 
     @Test
     void invalidDirectionIsPersistedAsInvalid() throws Exception {
-        var entry = job.balanceImportEntryProcessor().process(
+        var entry = job.convertCsvRowToImportEntry().process(
                 new BalanceUpdateSourceRow(6, "42", "SIDEWAYS", "100", "USD", null, false));
         assertNotNull(entry);
         assertEquals(BalanceUpdateEntryStatus.INVALID, entry.getStatus());
@@ -59,7 +59,7 @@ class BalanceImportEntryProcessorTest {
 
     @Test
     void validRowIsAccepted() throws Exception {
-        var entry = job.balanceImportEntryProcessor().process(
+        var entry = job.convertCsvRowToImportEntry().process(
                 new BalanceUpdateSourceRow(7, "42", "CREDIT", "100", "USD", null, false));
         assertNotNull(entry);
         assertEquals(BalanceUpdateEntryStatus.VALID, entry.getStatus());

@@ -45,6 +45,11 @@ public class BalanceUpdateImportRepositoryAdapter implements BalanceUpdateImport
     }
 
     @Override
+    public boolean markValidationFailedIfInProgress(Long id, String error) {
+        return repository.markValidationFailedIfInProgress(id, error) == 1;
+    }
+
+    @Override
     public boolean claimImportForApproval(BalanceUpdateImport header) {
         return repository.claimImportForApproval(header.getId(), header.getVersion()) == 1;
     }
