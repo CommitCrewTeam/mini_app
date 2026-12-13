@@ -20,12 +20,24 @@ public class BalanceUpdateImportJdbcRepository {
                 """, id, version);
     }
 
-    public int finishValidationIfVersionMatches(Long id, Long version, String status, String error) {
+    public int finishValidation(Long id) {
         return jdbcTemplate.update("""
-                UPDATE balance_update_import
-                SET status = ?, error = ?, version = version + 1, updated_at = CURRENT_TIMESTAMP
-                WHERE id = ? AND version = ? AND status = 'VALIDATE_IN_PROGRESS'
-                """, status, error, id, version);
+                UPDATE balance_update_import i
+                SET status = CASE
+                        WHEN EXISTS (
+                            SELECT 1
+                            FROM balance_update_entry e
+                            WHERE e.import_id = i.id
+                            GROUP BY e.import_id
+                            HAVING COUNT(*) = SUM(CASE WHEN e.status IN ('VALID', 'WARNING') THEN 1 ELSE 0 END)
+                        ) THEN 'VALIDATE_SUCCEEDED'
+                        ELSE 'VALIDATE_FAILED'
+                    END,
+                    error = NULL,
+                    version = version + 1,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE i.id = ? AND i.status IN ('UPLOAD_IN_PROGRESS', 'VALIDATE_IN_PROGRESS')
+                """, id);
     }
 
     public int claimImportForValidation(Long id) {
@@ -35,6 +47,15 @@ public class BalanceUpdateImportJdbcRepository {
                 WHERE id = ?
                   AND status IN ('VALIDATE_SUCCEEDED', 'VALIDATE_FAILED', 'APPROVE_VALIDATION_FAILED')
                 """, id);
+    }
+
+    public int markUploadFailed(Long id, String error) {
+        return jdbcTemplate.update("""
+                UPDATE balance_update_import
+                SET status = 'UPLOAD_FAILED', error = ?,
+                    version = version + 1, updated_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND status = 'UPLOAD_IN_PROGRESS'
+                """, error, id);
     }
 
     public int markValidationFailedIfInProgress(Long id, String error) {

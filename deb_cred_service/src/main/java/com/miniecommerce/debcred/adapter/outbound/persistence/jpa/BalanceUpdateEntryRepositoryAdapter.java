@@ -1,5 +1,6 @@
 package com.miniecommerce.debcred.adapter.outbound.persistence.jpa;
 
+import com.miniecommerce.debcred.adapter.outbound.persistence.jdbc.BalanceUpdateEntryJdbcRepository;
 import com.miniecommerce.debcred.adapter.outbound.persistence.jpa.mapper.BalanceUpdateJpaMapper;
 import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateEntryRepositoryPort;
 import com.miniecommerce.debcred.domain.BalanceUpdateEntry;
@@ -29,25 +30,26 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
 
     private final BalanceUpdateEntryJpaRepository repository;
     private final BalanceUpdateJpaMapper mapper;
+    private final BalanceUpdateEntryJdbcRepository jdbcRepository;
 
     public BalanceUpdateEntryRepositoryAdapter(BalanceUpdateEntryJpaRepository repository,
-                                               BalanceUpdateJpaMapper mapper) {
+                                               BalanceUpdateJpaMapper mapper,
+                                               BalanceUpdateEntryJdbcRepository jdbcRepository) {
         this.repository = repository;
         this.mapper = mapper;
+        this.jdbcRepository = jdbcRepository;
     }
 
     @Override
     public void saveImportedEntries(Long importId, List<? extends BalanceUpdateEntry> entries) {
-        if (entries.isEmpty()) {
-            return;
-        }
-        var entities = entries.stream().map(entry -> {
-            var entity = mapper.toEntity(importId, entry);
-            entity.status = entry.getStatus() == BalanceUpdateEntryStatus.INVALID
-                    ? "INVALID" : "PENDING_VALIDATION";
-            return entity;
-        }).toList();
-        repository.saveAll(entities);
+        jdbcRepository.insertImportedEntries(importId, entries);
+    }
+
+    /**
+     * JPA variant kept for manual testing; the import job uses {@link #saveImportedEntries}.
+     */
+    public void saveImportedEntriesJpa(Long importId, List<? extends BalanceUpdateEntry> entries) {
+        repository.saveAll(entries.stream().map(entry -> mapper.toEntity(importId, entry)).toList());
     }
 
     @Override

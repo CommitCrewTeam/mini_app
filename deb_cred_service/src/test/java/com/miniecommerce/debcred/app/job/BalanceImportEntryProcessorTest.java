@@ -19,7 +19,6 @@ class BalanceImportEntryProcessorTest {
     private final BalanceImportJob job = new BalanceImportJob(
             mock(BatchJobSubmitter.class), mock(Job.class),
             mock(com.miniecommerce.debcred.app.port.outbound.BalanceUpdateImportRepositoryPort.class),
-            mock(com.miniecommerce.debcred.app.port.outbound.BalanceUpdateEntryRepositoryPort.class),
             new SpringTransactionRunner(new ResourcelessTransactionManager()),
             mock(com.miniecommerce.common.storage.FileUtil.class));
 
