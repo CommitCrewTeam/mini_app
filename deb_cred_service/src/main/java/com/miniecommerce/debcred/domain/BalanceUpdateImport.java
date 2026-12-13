@@ -75,6 +75,11 @@ public class BalanceUpdateImport {
         this.status = BalanceUpdateImportStatus.UPLOAD_FAILED;
     }
 
+    public void markValidationFailed(String error) {
+        this.error = error;
+        this.status = BalanceUpdateImportStatus.VALIDATE_FAILED;
+    }
+
     public void markApprovalStarted() {
         this.status = BalanceUpdateImportStatus.APPROVE_IN_PROGRESS;
     }

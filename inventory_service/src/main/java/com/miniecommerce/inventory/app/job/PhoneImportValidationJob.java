@@ -1,5 +1,7 @@
 package com.miniecommerce.inventory.app.job;
 
+import com.miniecommerce.common.batch.BatchJobSubmitter;
+import com.miniecommerce.common.batch.SpringBatchSupport;
 import com.miniecommerce.inventory.app.port.outbound.phone.BlockingPhoneDraftRepositoryPort;
 import com.miniecommerce.inventory.app.port.outbound.phone.BlockingPhoneImportRepositoryPort;
 import com.miniecommerce.inventory.app.port.outbound.phone.BlockingPhoneRepositoryPort;
@@ -12,7 +14,6 @@ import java.util.List;
 import java.util.Objects;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.JobExecutionListener;
 import org.springframework.batch.core.JobParametersBuilder;
 import org.springframework.batch.core.Step;
 import org.springframework.batch.core.configuration.annotation.StepScope;
@@ -47,11 +48,16 @@ public class PhoneImportValidationJob {
 
     public Long submitValidation(PhoneImportValidationContext context) {
         Long id = context.importId();
-        return submitter.submit(validationJob, new JobParametersBuilder()
+        return submitter.submitJob(validationJob, new JobParametersBuilder()
                 .addLong("importId", id)
                 .addString("mode", context.mode().name())
                 .addString("attempt", java.util.UUID.randomUUID().toString())
                 .toJobParameters(), () -> finishValidation(id, false)).getId();
+    }
+
+    private void finishValidation(JobExecution execution) {
+        Long id = execution.getJobParameters().getLong("importId");
+        finishValidation(id, SpringBatchSupport.isJobCompleted(execution));
     }
 
     private void finishValidation(Long id, boolean validationJobSucceeded) {
@@ -59,21 +65,11 @@ public class PhoneImportValidationJob {
                 PhoneDraft.approvableStatuses(), PhoneImport.validationResultStatuses());
     }
 
-    private JobExecutionListener statusListener() {
-        return new JobExecutionListener() {
-            @Override
-            public void afterJob(JobExecution execution) {
-                Long id = execution.getJobParameters().getLong("importId");
-                finishValidation(id, PhoneImportUtils.jobCompleted(execution));
-            }
-        };
-    }
-
     @Bean(PhoneImportUtils.VALIDATE_JOB)
     public Job phoneValidateJob(JobRepository repository,
             @Qualifier(PhoneImportUtils.VALIDATE_STEP) Step validateStep) {
         return new JobBuilder(PhoneImportUtils.VALIDATE_JOB, repository).preventRestart()
-                .listener(statusListener()).start(validateStep).build();
+                .listener(SpringBatchSupport.afterJobFactory(this::finishValidation)).start(validateStep).build();
     }
 
     @Bean

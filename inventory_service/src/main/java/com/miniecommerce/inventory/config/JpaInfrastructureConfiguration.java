@@ -1,6 +1,6 @@
 package com.miniecommerce.inventory.config;
 
-import com.miniecommerce.inventory.app.job.BatchJobSubmitter;
+import com.miniecommerce.common.batch.BatchJobSubmitter;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
 import org.springframework.batch.core.launch.support.TaskExecutorJobLauncher;

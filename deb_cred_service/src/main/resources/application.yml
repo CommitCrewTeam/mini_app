@@ -9,7 +9,8 @@ spring:
     username: ${DB_USER:ecommerce_user}
     password: ${DB_PASSWORD:ecommerce_password}
     hikari:
-      maximum-pool-size: 50
+      maximum-pool-size: 10
+      minimum-idle: 2
   jpa:
     hibernate:
       ddl-auto: validate
@@ -34,6 +35,10 @@ spring:
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
 
 app:
+  approval:
+    batch-size: ${APPROVAL_BATCH_SIZE:200}
+  import:
+    batch-size: ${IMPORT_BATCH_SIZE:200}
   auth:
     url: ${AUTH_URL:http://localhost:6003}
   worker:

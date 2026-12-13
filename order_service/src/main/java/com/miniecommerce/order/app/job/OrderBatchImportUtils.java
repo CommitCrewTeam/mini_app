@@ -1,6 +1,6 @@
 package com.miniecommerce.order.app.job;
 
-import org.springframework.batch.core.BatchStatus;
+import com.miniecommerce.common.batch.SpringBatchSupport;
 import org.springframework.batch.core.JobExecution;
 
 public final class OrderBatchImportUtils {
@@ -11,9 +11,7 @@ public final class OrderBatchImportUtils {
     public static final String APPROVE_JOB = "orderBatchApproveJob";
     public static final String APPROVE_STEP = "orderBatchApproveStep";
 
-    public static boolean stepCompleted(JobExecution execution, String stepName) {
-        return execution.getStepExecutions().stream()
-                .anyMatch(step -> stepName.equals(step.getStepName())
-                        && step.getStatus() == BatchStatus.COMPLETED);
+    public static boolean isStepCompleted(JobExecution execution, String stepName) {
+        return SpringBatchSupport.isStepCompleted(execution, stepName);
     }
 }

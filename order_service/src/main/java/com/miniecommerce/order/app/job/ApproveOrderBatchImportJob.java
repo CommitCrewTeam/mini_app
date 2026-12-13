@@ -1,5 +1,8 @@
 package com.miniecommerce.order.app.job;
 
+import com.miniecommerce.common.batch.BatchJobSubmitter;
+import com.miniecommerce.common.batch.SpringBatchSupport;
+
 import com.miniecommerce.order.app.port.outbound.persistence.BlockingOrderBatchImportRepositoryPort;
 import com.miniecommerce.order.domain.OrderBatchDraft;
 import com.miniecommerce.order.domain.enums.OrderBatchDraftStatus;
@@ -9,7 +12,6 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.JobExecutionListener;
 import org.springframework.batch.core.JobParametersBuilder;
 import org.springframework.batch.core.Step;
 import org.springframework.batch.core.configuration.annotation.StepScope;
@@ -51,7 +53,7 @@ public class ApproveOrderBatchImportJob {
     }
 
     public JobExecution submit(Long importId) {
-        return submitter.submit(approvalJob, new JobParametersBuilder()
+        return submitter.submitJob(approvalJob, new JobParametersBuilder()
                 .addLong(IMPORT_ID, importId)
                 // Unique attempt lets a failed approval be submitted again with the same import.
                 .addString("attempt", UUID.randomUUID().toString())
@@ -101,17 +103,13 @@ public class ApproveOrderBatchImportJob {
                     .build();
         }
 
-        private JobExecutionListener statusListener(
+        private void finishApproval(JobExecution execution,
                 BlockingOrderBatchImportRepositoryPort blockingRepository) {
-            return new JobExecutionListener() {
-                @Override
-                public void afterJob(JobExecution execution) {
-                    Long id = execution.getJobParameters().getLong(IMPORT_ID);
-                    boolean approved = OrderBatchImportUtils.stepCompleted(
-                            execution, OrderBatchImportUtils.APPROVE_STEP);
-                    blockingRepository.writeApproveResult(id, approved);
-                }
-            };
+            Long id = execution.getJobParameters().getLong(IMPORT_ID);
+            boolean approved = SpringBatchSupport.isJobCompleted(execution)
+                    && OrderBatchImportUtils.isStepCompleted(
+                    execution, OrderBatchImportUtils.APPROVE_STEP);
+            blockingRepository.writeApproveResult(id, approved);
         }
 
         @Bean(OrderBatchImportUtils.APPROVE_JOB)
@@ -121,7 +119,7 @@ public class ApproveOrderBatchImportJob {
                 BlockingOrderBatchImportRepositoryPort blockingRepository) {
             return new JobBuilder(OrderBatchImportUtils.APPROVE_JOB, repository)
                     .preventRestart()
-                    .listener(statusListener(blockingRepository))
+                    .listener(SpringBatchSupport.afterJobFactory(execution -> finishApproval(execution, blockingRepository)))
                     .start(approveStep)
                     .build();
         }

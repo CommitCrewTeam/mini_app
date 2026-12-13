@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.miniecommerce.auth.app.job.BatchJobSubmitter;
+import com.miniecommerce.common.batch.BatchJobSubmitter;
 import com.miniecommerce.common.exception.AppException;
 import com.miniecommerce.common.exception.ErrorCode;
 import com.miniecommerce.common.response.ApiResponse;
@@ -41,7 +41,7 @@ public class AccountImportController {
     try {
       file.transferTo(input);
       JobExecution execution =
-          accountBatchJobSubmitter.submit(
+          accountBatchJobSubmitter.submitJob(
               accountImportJob,
               new JobParametersBuilder()
                   .addString("inputFile", input.toAbsolutePath().toString())

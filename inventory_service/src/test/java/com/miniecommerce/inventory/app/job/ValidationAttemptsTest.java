@@ -1,5 +1,7 @@
 package com.miniecommerce.inventory.app.job;
 
+import com.miniecommerce.common.batch.BatchJobSubmitter;
+
 import com.miniecommerce.inventory.app.port.outbound.phone.BlockingPhoneImportRepositoryPort;
 import com.miniecommerce.inventory.domain.PhoneImportPojo.PhoneImportValidationContext;
 import com.miniecommerce.inventory.domain.enums.ImportMode;

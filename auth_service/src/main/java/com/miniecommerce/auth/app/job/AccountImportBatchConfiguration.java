@@ -4,13 +4,12 @@ import com.miniecommerce.auth.app.port.outbound.PasswordHasherPort;
 import com.miniecommerce.auth.app.service.AccountJournalService;
 import com.miniecommerce.auth.domain.AccountImportPojo.AccountImportRecord;
 import com.miniecommerce.auth.domain.AccountImportPojo.AccountImportRow;
+import com.miniecommerce.common.batch.SpringBatchSupport;
 import com.miniecommerce.common.storage.FileUtil;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.batch.core.Job;
-import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.JobExecutionListener;
 import org.springframework.batch.core.Step;
 import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.core.job.builder.JobBuilder;
@@ -129,14 +128,9 @@ public class AccountImportBatchConfiguration {
       JobRepository jobRepository, @Qualifier(STEP_NAME) Step step, FileUtil fileUtil) {
     return new JobBuilder(JOB_NAME, jobRepository)
         .preventRestart()
-        .listener(
-            new JobExecutionListener() {
-              @Override
-              public void afterJob(JobExecution execution) {
-                // The job owns the temporary upload from the moment it is submitted.
-                fileUtil.deleteQuietly(execution.getJobParameters().getString("inputFile"));
-              }
-            })
+        // The job owns the temporary upload from the moment it is submitted.
+        .listener(SpringBatchSupport.afterJobFactory(execution -> fileUtil.deleteQuietly(
+            execution.getJobParameters().getString("inputFile"))))
         .start(step)
         .build();
   }

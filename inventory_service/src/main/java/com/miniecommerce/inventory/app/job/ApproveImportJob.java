@@ -1,5 +1,8 @@
 package com.miniecommerce.inventory.app.job;
 
+import com.miniecommerce.common.batch.BatchJobSubmitter;
+import com.miniecommerce.common.batch.SpringBatchSupport;
+
 import com.miniecommerce.inventory.app.port.outbound.phone.BlockingPhoneDraftRepositoryPort;
 import com.miniecommerce.inventory.app.port.outbound.phone.BlockingPhoneImportRepositoryPort;
 import com.miniecommerce.inventory.app.port.outbound.phone.BlockingPhoneRepositoryPort;
@@ -14,7 +17,6 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.JobExecutionListener;
 import org.springframework.batch.core.JobParametersBuilder;
 import org.springframework.batch.core.Step;
 import org.springframework.batch.core.configuration.annotation.StepScope;
@@ -55,7 +57,7 @@ public class ApproveImportJob {
 
     public JobExecution submit(PhoneImportApprovalContext context) {
         Long importId = context.importId();
-        return submitter.submit(approvalJob, new JobParametersBuilder()
+        return submitter.submitJob(approvalJob, new JobParametersBuilder()
                 .addLong(IMPORT_ID, importId)
                 .addString("mode", context.mode().name())
                 .addString("warningSkip", Boolean.toString(context.warningSkip()))
@@ -144,25 +146,21 @@ public class ApproveImportJob {
             };
         }
 
-        private JobExecutionListener approvalListener(BlockingPhoneImportRepositoryPort phoneImportRepository) {
-            return new JobExecutionListener() {
-                @Override
-                public void afterJob(JobExecution execution) {
-                    Long id = execution.getJobParameters().getLong(IMPORT_ID);
-                    String exitCode = execution.getExitStatus().getExitCode();
-                    if (Gate.WARNINGS_UNCONFIRMED.name().equals(exitCode)) {
-                        phoneImportRepository.writeStatusResult(id, false,
-                                PhoneImport.approvalWarningConfirmationStatuses(),
-                                "Set warningSkip=true to approve warning drafts");
-                    } else if (Gate.VALIDATION_INVALID.name().equals(exitCode)) {
-                        phoneImportRepository.writeStatusResult(id, false,
-                                PhoneImport.approvalValidationFailedStatuses(), "validate failed");
-                    } else {
-                        phoneImportRepository.writeStatusResult(id, PhoneImportUtils.jobCompleted(execution),
-                                PhoneImport.approvalResultStatuses(), null);
-                    }
-                }
-            };
+        private void finishApproval(JobExecution execution,
+                BlockingPhoneImportRepositoryPort phoneImportRepository) {
+            Long id = execution.getJobParameters().getLong(IMPORT_ID);
+            String exitCode = execution.getExitStatus().getExitCode();
+            if (Gate.WARNINGS_UNCONFIRMED.name().equals(exitCode)) {
+                phoneImportRepository.writeStatusResult(id, false,
+                        PhoneImport.approvalWarningConfirmationStatuses(),
+                        "Set warningSkip=true to approve warning drafts");
+            } else if (Gate.VALIDATION_INVALID.name().equals(exitCode)) {
+                phoneImportRepository.writeStatusResult(id, false,
+                        PhoneImport.approvalValidationFailedStatuses(), "validate failed");
+            } else {
+                phoneImportRepository.writeStatusResult(id, SpringBatchSupport.isJobCompleted(execution),
+                        PhoneImport.approvalResultStatuses(), null);
+            }
         }
 
         private static boolean isWarningSkip(JobExecution execution) {
@@ -178,7 +176,8 @@ public class ApproveImportJob {
             JobExecutionDecider gate = approvalGate(phoneDraftRepository);
             return new JobBuilder(PhoneImportUtils.APPROVE_JOB, repository)
                     .preventRestart()
-                    .listener(approvalListener(phoneImportRepository))
+                    .listener(SpringBatchSupport.afterJobFactory(
+                            execution -> finishApproval(execution, phoneImportRepository)))
                     .start(validateStep)
                     .next(gate).on(Gate.APPROVABLE.name()).to(approvalStep)
                     .from(gate).on(Gate.VALIDATION_INVALID.name()).end(Gate.VALIDATION_INVALID.name())

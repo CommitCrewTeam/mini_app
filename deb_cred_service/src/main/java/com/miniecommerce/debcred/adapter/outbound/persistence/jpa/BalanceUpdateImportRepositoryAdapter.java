@@ -1,8 +1,8 @@
 package com.miniecommerce.debcred.adapter.outbound.persistence.jpa;
 
 import com.miniecommerce.common.query.Filter;
+import com.miniecommerce.common.query.JpaFilterSpecification;
 import com.miniecommerce.debcred.adapter.outbound.persistence.jpa.mapper.BalanceUpdateJpaMapper;
-import com.miniecommerce.debcred.adapter.outbound.persistence.jpa.support.JpaFilterSpecification;
 import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateImportRepositoryPort;
 import com.miniecommerce.debcred.domain.BalanceUpdateImport;
 import java.time.OffsetDateTime;
@@ -12,6 +12,8 @@ import java.util.Optional;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class BalanceUpdateImportRepositoryAdapter implements BalanceUpdateImportRepositoryPort {
@@ -41,6 +43,18 @@ public class BalanceUpdateImportRepositoryAdapter implements BalanceUpdateImport
     @Override
     public BalanceUpdateImport save(BalanceUpdateImport balanceUpdateImport) {
         return mapper.toDomain(repository.save(mapper.toEntity(balanceUpdateImport)));
+    }
+
+    @Override
+    @Transactional
+    public boolean claimForValidation(Long id) {
+        return repository.claimImportForValidation(id) == 1;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean claimImportForApproval(BalanceUpdateImport header) {
+        return repository.claimImportForApproval(header.getId(), header.getVersion()) == 1;
     }
 
     @Override

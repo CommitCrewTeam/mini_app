@@ -7,6 +7,7 @@ import javax.sql.DataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.Job;
+import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobParametersBuilder;
 import org.springframework.batch.core.Step;
 import org.springframework.batch.core.job.builder.JobBuilder;
@@ -56,9 +57,7 @@ public class WorkerBatchConfiguration {
         private static final Logger log = LoggerFactory.getLogger(PollBatchConfiguration.class);
 
         private final JobLauncher jobLauncher;
-        private final BalanceUpdateEntryPort entries;
-        private final ApplyBalanceUpdateUseCase worker;
-        private final int batchSize;
+        private final JobRepository jobRepository;
         private final Job job;
 
         PollBatchConfiguration(JobLauncher jobLauncher, JobRepository jobRepository,
@@ -66,13 +65,22 @@ public class WorkerBatchConfiguration {
                 ApplyBalanceUpdateUseCase worker,
                 @Value("${app.worker.poll-batch-size:100}") int batchSize) {
             this.jobLauncher = jobLauncher;
-            this.entries = entries;
-            this.worker = worker;
-            this.batchSize = batchSize;
+            this.jobRepository = jobRepository;
             Step step = new StepBuilder("balanceUpdatePollStep", jobRepository)
                     .tasklet((contribution, chunkContext) -> {
                         for (BalanceUpdateCommand command : entries.pollQueued(batchSize)) {
-                            applyQuietly(command);
+                            try {
+                                worker.apply(command);
+                            } catch (RuntimeException error) {
+                                Throwable cause = error;
+                                while (cause.getCause() != null && cause.getCause() != cause) {
+                                    cause = cause.getCause();
+                                }
+                                String message = cause.getMessage() == null
+                                        ? cause.getClass().getSimpleName() : cause.getMessage();
+                                log.warn("Entry {} failed transiently, stays QUEUED for the next round: {}",
+                                        command.entryId(), message);
+                            }
                         }
                         return RepeatStatus.FINISHED;
                     }, transactionManager)
@@ -82,27 +90,13 @@ public class WorkerBatchConfiguration {
 
         @Scheduled(fixedDelayString = "${app.worker.poll-delay-ms:500}")
         public void launch() throws Exception {
-            jobLauncher.run(job, new JobParametersBuilder()
+            JobExecution execution = jobLauncher.run(job, new JobParametersBuilder()
                     .addLong("run.id", System.currentTimeMillis())
                     .toJobParameters());
+            // The in-memory repository is only kept so the job can run; drop each run so the
+            // 500ms poll loop does not grow H2 indefinitely.
+            jobRepository.deleteJobInstance(execution.getJobInstance());
         }
 
-        private void applyQuietly(BalanceUpdateCommand command) {
-            try {
-                worker.apply(command);
-            } catch (RuntimeException error) {
-                log.warn("Entry {} failed transiently, stays QUEUED for the next round: {}",
-                        command.entryId(), rootMessage(error));
-            }
-        }
-
-        private static String rootMessage(Throwable error) {
-            Throwable current = error;
-            while (current.getCause() != null && current.getCause() != current) {
-                current = current.getCause();
-            }
-            String message = current.getMessage();
-            return message == null ? current.getClass().getSimpleName() : message;
-        }
     }
 }
