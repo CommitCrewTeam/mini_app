@@ -8,6 +8,7 @@ import com.miniecommerce.common.exception.AppException;
 import com.miniecommerce.common.exception.ErrorCode;
 import com.miniecommerce.common.storage.FileUtil;
 import com.miniecommerce.common.transaction.TransactionRunner;
+import com.miniecommerce.common.transaction.profiling.TransactionProfilingSupport;
 import com.miniecommerce.debcred.app.port.outbound.AccountBalanceQueryPort;
 import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateEntryRepositoryPort;
 import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateImportRepositoryPort;
@@ -24,7 +25,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import org.hibernate.Session;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobParametersBuilder;
@@ -318,27 +318,11 @@ public class BalanceImportJob {
                             entry.getAccountId() == null ? null : snapshots.get(entry.getAccountId()));
                 }
                 entries.saveImportValidationResults(rows);
-                holdTransactionOpenForProfiling();
+                TransactionProfilingSupport.holdTransactionOpenForProfiling(entityManager, txHoldSeconds);
 
                 System.out.println("__________DONE");
             });
         }
 
-        /**
-         * Profiling-only hook (disabled when txHoldSeconds is zero). Keeps the JPA transaction open and visible in
-         * {@code pg_stat_activity} after the writes, so row locks and transaction age can be inspected.
-         * TransactionRunner supplies the database label; {@code pg_sleep} keeps
-         * it in the {@code active} state instead of {@code idle in transaction}.
-         */
-        private void holdTransactionOpenForProfiling() {
-            if (txHoldSeconds <= 0) {
-                return;
-            }
-            entityManager.unwrap(Session.class).doWork(connection -> {
-                try (var statement = connection.createStatement()) {
-                    statement.execute("SELECT pg_sleep(" + txHoldSeconds + ")");
-                }
-            });
-        }
     }
 }
