@@ -198,7 +198,7 @@ public class BalanceImportJob {
             @Qualifier("balanceCsvReader") FlatFileItemReader<BalanceUpdateSourceRow> reader,
             @Qualifier("balanceImportEntryProcessor") ItemProcessor<BalanceUpdateSourceRow, BalanceUpdateEntry> processor,
             @Qualifier("balanceImportWriter") ItemWriter<BalanceUpdateEntry> writer,
-            @Value("${app.import.batch-size:200}") int size) {
+            @Value("${app.import.batch-size:10}") int size) {
         return new StepBuilder(IMPORT_STEP, repository)
                 .<BalanceUpdateSourceRow, BalanceUpdateEntry>chunk(size, stepTransactions)
                 .reader(reader).processor(processor).writer(writer)
@@ -220,7 +220,7 @@ public class BalanceImportJob {
     @StepScope
     public ItemReader<BalanceUpdateEntry> balanceValidationReader(
             @Value("#{jobParameters['importId']}") Long importId,
-            @Value("${app.import.batch-size:200}") int size, BalanceUpdateEntryRepositoryPort entries) {
+            @Value("${app.import.batch-size:10}") int size, BalanceUpdateEntryRepositoryPort entries) {
         return new ValidationReader(entries, importId, size);
     }
 
@@ -239,7 +239,7 @@ public class BalanceImportJob {
     public Step validateBalanceImportStep(JobRepository repository,
             @Qualifier("balanceValidationReader") ItemReader<BalanceUpdateEntry> reader,
             @Qualifier("balanceValidationWriter") ItemWriter<BalanceUpdateEntry> writer,
-            BalanceUpdateEntryRepositoryPort entries, @Value("${app.import.batch-size:200}") int size) {
+            BalanceUpdateEntryRepositoryPort entries, @Value("${app.import.batch-size:10}") int size) {
         return new StepBuilder(VALIDATION_STEP, repository)
                 .<BalanceUpdateEntry, BalanceUpdateEntry>chunk(size, stepTransactions)
                 .reader(reader).writer(writer)
@@ -319,13 +319,15 @@ public class BalanceImportJob {
                 }
                 entries.saveImportValidationResults(rows);
                 holdTransactionOpenForProfiling();
+
+                System.out.println("__________DONE");
             });
         }
 
         /**
-         * Profiling-only hook (disabled by default). Keeps the JPA transaction open and visible in
+         * Profiling-only hook (disabled when txHoldSeconds is zero). Keeps the JPA transaction open and visible in
          * {@code pg_stat_activity} after the writes, so row locks and transaction age can be inspected.
-         * {@code SET LOCAL application_name} names the transaction in Postgres; {@code pg_sleep} keeps
+         * TransactionRunner supplies the database label; {@code pg_sleep} keeps
          * it in the {@code active} state instead of {@code idle in transaction}.
          */
         private void holdTransactionOpenForProfiling() {
@@ -334,8 +336,6 @@ public class BalanceImportJob {
             }
             entityManager.unwrap(Session.class).doWork(connection -> {
                 try (var statement = connection.createStatement()) {
-                    statement.execute(
-                            "SET LOCAL application_name = 'debcred:balance-import:validate'");
                     statement.execute("SELECT pg_sleep(" + txHoldSeconds + ")");
                 }
             });

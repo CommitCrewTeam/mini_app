@@ -12,8 +12,16 @@ public final class SpringTransactionRunner implements TransactionRunner {
     private final TransactionTemplate requiresNew;
     private final TransactionTemplate readOnly;
     private final TransactionTemplate outsideTransaction;
+    private final TransactionNameBinder nameBinder;
 
+    /** Spring-only runner for isolated tests or transaction managers without a database binder. */
     public SpringTransactionRunner(PlatformTransactionManager transactionManager) {
+        this(transactionManager, name -> {});
+    }
+
+    public SpringTransactionRunner(PlatformTransactionManager transactionManager,
+            TransactionNameBinder nameBinder) {
+        this.nameBinder = Objects.requireNonNull(nameBinder, "nameBinder");
         this.required = template(transactionManager, TransactionDefinition.PROPAGATION_REQUIRED, false);
         this.requiresNew = template(transactionManager, TransactionDefinition.PROPAGATION_REQUIRES_NEW, false);
         this.readOnly = template(transactionManager, TransactionDefinition.PROPAGATION_REQUIRED, true);
@@ -53,12 +61,15 @@ public final class SpringTransactionRunner implements TransactionRunner {
 
     @Override
     public <T> T required(String name, Supplier<T> work) {
-        return named(required, name).execute(status -> work.get());
+        return executeNamed(required, name, work);
     }
 
     @Override
     public void required(String name, Runnable work) {
-        named(required, name).executeWithoutResult(status -> work.run());
+        required(name, () -> {
+            work.run();
+            return null;
+        });
     }
 
     @Override
@@ -73,12 +84,15 @@ public final class SpringTransactionRunner implements TransactionRunner {
 
     @Override
     public <T> T requiresNew(String name, Supplier<T> work) {
-        return named(requiresNew, name).execute(status -> work.get());
+        return executeNamed(requiresNew, name, work);
     }
 
     @Override
     public void requiresNew(String name, Runnable work) {
-        named(requiresNew, name).executeWithoutResult(status -> work.run());
+        requiresNew(name, () -> {
+            work.run();
+            return null;
+        });
     }
 
     @Override
@@ -88,7 +102,20 @@ public final class SpringTransactionRunner implements TransactionRunner {
 
     @Override
     public <T> T readOnly(String name, Supplier<T> work) {
-        return named(readOnly, name).execute(status -> work.get());
+        return executeNamed(readOnly, name, work);
+    }
+
+    private <T> T executeNamed(TransactionTemplate template, String name, Supplier<T> work) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Transaction name must not be blank");
+        }
+        return named(template, name).execute(status -> {
+            // REQUIRED joins the owner's physical transaction and keeps its label.
+            if (status.isNewTransaction()) {
+                nameBinder.bind(name);
+            }
+            return work.get();
+        });
     }
 
     @Override

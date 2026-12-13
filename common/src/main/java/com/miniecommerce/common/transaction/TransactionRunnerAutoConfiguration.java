@@ -9,6 +9,9 @@ import org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerA
 import org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.annotation.Configuration;
+import javax.sql.DataSource;
 
 @AutoConfiguration
 @AutoConfigureAfter({DataSourceTransactionManagerAutoConfiguration.class, HibernateJpaAutoConfiguration.class})
@@ -18,7 +21,19 @@ public class TransactionRunnerAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     @ConditionalOnSingleCandidate(PlatformTransactionManager.class)
-    TransactionRunner transactionRunner(PlatformTransactionManager transactionManager) {
-        return new SpringTransactionRunner(transactionManager);
+    TransactionRunner transactionRunner(PlatformTransactionManager transactionManager,
+            ObjectProvider<TransactionNameBinder> binders) {
+        return new SpringTransactionRunner(transactionManager, binders.getIfAvailable(() -> name -> {}));
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "org.springframework.jdbc.datasource.ConnectionHolder")
+    @ConditionalOnSingleCandidate(DataSource.class)
+    static class JdbcNamingConfiguration {
+        @Bean
+        @ConditionalOnMissingBean(TransactionNameBinder.class)
+        TransactionNameBinder transactionNameBinder(DataSource dataSource) {
+            return new PostgresTransactionNameBinder(dataSource);
+        }
     }
 }
