@@ -2,6 +2,7 @@ package com.miniecommerce.debcredworker.app.service;
 
 import com.miniecommerce.common.exception.AppException;
 import com.miniecommerce.common.exception.ErrorCode;
+import com.miniecommerce.common.transaction.TransactionRunner;
 import com.miniecommerce.debcredworker.app.port.inbound.ApplyBalanceUpdateUseCase;
 import com.miniecommerce.debcredworker.app.port.outbound.AccountAdjustmentPort;
 import com.miniecommerce.debcredworker.app.port.outbound.AdjustmentAttemptRepositoryPort;
@@ -28,13 +29,16 @@ public class BalanceUpdateWorkerService implements ApplyBalanceUpdateUseCase {
     private final AdjustmentAttemptRepositoryPort attempts;
     private final BalanceUpdateEntryPort entries;
     private final AccountAdjustmentPort accountAdjustments;
+    private final TransactionRunner transactions;
 
     public BalanceUpdateWorkerService(AdjustmentAttemptRepositoryPort attempts,
             BalanceUpdateEntryPort entries,
-            AccountAdjustmentPort accountAdjustments) {
+            AccountAdjustmentPort accountAdjustments,
+            TransactionRunner transactions) {
         this.attempts = attempts;
         this.entries = entries;
         this.accountAdjustments = accountAdjustments;
+        this.transactions = transactions;
     }
 
     @Override
@@ -44,7 +48,7 @@ public class BalanceUpdateWorkerService implements ApplyBalanceUpdateUseCase {
             return;
         }
 
-        boolean claimed = attempts.claim(command);
+        boolean claimed = transactions.requiresNew(() -> attempts.claim(command));
         if (!claimed) {
             AdjustmentAttempt existing = attempts.findById(command.entryId()).orElse(null);
             if (existing != null && existing.isTerminal()) {
@@ -55,24 +59,31 @@ public class BalanceUpdateWorkerService implements ApplyBalanceUpdateUseCase {
 
         AdjustmentOutcome outcome;
         try {
-            outcome = accountAdjustments.adjust(command, OPERATION_KEY_PREFIX + command.entryId());
+            // Remote work never shares a transaction with the attempt/entry writes.
+            outcome = transactions.outsideTransaction(
+                    () -> accountAdjustments.adjust(command, OPERATION_KEY_PREFIX + command.entryId()));
         } catch (RuntimeException error) {
             String reason = rootMessage(error);
             log.warn("Adjustment for entry {} failed transiently: {}", command.entryId(), reason);
             // Persist the failure, then rethrow so Kafka redelivery retries. A retry overwrites a
             // FAILED row because only APPLIED/REJECTED are terminal.
-            attempts.markFailed(command.entryId(), reason);
+            transactions.requiresNew(() -> attempts.markFailed(command.entryId(), reason));
             throw error;
         }
 
         if (outcome.succeeded()) {
-            attempts.markApplied(command.entryId(), outcome.balanceAfter());
-            entries.markOutcome(command.entryId(), "APPLIED", null);
+            // Attempt rows and entry rows must move together.
+            transactions.requiresNew(() -> {
+                attempts.markApplied(command.entryId(), outcome.balanceAfter());
+                entries.markOutcome(command.entryId(), "APPLIED", null);
+            });
             log.info("Applied {} {} {} for entry {}", command.direction(), command.amount(),
                     command.currency(), command.entryId());
         } else {
-            attempts.markRejected(command.entryId(), outcome.failureCode());
-            entries.markOutcome(command.entryId(), "REJECTED", outcome.failureCode());
+            transactions.requiresNew(() -> {
+                attempts.markRejected(command.entryId(), outcome.failureCode());
+                entries.markOutcome(command.entryId(), "REJECTED", outcome.failureCode());
+            });
             log.warn("Rejected entry {}: {}", command.entryId(), outcome.failureCode());
         }
     }

@@ -3,11 +3,13 @@ package com.miniecommerce.debcred.app.job;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import com.miniecommerce.common.transaction.SpringTransactionRunner;
 import com.miniecommerce.debcred.app.port.outbound.AccountBalanceQueryPort;
 import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateEntryRepositoryPort;
 import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateImportRepositoryPort;
 import com.miniecommerce.debcred.domain.BalanceUpdateEntry;
 import com.miniecommerce.debcred.domain.BalanceUpdateImport;
+import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateApprovalSummary;
 import com.miniecommerce.debcred.domain.enums.BalanceUpdateEntryStatus;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,7 +19,6 @@ import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.JobParameters;
 import org.springframework.batch.core.launch.support.TaskExecutorJobLauncher;
 import org.springframework.batch.core.repository.support.JobRepositoryFactoryBean;
-import org.springframework.batch.support.transaction.ResourcelessTransactionManager;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
@@ -39,8 +40,11 @@ class ApprovalPipelineTest {
             launcher.setJobRepository(repository);
             launcher.afterPropertiesSet();
             var entries = mock(BalanceUpdateEntryRepositoryPort.class);
+            when(entries.summarizeStatuses(1L)).thenReturn(new BalanceUpdateApprovalSummary(1, 1, 0, 0, 0));
+            var transactionManager = new DataSourceTransactionManager(database);
             var support = spy(new ApprovalJobSupport(mock(AccountBalanceQueryPort.class),
-                    mock(BalanceUpdateImportRepositoryPort.class), entries, launcher, repository));
+                    mock(BalanceUpdateImportRepositoryPort.class), entries,
+                    new SpringTransactionRunner(transactionManager), launcher, repository));
             var header = BalanceUpdateImport.uploading("input.csv");
             header.setId(1L);
             var context = new ApprovalJobSupport.Context(null, header, 1);
@@ -65,7 +69,7 @@ class ApprovalPipelineTest {
                 return null;
             }).when(support).evaluateApprovalEligibility(context);
 
-            var job = support.createApprovalJob(context, mode, 1, new ResourcelessTransactionManager(), rows -> {
+            var job = support.createApprovalJob(context, mode, 1, transactionManager, rows -> {
                 assertEquals(List.of(valid), rows);
                 events.add("queue");
             });

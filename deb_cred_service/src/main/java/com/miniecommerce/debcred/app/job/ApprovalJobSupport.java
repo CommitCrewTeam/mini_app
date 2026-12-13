@@ -1,8 +1,9 @@
 package com.miniecommerce.debcred.app.job;
 
-import com.miniecommerce.common.batch.SpringBatchSupport;
+import com.miniecommerce.common.batch.SpringBatchSupport.JobLifeCycle;
 import com.miniecommerce.common.exception.AppException;
 import com.miniecommerce.common.exception.ErrorCode;
+import com.miniecommerce.common.transaction.TransactionRunner;
 import com.miniecommerce.debcred.app.command.ApproveBalanceUpdateCommand;
 import com.miniecommerce.debcred.app.port.outbound.AccountBalanceQueryPort;
 import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateEntryRepositoryPort;
@@ -31,8 +32,6 @@ import org.springframework.batch.item.ItemReader;
 import org.springframework.batch.repeat.RepeatStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.interceptor.DefaultTransactionAttribute;
 
 /** Shared approval pipeline and rules; each mode supplies its queue writer. */
 @Component
@@ -41,15 +40,17 @@ public class ApprovalJobSupport {
     private final AccountBalanceQueryPort accounts;
     private final BalanceUpdateImportRepositoryPort imports;
     private final BalanceUpdateEntryRepositoryPort entries;
+    private final TransactionRunner transactions;
     private final JobLauncher launcher;
     private final JobRepository repository;
 
     public ApprovalJobSupport(AccountBalanceQueryPort accounts,
             BalanceUpdateImportRepositoryPort imports, BalanceUpdateEntryRepositoryPort entries,
-            JobLauncher launcher, JobRepository repository) {
+            TransactionRunner transactions, JobLauncher launcher, JobRepository repository) {
         this.accounts = accounts;
         this.imports = imports;
         this.entries = entries;
+        this.transactions = transactions;
         this.launcher = launcher;
         this.repository = repository;
     }
@@ -86,7 +87,7 @@ public class ApprovalJobSupport {
             throw new AppException(ErrorCode.CONFLICT, "Import is not ready for approval");
         }
         long expected = entries.countApprovableEntries(id);
-        if (!imports.claimImportForApproval(header)) {
+        if (!transactions.requiresNew(() -> imports.claimImportForApproval(header))) {
             throw new AppException(ErrorCode.CONFLICT, "Import is not ready or another approval has started");
         }
         header.markApprovalStarted();
@@ -97,8 +98,9 @@ public class ApprovalJobSupport {
     void validateApprovalEntries(List<BalanceUpdateEntry> rows, Context context) {
         Map<Long, AccountBalanceSnapshot> snapshots;
         try {
-            snapshots = accounts.findByAccountIds(rows.stream().map(BalanceUpdateEntry::getAccountId)
-                    .distinct().toList());
+            snapshots = transactions.outsideTransaction(
+                    () -> accounts.findByAccountIds(rows.stream().map(BalanceUpdateEntry::getAccountId)
+                            .distinct().toList()));
         } catch (RuntimeException error) {
             log.warn("Account validation unavailable for import {}", context.header.getId(), error);
             context.unavailable = true;
@@ -138,7 +140,7 @@ public class ApprovalJobSupport {
 
     List<BalanceUpdateEntry> queueApprovedEntries(List<BalanceUpdateEntry> rows, Context context) {
         rows.forEach(BalanceUpdateEntry::markQueued);
-        var saved = entries.saveApprovalEntryChanges(rows);
+        var saved = transactions.requiresNew(() -> entries.saveApprovalEntryChanges(rows));
         context.queued += saved.size();
         context.conflicts += rows.size() - saved.size();
         return saved;
@@ -146,10 +148,8 @@ public class ApprovalJobSupport {
 
     Job createApprovalJob(Context context, String mode, int batchSize,
             PlatformTransactionManager transactions, Consumer<List<BalanceUpdateEntry>> queueEntries) {
-        var noTransaction = new DefaultTransactionAttribute(TransactionDefinition.PROPAGATION_NOT_SUPPORTED);
         var validate = new StepBuilder("validate" + mode + "Approval", repository)
                 .<BalanceUpdateEntry, BalanceUpdateEntry>chunk(batchSize, transactions)
-                .transactionAttribute(noTransaction)
                 .reader(new ApprovalReader(context, batchSize, false))
                 .writer(chunk -> {
                     if (!chunk.isEmpty()) validateApprovalEntries(new ArrayList<>(chunk.getItems()), context);
@@ -160,18 +160,16 @@ public class ApprovalJobSupport {
                     evaluateApprovalEligibility(context);
                     return RepeatStatus.FINISHED;
                 }, transactions)
-                .transactionAttribute(noTransaction)
                 .build();
         var queue = new StepBuilder("queue" + mode + "Approval", repository)
                 .<BalanceUpdateEntry, BalanceUpdateEntry>chunk(batchSize, transactions)
-                .transactionAttribute(noTransaction)
                 .reader(new ApprovalReader(context, batchSize, true))
                 .writer(chunk -> {
                     if (!chunk.isEmpty()) queueEntries.accept(new ArrayList<>(chunk.getItems()));
                 })
                 .build();
         return new JobBuilder("approve" + mode + "BalanceUpdates", repository).preventRestart()
-                .listener(SpringBatchSupport.afterJobFactory(execution -> finishApproval(execution, context)))
+                .listener(JobLifeCycle.afterJobFactory(execution -> finishApproval(execution, context)))
                 .start(validate).next(gate).next(queue).build();
     }
 
@@ -214,7 +212,7 @@ public class ApprovalJobSupport {
             execution = launcher.run(job, new JobParametersBuilder()
                     .addLong("importId", context.header.getId())
                     .addString("attempt", java.util.UUID.randomUUID().toString()).toJobParameters());
-            if (!SpringBatchSupport.isJobCompleted(execution)) {
+            if (!JobLifeCycle.isJobCompleted(execution)) {
                 context.failure = "Approval job failed; " + context.queued + " entries were queued before failure";
                 log.warn("Approval job failed for import {}: {}", context.header.getId(), execution.getAllFailureExceptions());
             }
@@ -235,48 +233,50 @@ public class ApprovalJobSupport {
     }
 
     void finishApproval(JobExecution execution, Context context) {
-        if (execution == null || !SpringBatchSupport.isJobCompleted(execution)) {
-            context.failure = "Approval job failed; " + context.queued + " entries were queued before failure";
-        }
-        var summary = entries.summarizeStatuses(context.header.getId());
-        long pending = entries.countPendingValidationEntries(context.header.getId());
-        // Workers may already have moved QUEUED entries to APPLIED or REJECTED.
-        boolean allSubmitted = summary.totalEntries() > 0
-                && summary.totalEntries() == context.expected && pending == 0
-                && summary.validEntries() == 0 && summary.warningEntries() == 0
-                && summary.invalidEntries() == 0;
-        boolean applied = context.allowQueue && context.failure == null
-                && context.conflicts == 0 && context.queued == context.expected && allSubmitted;
-        boolean needsConfirmation = context.failure == null && !context.allowQueue && !context.invalid && !context.unavailable
-                && context.conflicts == 0 && context.validated == context.expected
-                && context.warnings > 0 && !context.command.warningSkip();
-        if (applied) {
-            context.header.markApprovalSucceeded();
-            context.message = context.successMessage;
-        } else if (context.failure != null) {
-            context.header.setStatus(BalanceUpdateImportStatus.APPROVE_FAILED);
-            context.header.setError(context.failure);
-            context.message = context.failure;
-        } else if (context.invalid) {
-            context.header.markApprovalValidationFailed(context.message);
-        } else {
-            if (context.allowQueue) {
-                context.message = "Some entries were locked or changed concurrently; " + context.queued
-                        + " entries queued; approval is incomplete";
-                context.header.setStatus(BalanceUpdateImportStatus.APPROVE_FAILED);
-                context.header.setError(context.message);
-            } else if (pending > 0 || !BalanceUpdateImport.isValidationValid(summary.totalEntries(),
-                    summary.validEntries(), summary.warningEntries(), summary.invalidEntries())) {
-                context.invalid = true;
-                context.message = "Approval ended with invalid or unvalidated entries";
-                context.header.markApprovalValidationFailed(context.message);
-                needsConfirmation = false;
-            } else {
-                context.header.markWarningsUnconfirmed(context.message);
+        transactions.required(() -> {
+            if (execution == null || !JobLifeCycle.isJobCompleted(execution)) {
+                context.failure = "Approval job failed; " + context.queued + " entries were queued before failure";
             }
-        }
-        imports.save(context.header);
-        context.result = new BalanceUpdateApprovalResult(context.header.getId(), applied, needsConfirmation,
-                context.invalid, context.warnings, context.queued, context.message);
+            var summary = entries.summarizeStatuses(context.header.getId());
+            long pending = entries.countPendingValidationEntries(context.header.getId());
+            // Workers may already have moved QUEUED entries to APPLIED or REJECTED.
+            boolean allSubmitted = summary.totalEntries() > 0
+                    && summary.totalEntries() == context.expected && pending == 0
+                    && summary.validEntries() == 0 && summary.warningEntries() == 0
+                    && summary.invalidEntries() == 0;
+            boolean applied = context.allowQueue && context.failure == null
+                    && context.conflicts == 0 && context.queued == context.expected && allSubmitted;
+            boolean needsConfirmation = context.failure == null && !context.allowQueue && !context.invalid && !context.unavailable
+                    && context.conflicts == 0 && context.validated == context.expected
+                    && context.warnings > 0 && !context.command.warningSkip();
+            if (applied) {
+                context.header.markApprovalSucceeded();
+                context.message = context.successMessage;
+            } else if (context.failure != null) {
+                context.header.setStatus(BalanceUpdateImportStatus.APPROVE_FAILED);
+                context.header.setError(context.failure);
+                context.message = context.failure;
+            } else if (context.invalid) {
+                context.header.markApprovalValidationFailed(context.message);
+            } else {
+                if (context.allowQueue) {
+                    context.message = "Some entries were locked or changed concurrently; " + context.queued
+                            + " entries queued; approval is incomplete";
+                    context.header.setStatus(BalanceUpdateImportStatus.APPROVE_FAILED);
+                    context.header.setError(context.message);
+                } else if (pending > 0 || !BalanceUpdateImport.isValidationValid(summary.totalEntries(),
+                        summary.validEntries(), summary.warningEntries(), summary.invalidEntries())) {
+                    context.invalid = true;
+                    context.message = "Approval ended with invalid or unvalidated entries";
+                    context.header.markApprovalValidationFailed(context.message);
+                    needsConfirmation = false;
+                } else {
+                    context.header.markWarningsUnconfirmed(context.message);
+                }
+            }
+            imports.save(context.header);
+            context.result = new BalanceUpdateApprovalResult(context.header.getId(), applied, needsConfirmation,
+                    context.invalid, context.warnings, context.queued, context.message);
+        });
     }
 }

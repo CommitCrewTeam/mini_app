@@ -4,10 +4,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.miniecommerce.common.batch.BatchJobSubmitter;
+import com.miniecommerce.common.transaction.SpringTransactionRunner;
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateSourceRow;
 import com.miniecommerce.debcred.domain.enums.BalanceUpdateEntryStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.batch.core.Job;
+import org.springframework.batch.support.transaction.ResourcelessTransactionManager;
 
 /** Every non-blank CSV row must reach the writer; a blank line stops the run. */
 class BalanceImportEntryProcessorTest {
@@ -16,6 +18,7 @@ class BalanceImportEntryProcessorTest {
             mock(BatchJobSubmitter.class), mock(Job.class), mock(Job.class),
             mock(com.miniecommerce.debcred.app.port.outbound.BalanceUpdateImportRepositoryPort.class),
             mock(com.miniecommerce.debcred.app.port.outbound.BalanceUpdateEntryRepositoryPort.class),
+            new SpringTransactionRunner(new ResourcelessTransactionManager()),
             mock(com.miniecommerce.common.storage.FileUtil.class));
 
     @Test

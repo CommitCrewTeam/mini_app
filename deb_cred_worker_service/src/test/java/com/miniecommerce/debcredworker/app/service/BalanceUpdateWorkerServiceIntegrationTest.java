@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.miniecommerce.common.transaction.SpringTransactionRunner;
 import com.miniecommerce.debcredworker.app.port.outbound.AccountAdjustmentPort;
 import com.miniecommerce.debcredworker.app.port.outbound.AdjustmentAttemptRepositoryPort;
 import com.miniecommerce.debcredworker.app.port.outbound.BalanceUpdateEntryPort;
@@ -17,11 +18,16 @@ import com.miniecommerce.debcredworker.domain.enums.Direction;
 import com.miniecommerce.debcredworker.domain.event.BalanceUpdateCommand;
 import java.time.OffsetDateTime;
 import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.embedded.EmbeddedDatabase;
+import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
+import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
 
 /**
  * Integration-style test across real worker service + domain objects with mocked ports.
@@ -37,8 +43,21 @@ class BalanceUpdateWorkerServiceIntegrationTest {
     @Mock
     AccountAdjustmentPort accountAdjustments;
 
-    @InjectMocks
     BalanceUpdateWorkerService service;
+    EmbeddedDatabase database;
+
+    @BeforeEach
+    void setUp() {
+        database = new EmbeddedDatabaseBuilder().generateUniqueName(true)
+                .setType(EmbeddedDatabaseType.H2).build();
+        service = new BalanceUpdateWorkerService(attempts, entries, accountAdjustments,
+                new SpringTransactionRunner(new DataSourceTransactionManager(database)));
+    }
+
+    @AfterEach
+    void tearDown() {
+        database.shutdown();
+    }
 
     @Test
     void apply_success_marksAttemptAppliedAndEntryApplied() {

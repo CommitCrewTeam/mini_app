@@ -5,8 +5,6 @@ import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateApprovalR
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 
 @Component
 public class ApprovePollJob implements ApprovalJob {
@@ -26,7 +24,6 @@ public class ApprovePollJob implements ApprovalJob {
     public String supportedMode() { return "poll"; }
 
     @Override
-    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public BalanceUpdateApprovalResult approve(ApproveBalanceUpdateCommand command) {
         var context = support.startApproval(command);
         var job = support.createApprovalJob(context, "Poll", batchSize, transactions,

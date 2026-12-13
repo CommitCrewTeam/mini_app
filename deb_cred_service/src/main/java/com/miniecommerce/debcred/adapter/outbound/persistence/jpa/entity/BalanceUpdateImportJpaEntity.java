@@ -25,18 +25,6 @@ public class BalanceUpdateImportJpaEntity {
     @Column(nullable = false)
     public String status;
 
-    @Column(name = "total_count", nullable = false)
-    public long totalCount;
-
-    @Column(name = "valid_count", nullable = false)
-    public long validCount;
-
-    @Column(name = "warning_count", nullable = false)
-    public long warningCount;
-
-    @Column(name = "invalid_count", nullable = false)
-    public long invalidCount;
-
     public String error;
 
     @Version

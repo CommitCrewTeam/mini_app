@@ -6,7 +6,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import org.springframework.transaction.annotation.Transactional;
 
 public interface BalanceUpdateEntryJpaRepository
         extends JpaRepository<BalanceUpdateEntryJpaEntity, Long> {
@@ -20,7 +19,6 @@ public interface BalanceUpdateEntryJpaRepository
     List<BalanceUpdateEntryJpaEntity> findQueued(@Param("limit") int limit);
 
     @Modifying
-    @Transactional
     @Query(value = """
             UPDATE balance_update_entry
             SET status = :status,

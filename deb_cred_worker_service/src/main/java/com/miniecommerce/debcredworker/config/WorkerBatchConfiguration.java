@@ -17,6 +17,7 @@ import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.repository.support.JobRepositoryFactoryBean;
 import org.springframework.batch.core.step.builder.StepBuilder;
 import org.springframework.batch.repeat.RepeatStatus;
+import org.springframework.batch.support.transaction.ResourcelessTransactionManager;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -25,7 +26,6 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.transaction.PlatformTransactionManager;
 
 @Configuration
 public class WorkerBatchConfiguration {
@@ -61,11 +61,12 @@ public class WorkerBatchConfiguration {
         private final Job job;
 
         PollBatchConfiguration(JobLauncher jobLauncher, JobRepository jobRepository,
-                PlatformTransactionManager transactionManager, BalanceUpdateEntryPort entries,
-                ApplyBalanceUpdateUseCase worker,
+                BalanceUpdateEntryPort entries, ApplyBalanceUpdateUseCase worker,
                 @Value("${app.worker.poll-batch-size:100}") int batchSize) {
             this.jobLauncher = jobLauncher;
             this.jobRepository = jobRepository;
+            // The poll loop must not own a database transaction; each worker step commits on its
+            // own so remote calls never share a transaction with attempt/entry writes.
             Step step = new StepBuilder("balanceUpdatePollStep", jobRepository)
                     .tasklet((contribution, chunkContext) -> {
                         for (BalanceUpdateCommand command : entries.pollQueued(batchSize)) {
@@ -83,7 +84,7 @@ public class WorkerBatchConfiguration {
                             }
                         }
                         return RepeatStatus.FINISHED;
-                    }, transactionManager)
+                    }, new ResourcelessTransactionManager())
                     .build();
             this.job = new JobBuilder("balanceUpdatePollJob", jobRepository).start(step).build();
         }

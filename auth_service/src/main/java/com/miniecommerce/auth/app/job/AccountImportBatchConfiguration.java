@@ -1,10 +1,10 @@
 package com.miniecommerce.auth.app.job;
 
+import com.miniecommerce.common.batch.SpringBatchSupport.JobLifeCycle;
 import com.miniecommerce.auth.app.port.outbound.PasswordHasherPort;
 import com.miniecommerce.auth.app.service.AccountJournalService;
 import com.miniecommerce.auth.domain.AccountImportPojo.AccountImportRecord;
 import com.miniecommerce.auth.domain.AccountImportPojo.AccountImportRow;
-import com.miniecommerce.common.batch.SpringBatchSupport;
 import com.miniecommerce.common.storage.FileUtil;
 import java.nio.file.Path;
 import java.util.List;
@@ -15,7 +15,6 @@ import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.core.job.builder.JobBuilder;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.builder.StepBuilder;
-import org.springframework.batch.item.Chunk;
 import org.springframework.batch.item.ItemProcessor;
 import org.springframework.batch.item.ItemReader;
 import org.springframework.batch.item.ItemWriter;
@@ -76,34 +75,28 @@ public class AccountImportBatchConfiguration {
       JdbcTemplate jdbcTemplate,
       AccountJournalService journal,
       @Value("${app.account.currency:VND}") String currency) {
-    return chunk -> writeAccounts(jdbcTemplate, journal, currency, chunk);
-  }
-
-  private static void writeAccounts(
-      JdbcTemplate jdbcTemplate,
-      AccountJournalService journal,
-      String currency,
-      Chunk<? extends AccountImportRecord> chunk) {
-    List<AccountImportRecord> accounts = List.copyOf(chunk.getItems());
-    jdbcTemplate.batchUpdate(
-        INSERT_ACCOUNT_SQL,
-        accounts.stream()
-            .map(
-                account ->
-                    new Object[] {
-                      account.username(), account.passwordHash(), account.active()
-                    })
-            .toList());
-    for (AccountImportRecord account : accounts) {
-      Long accountId =
-          jdbcTemplate.queryForObject(SELECT_ACCOUNT_ID_SQL, Long.class, account.username());
-      long balance = account.balance();
-      int inserted = jdbcTemplate.update(INSERT_BALANCE_SQL, accountId, currency, balance);
-      // Opening balance and journal share the batch chunk transaction.
-      if (inserted == 1 && balance != 0) {
-        journal.recordOpeningBalanceEntry(accountId, balance, currency);
+    return chunk -> {
+      List<AccountImportRecord> accounts = List.copyOf(chunk.getItems());
+      jdbcTemplate.batchUpdate(
+          INSERT_ACCOUNT_SQL,
+          accounts.stream()
+              .map(
+                  account ->
+                      new Object[] {
+                        account.username(), account.passwordHash(), account.active()
+                      })
+              .toList());
+      for (AccountImportRecord account : accounts) {
+        Long accountId =
+            jdbcTemplate.queryForObject(SELECT_ACCOUNT_ID_SQL, Long.class, account.username());
+        long balance = account.balance();
+        int inserted = jdbcTemplate.update(INSERT_BALANCE_SQL, accountId, currency, balance);
+        // Opening balance and journal share the batch chunk transaction.
+        if (inserted == 1 && balance != 0) {
+          journal.recordOpeningBalanceEntry(accountId, balance, currency);
+        }
       }
-    }
+    };
   }
 
   @Bean(STEP_NAME)
@@ -129,7 +122,7 @@ public class AccountImportBatchConfiguration {
     return new JobBuilder(JOB_NAME, jobRepository)
         .preventRestart()
         // The job owns the temporary upload from the moment it is submitted.
-        .listener(SpringBatchSupport.afterJobFactory(execution -> fileUtil.deleteQuietly(
+        .listener(JobLifeCycle.afterJobFactory(execution -> fileUtil.deleteQuietly(
             execution.getJobParameters().getString("inputFile"))))
         .start(step)
         .build();

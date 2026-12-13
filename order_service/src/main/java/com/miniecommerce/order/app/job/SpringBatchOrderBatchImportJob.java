@@ -1,8 +1,10 @@
 package com.miniecommerce.order.app.job;
 
+import com.miniecommerce.common.batch.SpringBatchSupport.StepLifeCycle;
+
+import com.miniecommerce.common.batch.SpringBatchSupport.JobLifeCycle;
 import com.miniecommerce.common.batch.BatchJobSubmitter;
 import com.miniecommerce.common.batch.SpringBatchSupport.BatchFileLifecycle;
-import com.miniecommerce.common.batch.SpringBatchSupport;
 
 import com.miniecommerce.common.domain.SagaStepFail;
 import com.miniecommerce.common.exception.AppException;
@@ -70,18 +72,8 @@ public class SpringBatchOrderBatchImportJob {
         return submitter.submitJob(job, new JobParametersBuilder()
                 .addLong("importId", importId)
                 .addString("inputFile", input.toAbsolutePath().toString())
-                .toJobParameters(), fileLifecycle.onSubmissionFailed(input,
+                .toJobParameters(), fileLifecycle.createSubmissionFailureHandler(input,
                         () -> blockingRepository.writeUploadResult(importId, false)));
-    }
-
-    private void finishUpload(JobExecution execution) {
-        fileLifecycle.afterJob(execution, () -> {
-            Long id = execution.getJobParameters().getLong("importId");
-            boolean uploadSucceeded = SpringBatchSupport.isJobCompleted(execution)
-                    && OrderBatchImportUtils.isStepCompleted(
-                    execution, OrderBatchImportUtils.UPLOAD_STEP);
-            blockingRepository.writeUploadResult(id, uploadSucceeded);
-        });
     }
 
     @Bean
@@ -92,51 +84,45 @@ public class SpringBatchOrderBatchImportJob {
                 .name("orderCsvReader")
                 .resource(new FileSystemResource(inputFile))
                 .linesToSkip(1)
-                .lineMapper(this::mapCsvLine)
+                .lineMapper((line, lineNumber) -> {
+                    String cleaned = line == null ? "" : line.replace("\uFEFF", "").trim();
+                    if (cleaned.isEmpty()) {
+                        return new OrderBatchSourceRow(lineNumber, null, null, null, null, null, null, null);
+                    }
+
+                    FieldSet fields = null;
+                    for (DelimitedLineTokenizer tokenizer : csvTokenizers) {
+                        try {
+                            FieldSet candidate = tokenizer.tokenize(cleaned);
+                            if (candidate.getFieldCount() == 5 || candidate.getFieldCount() == 6) {
+                                fields = candidate;
+                                break;
+                            }
+                            if (fields == null || candidate.getFieldCount() > fields.getFieldCount()) {
+                                fields = candidate;
+                            }
+                        } catch (Exception ignored) {
+                            // Try the next delimiter; the real cause is reported below.
+                        }
+                    }
+
+                    if (fields == null || (fields.getFieldCount() != 5 && fields.getFieldCount() != 6)) {
+                        int found = fields == null ? 0 : fields.getFieldCount();
+                        return new OrderBatchSourceRow(lineNumber, null, null, null, null, null, null,
+                                "expected 5 or 6 columns but found " + found + " in \"" + (cleaned.length() <= 120 ? cleaned : cleaned.substring(0, 120) + "...") + "\"");
+                    }
+
+                    return new OrderBatchSourceRow(
+                            lineNumber,
+                            fields.readString(0),
+                            fields.readString(1),
+                            fields.readString(2),
+                            fields.readString(3),
+                            fields.readString(4),
+                            fields.getFieldCount() == 6 ? fields.readString(5) : "",
+                            null);
+                })
                 .build();
-    }
-
-    private OrderBatchSourceRow mapCsvLine(String line, int lineNumber) {
-        String cleaned = line == null ? "" : line.replace("\uFEFF", "").trim();
-        if (cleaned.isEmpty()) {
-            return new OrderBatchSourceRow(lineNumber, null, null, null, null, null, null, null);
-        }
-
-        FieldSet fields = null;
-        for (DelimitedLineTokenizer tokenizer : csvTokenizers) {
-            try {
-                FieldSet candidate = tokenizer.tokenize(cleaned);
-                if (candidate.getFieldCount() == 5 || candidate.getFieldCount() == 6) {
-                    fields = candidate;
-                    break;
-                }
-                if (fields == null || candidate.getFieldCount() > fields.getFieldCount()) {
-                    fields = candidate;
-                }
-            } catch (Exception ignored) {
-                // Try the next delimiter; the real cause is reported below.
-            }
-        }
-
-        if (fields == null || (fields.getFieldCount() != 5 && fields.getFieldCount() != 6)) {
-            int found = fields == null ? 0 : fields.getFieldCount();
-            return new OrderBatchSourceRow(lineNumber, null, null, null, null, null, null,
-                    "expected 5 or 6 columns but found " + found + " in \"" + preview(cleaned) + "\"");
-        }
-
-        return new OrderBatchSourceRow(
-                lineNumber,
-                fields.readString(0),
-                fields.readString(1),
-                fields.readString(2),
-                fields.readString(3),
-                fields.readString(4),
-                fields.getFieldCount() == 6 ? fields.readString(5) : "",
-                null);
-    }
-
-    private static String preview(String line) {
-        return line.length() <= 120 ? line : line.substring(0, 120) + "...";
     }
 
     @Bean
@@ -161,7 +147,15 @@ public class SpringBatchOrderBatchImportJob {
                 Long accountId = parsePositiveLong(row.accountId(), "accountId");
                 String productId = row.productId().trim();
                 long phoneId = parsePositiveLong(productId, "productId");
-                int quantity = parsePositiveInt(row.quantity(), "quantity");
+                int quantity;
+                try {
+                    int parsed = Integer.parseInt(row.quantity().trim());
+                    if (parsed <= 0) throw new NumberFormatException();
+                    quantity = parsed;
+                } catch (NumberFormatException e) {
+                    throw new IllegalArgumentException(
+                            "quantity" + " must be a positive integer but was \"" + row.quantity().trim() + "\"");
+                }
                 long unitPrice = parseNonNegativeLong(row.unitPrice(), "unitPrice");
                 long shippingFee = parseNonNegativeLong(row.shippingFee(), "shippingFee");
                 return new OrderBatchDraft(
@@ -208,17 +202,6 @@ public class SpringBatchOrderBatchImportJob {
         }
     }
 
-    private static int parsePositiveInt(String value, String column) {
-        try {
-            int parsed = Integer.parseInt(value.trim());
-            if (parsed <= 0) throw new NumberFormatException();
-            return parsed;
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(
-                    column + " must be a positive integer but was \"" + value.trim() + "\"");
-        }
-    }
-
     @Bean
     @StepScope
     public ItemWriter<OrderBatchDraft> orderBatchWriter(
@@ -242,7 +225,15 @@ public class SpringBatchOrderBatchImportJob {
 
         return new JobBuilder(OrderBatchImportUtils.UPLOAD_JOB, repository)
                 .preventRestart()
-                .listener(SpringBatchSupport.afterJobFactory(this::finishUpload))
+                .listener(JobLifeCycle.afterJobFactory(execution -> {
+                    fileLifecycle.saveJobResultAndDeleteInputFile(execution, () -> {
+                        Long id = execution.getJobParameters().getLong("importId");
+                        boolean uploadSucceeded = JobLifeCycle.isJobCompleted(execution)
+                                && StepLifeCycle.isStepCompleted(
+                                execution, OrderBatchImportUtils.UPLOAD_STEP);
+                        blockingRepository.writeUploadResult(id, uploadSucceeded);
+                    });
+                }))
                 .start(upload)
                 .build();
     }

@@ -12,8 +12,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 
 @Component
 public class ApproveKafkaJob implements ApprovalJob {
@@ -42,7 +40,6 @@ public class ApproveKafkaJob implements ApprovalJob {
     public String supportedMode() { return "kafka"; }
 
     @Override
-    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public BalanceUpdateApprovalResult approve(ApproveBalanceUpdateCommand command) {
         var context = support.startApproval(command);
         var job = support.createApprovalJob(context, "Kafka", batchSize, transactions, rows -> {

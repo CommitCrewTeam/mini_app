@@ -15,6 +15,7 @@ dependencies {
     api platform('org.springframework.boot:spring-boot-dependencies:3.3.5')
     api 'org.springframework:spring-web'
     api 'org.springframework:spring-context'
+    compileOnlyApi 'org.springframework:spring-tx'
     // Batch services supply the runtime; other common consumers need no Batch infrastructure.
     compileOnlyApi 'org.springframework.batch:spring-batch-core'
     // JPA filter helper: only blocking services that already use JPA need these on the classpath.
