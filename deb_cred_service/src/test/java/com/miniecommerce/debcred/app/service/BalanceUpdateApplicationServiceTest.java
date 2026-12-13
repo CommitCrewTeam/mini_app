@@ -37,6 +37,7 @@ class BalanceUpdateApplicationServiceTest {
         var files = mock(FileUtil.class);
         var service = new BalanceUpdateApplicationService(imports,
                 mock(BalanceUpdateEntryRepositoryPort.class), mock(BalanceImportJob.class),
+                mock(com.miniecommerce.debcred.app.job.BalanceValidationJob.class),
                 List.of(poll), mock(BalanceUpdateListMapper.class), files, "poll");
         var file = Path.of("staged.csv");
 
@@ -52,6 +53,7 @@ class BalanceUpdateApplicationServiceTest {
         when(kafka.supportedMode()).thenReturn("kafka");
         var service = new BalanceUpdateApplicationService(mock(BalanceUpdateImportRepositoryPort.class),
                 mock(BalanceUpdateEntryRepositoryPort.class), mock(BalanceImportJob.class),
+                mock(com.miniecommerce.debcred.app.job.BalanceValidationJob.class),
                 List.of(poll, kafka), mock(BalanceUpdateListMapper.class), mock(FileUtil.class), mode);
         var command = new ApproveBalanceUpdateCommand(10L, warningSkip);
         var result = new BalanceUpdateApprovalResult(10L, true, false, false, 0, 1, "queued");

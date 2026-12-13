@@ -8,6 +8,7 @@ import com.miniecommerce.debcred.app.command.ImportBalanceUpdatesCommand;
 import com.miniecommerce.debcred.app.command.ListBalanceUpdatesCommand;
 import com.miniecommerce.debcred.app.mapper.BalanceUpdateListMapper;
 import com.miniecommerce.debcred.app.job.BalanceImportJob;
+import com.miniecommerce.debcred.app.job.BalanceValidationJob;
 import com.miniecommerce.debcred.app.job.ApprovalJob;
 import com.miniecommerce.debcred.app.port.inbound.BalanceUpdateUseCase;
 import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateEntryRepositoryPort;
@@ -30,24 +31,27 @@ public class BalanceUpdateApplicationService implements BalanceUpdateUseCase {
     private static final BalanceUpdateApprovalSummary EMPTY_SUMMARY =
             new BalanceUpdateApprovalSummary(0, 0, 0, 0, 0);
 
-    private final BalanceUpdateImportRepositoryPort imports;
-    private final BalanceUpdateEntryRepositoryPort entries;
-    private final BalanceImportJob importJob;
+    private final BalanceUpdateImportRepositoryPort balanceUpdateImportRepository;
+    private final BalanceUpdateEntryRepositoryPort balanceUpdateEntryRepository;
+    private final BalanceImportJob balanceImportJob;
+    private final BalanceValidationJob balanceValidationJob;
     private final ApprovalJob approvalJob;
     private final BalanceUpdateListMapper listMapper;
     private final FileUtil files;
 
     public BalanceUpdateApplicationService(
-            BalanceUpdateImportRepositoryPort imports,
-            BalanceUpdateEntryRepositoryPort entries,
-            BalanceImportJob importJob,
+            BalanceUpdateImportRepositoryPort balanceUpdateImportRepository,
+            BalanceUpdateEntryRepositoryPort balanceUpdateEntryRepository,
+            BalanceImportJob balanceImportJob,
+            BalanceValidationJob balanceValidationJob,
             List<ApprovalJob> approvalJobs,
             BalanceUpdateListMapper listMapper,
             FileUtil files,
             @Value("${app.worker.mode:poll}") String workerMode) {
-        this.imports = imports;
-        this.entries = entries;
-        this.importJob = importJob;
+        this.balanceUpdateImportRepository = balanceUpdateImportRepository;
+        this.balanceUpdateEntryRepository = balanceUpdateEntryRepository;
+        this.balanceImportJob = balanceImportJob;
+        this.balanceValidationJob = balanceValidationJob;
         this.listMapper = listMapper;
         this.files = files;
         this.approvalJob = approvalJobs.stream().filter(job -> job.supportedMode().equalsIgnoreCase(workerMode))
@@ -61,9 +65,9 @@ public class BalanceUpdateApplicationService implements BalanceUpdateUseCase {
             throw new AppException(ErrorCode.BAD_REQUEST, "Require an uploaded file");
         }
         try {
-            BalanceUpdateImport balanceImport = imports.save(
+            BalanceUpdateImport balanceImport = balanceUpdateImportRepository.save(
                     BalanceUpdateImport.uploading(command.originalFilename()));
-            importJob.submitImport(balanceImport.getId(), command.inputFile());
+            balanceImportJob.submitImport(balanceImport.getId(), command.inputFile());
             return balanceImport.getId();
         } catch (RuntimeException error) {
             // The web adapter handed the staged file over; cleanup is the service's job now.
@@ -77,7 +81,7 @@ public class BalanceUpdateApplicationService implements BalanceUpdateUseCase {
         if (importId == null || importId <= 0) {
             throw new AppException(ErrorCode.BAD_REQUEST, "Require a positive importId");
         }
-        importJob.submitValidation(importId);
+        balanceValidationJob.submitValidation(importId);
         return importId;
     }
 
@@ -94,15 +98,15 @@ public class BalanceUpdateApplicationService implements BalanceUpdateUseCase {
         }
         requirePage(page, size, "Require positive importId, page >= 0 and size between 1 and 100");
         BalanceUpdateImport header = requireImport(importId);
-        List<BalanceUpdateEntry> content = entries.findPage(importId, page, size);
-        long total = entries.countByImportId(importId);
+        List<BalanceUpdateEntry> content = balanceUpdateEntryRepository.findPage(importId, page, size);
+        long total = balanceUpdateEntryRepository.countByImportId(importId);
         return new BalanceUpdateDetail(header, content, page, size, total, (total + size - 1) / size);
     }
 
     @Override
     public BalanceUpdateStat getStat(Long importId) {
         BalanceUpdateImport header = requireImport(importId);
-        BalanceUpdateApprovalSummary summary = entries.summarizeStatuses(importId);
+        BalanceUpdateApprovalSummary summary = balanceUpdateEntryRepository.summarizeStatuses(importId);
         return new BalanceUpdateStat(summary.totalEntries(), summary.invalidEntries(),
                 summary.validEntries(), summary.warningEntries(), summary.queuedEntries(),
                 header.getStatus(), header.getUploadFileName());
@@ -112,14 +116,14 @@ public class BalanceUpdateApplicationService implements BalanceUpdateUseCase {
     public BalanceUpdatePage list(ListBalanceUpdatesCommand command) {
         requirePage(command.page(), command.size(),
                 "Require page >= 0 and size between 1 and 100");
-        var page = imports.findPage(command.filters(), command.page(), command.size());
-        Map<Long, BalanceUpdateApprovalSummary> summaries = entries.summarizeStatusesByImportIds(
+        var page = balanceUpdateImportRepository.findPage(command.filters(), command.page(), command.size());
+        Map<Long, BalanceUpdateApprovalSummary> summaries = balanceUpdateEntryRepository.summarizeStatusesByImportIds(
                 page.stream().map(BalanceUpdateImport::getId).toList());
         var content = page.stream()
                 .map(balanceImport -> listMapper.toListItem(balanceImport,
                         summaries.getOrDefault(balanceImport.getId(), EMPTY_SUMMARY)))
                 .toList();
-        long total = imports.count(command.filters());
+        long total = balanceUpdateImportRepository.count(command.filters());
         return BalanceUpdatePage.of(content, command.page(), command.size(), total);
     }
 
@@ -130,7 +134,7 @@ public class BalanceUpdateApplicationService implements BalanceUpdateUseCase {
     }
 
     private BalanceUpdateImport requireImport(Long importId) {
-        return imports.findById(importId)
+        return balanceUpdateImportRepository.findById(importId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Balance update import not found"));
     }
 

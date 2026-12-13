@@ -22,6 +22,25 @@ class BalanceImportJobTest {
     @TempDir Path directory;
 
     @Test
+    void rejectedValidationSubmissionMarksFailureWithoutLoadingHeader() throws Exception {
+        var imports = mock(BalanceUpdateImportRepositoryPort.class);
+        var entries = mock(BalanceUpdateEntryRepositoryPort.class);
+        var launcher = mock(org.springframework.batch.core.launch.JobLauncher.class);
+        when(imports.claimForValidation(1L)).thenReturn(true);
+        when(launcher.run(any(Job.class), any(JobParameters.class)))
+                .thenThrow(new org.springframework.core.task.TaskRejectedException("Busy"));
+        var job = new BalanceValidationJob(mock(Job.class), imports, entries,
+                new SpringTransactionRunner(new ResourcelessTransactionManager()));
+
+        assertThrows(com.miniecommerce.common.exception.AppException.class,
+                () -> job.submitValidation(1L));
+
+        verify(imports).claimForValidation(1L);
+        verify(imports).markValidationFailedIfInProgress(1L, "Cannot start validation job");
+        verifyNoMoreInteractions(imports);
+    }
+
+    @Test
     void completedBackgroundJobSavesSummaryAndDeletesFile() throws Exception {
         var imports = mock(BalanceUpdateImportRepositoryPort.class);
         var entries = mock(BalanceUpdateEntryRepositoryPort.class);
@@ -35,7 +54,7 @@ class BalanceImportJobTest {
         var execution = new JobExecution(1L, new JobParametersBuilder()
                 .addLong("importId", 1L).addString("inputFile", file.toString()).toJobParameters());
         execution.setStatus(BatchStatus.COMPLETED);
-        job.finish(execution);
+        job.finishImportPipeline(execution);
         assertEquals(BalanceUpdateImportStatus.VALIDATE_SUCCEEDED, header.getStatus());
         verify(entries).summarizeStatuses(1L);
         verify(imports).save(header);
@@ -57,7 +76,7 @@ class BalanceImportJobTest {
                 .addLong("importId", 1L).addString("inputFile", file.toString()).toJobParameters());
         execution.setStatus(BatchStatus.FAILED);
         execution.addFailureException(new IllegalStateException("Account service unavailable"));
-        assertDoesNotThrow(() -> job.finish(execution));
+        assertDoesNotThrow(() -> job.finishImportPipeline(execution));
         assertEquals(BalanceUpdateImportStatus.UPLOAD_FAILED, header.getStatus());
         assertEquals("Account service unavailable", header.getError());
         verify(imports).save(header);
@@ -66,7 +85,7 @@ class BalanceImportJobTest {
 
     private BalanceImportJob job(BalanceUpdateImportRepositoryPort imports,
             BalanceUpdateEntryRepositoryPort entries) {
-        return new BalanceImportJob(mock(BatchJobSubmitter.class), mock(Job.class), mock(Job.class),
+        return new BalanceImportJob(mock(BatchJobSubmitter.class), mock(Job.class),
                 imports, entries, new SpringTransactionRunner(new ResourcelessTransactionManager()),
                 new FileUtil(directory.toString()));
     }
