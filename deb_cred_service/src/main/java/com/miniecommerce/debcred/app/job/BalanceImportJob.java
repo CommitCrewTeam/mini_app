@@ -89,8 +89,8 @@ public class BalanceImportJob {
                 .addString("inputFile", inputFile.toAbsolutePath().toString())
                 .toJobParameters(),
                 fileLifecycle.createSubmissionFailureHandler(inputFile,
-                        () -> transactions.required(() -> imports.findById(importId)
-                                .ifPresent(header -> {
+                        () -> transactions.required("debcred:import:mark-upload-failed",
+                                () -> imports.findById(importId).ifPresent(header -> {
                                     header.markUploadFailed("Cannot start import job");
                                     imports.save(header);
                                 }))));
@@ -98,15 +98,16 @@ public class BalanceImportJob {
 
     /** Claims the import and re-runs validation for rows that are still pending. */
     public JobExecution submitValidation(Long importId) {
-        if (!transactions.requiresNew(() -> imports.claimForValidation(importId))) {
+        if (!transactions.requiresNew("debcred:import:claim-validation",
+                () -> imports.claimForValidation(importId))) {
             throw new AppException(ErrorCode.CONFLICT, "Import cannot be validated");
         }
         return submitter.submitJob(validationPipeline, new JobParametersBuilder()
                 .addLong("importId", importId)
                 .addString("attempt", UUID.randomUUID().toString())
                 .toJobParameters(),
-                () -> transactions.required(() -> imports.findById(importId)
-                        .ifPresent(header -> {
+                () -> transactions.required("debcred:import:mark-validation-failed",
+                        () -> imports.findById(importId).ifPresent(header -> {
                             header.markValidationFailed("Cannot start validation job");
                             imports.save(header);
                         })));
@@ -115,7 +116,8 @@ public class BalanceImportJob {
     // --- pipeline-end side effects -------------------------------------------------------
 
     void finish(JobExecution execution) {
-        fileLifecycle.saveJobResultAndDeleteInputFile(execution, () -> transactions.required(() -> {
+        fileLifecycle.saveJobResultAndDeleteInputFile(execution,
+                () -> transactions.required("debcred:import:finish", () -> {
             var params = execution.getJobParameters();
             var importId = params.getLong("importId");
             var completed = JobLifeCycle.isJobCompleted(execution);
@@ -187,7 +189,7 @@ public class BalanceImportJob {
     @StepScope
     public ItemWriter<BalanceUpdateEntry> balanceImportWriter(
             @Value("#{jobParameters['importId']}") Long importId, BalanceUpdateEntryRepositoryPort entries) {
-        return chunk -> transactions.required(
+        return chunk -> transactions.required("debcred:import:save-entries",
                 () -> entries.saveImportedEntries(importId, chunk.getItems()));
     }
 
@@ -307,7 +309,7 @@ public class BalanceImportJob {
                             .filter(Objects::nonNull).distinct().toList());
             // Full-file fake_key validation: every batch checks its keys against all persisted
             // entries of this import, so duplicates split across batches are still found.
-            transactions.required(() -> {
+            transactions.required("debcred:import:save-validation-results", () -> {
                 var fakeKeys = rows.stream().map(BalanceUpdateEntry::getFakeKey)
                         .filter(Objects::nonNull).distinct().toList();
                 Set<String> duplicateKeys = entries.findDuplicateFakeKeys(importId, fakeKeys);

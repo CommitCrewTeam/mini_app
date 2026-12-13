@@ -1,5 +1,6 @@
 package com.miniecommerce.common.transaction;
 
+import java.util.Objects;
 import java.util.function.Supplier;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -28,6 +29,18 @@ public final class SpringTransactionRunner implements TransactionRunner {
         return template;
     }
 
+    /** Copies the shared template and tags the copy, so concurrent threads never race on a name. */
+    private static TransactionTemplate named(TransactionTemplate template, String name) {
+        var named = new TransactionTemplate(
+                Objects.requireNonNull(template.getTransactionManager(), "transaction manager"));
+        named.setPropagationBehavior(template.getPropagationBehavior());
+        named.setIsolationLevel(template.getIsolationLevel());
+        named.setTimeout(template.getTimeout());
+        named.setReadOnly(template.isReadOnly());
+        named.setName(name);
+        return named;
+    }
+
     @Override
     public <T> T required(Supplier<T> work) {
         return required.execute(status -> work.get());
@@ -36,6 +49,16 @@ public final class SpringTransactionRunner implements TransactionRunner {
     @Override
     public void required(Runnable work) {
         required.executeWithoutResult(status -> work.run());
+    }
+
+    @Override
+    public <T> T required(String name, Supplier<T> work) {
+        return named(required, name).execute(status -> work.get());
+    }
+
+    @Override
+    public void required(String name, Runnable work) {
+        named(required, name).executeWithoutResult(status -> work.run());
     }
 
     @Override
@@ -49,8 +72,23 @@ public final class SpringTransactionRunner implements TransactionRunner {
     }
 
     @Override
+    public <T> T requiresNew(String name, Supplier<T> work) {
+        return named(requiresNew, name).execute(status -> work.get());
+    }
+
+    @Override
+    public void requiresNew(String name, Runnable work) {
+        named(requiresNew, name).executeWithoutResult(status -> work.run());
+    }
+
+    @Override
     public <T> T readOnly(Supplier<T> work) {
         return readOnly.execute(status -> work.get());
+    }
+
+    @Override
+    public <T> T readOnly(String name, Supplier<T> work) {
+        return named(readOnly, name).execute(status -> work.get());
     }
 
     @Override
@@ -61,5 +99,15 @@ public final class SpringTransactionRunner implements TransactionRunner {
     @Override
     public void outsideTransaction(Runnable work) {
         outsideTransaction.executeWithoutResult(status -> work.run());
+    }
+
+    @Override
+    public <T> T outsideTransaction(String name, Supplier<T> work) {
+        return named(outsideTransaction, name).execute(status -> work.get());
+    }
+
+    @Override
+    public void outsideTransaction(String name, Runnable work) {
+        named(outsideTransaction, name).executeWithoutResult(status -> work.run());
     }
 }

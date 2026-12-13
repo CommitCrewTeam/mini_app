@@ -87,7 +87,8 @@ public class ApprovalJobSupport {
             throw new AppException(ErrorCode.CONFLICT, "Import is not ready for approval");
         }
         long expected = entries.countApprovableEntries(id);
-        if (!transactions.requiresNew(() -> imports.claimImportForApproval(header))) {
+        if (!transactions.requiresNew("debcred:approval:claim",
+                () -> imports.claimImportForApproval(header))) {
             throw new AppException(ErrorCode.CONFLICT, "Import is not ready or another approval has started");
         }
         header.markApprovalStarted();
@@ -116,7 +117,8 @@ public class ApprovalJobSupport {
     }
 
     private void saveApprovalValidationResults(List<BalanceUpdateEntry> rows, Context context) {
-        var saved = transactions.required(() -> entries.saveApprovalEntryChanges(rows));
+        var saved = transactions.required("debcred:approval:save-validation-results",
+                () -> entries.saveApprovalEntryChanges(rows));
         context.validated += rows.size();
         context.conflicts += rows.size() - saved.size();
     }
@@ -141,7 +143,8 @@ public class ApprovalJobSupport {
 
     List<BalanceUpdateEntry> queueApprovedEntries(List<BalanceUpdateEntry> rows, Context context) {
         rows.forEach(BalanceUpdateEntry::markQueued);
-        var saved = transactions.requiresNew(() -> entries.saveApprovalEntryChanges(rows));
+        var saved = transactions.requiresNew("debcred:approval:queue-entries",
+                () -> entries.saveApprovalEntryChanges(rows));
         context.queued += saved.size();
         context.conflicts += rows.size() - saved.size();
         return saved;
@@ -234,7 +237,7 @@ public class ApprovalJobSupport {
     }
 
     void finishApproval(JobExecution execution, Context context) {
-        transactions.required(() -> {
+        transactions.required("debcred:approval:finish", () -> {
             if (execution == null || !JobLifeCycle.isJobCompleted(execution)) {
                 context.failure = "Approval job failed; " + context.queued + " entries were queued before failure";
             }
