@@ -98,9 +98,9 @@ public class ApprovalJobSupport {
     void validateApprovalEntries(List<BalanceUpdateEntry> rows, Context context) {
         Map<Long, AccountBalanceSnapshot> snapshots;
         try {
-            snapshots = transactions.outsideTransaction(
-                    () -> accounts.findByAccountIds(rows.stream().map(BalanceUpdateEntry::getAccountId)
-                            .distinct().toList()));
+            // Remote/HTTP work runs before any transaction is opened.
+            snapshots = accounts.findByAccountIds(rows.stream().map(BalanceUpdateEntry::getAccountId)
+                    .distinct().toList());
         } catch (RuntimeException error) {
             log.warn("Account validation unavailable for import {}", context.header.getId(), error);
             context.unavailable = true;
@@ -116,8 +116,9 @@ public class ApprovalJobSupport {
     }
 
     private void saveApprovalValidationResults(List<BalanceUpdateEntry> rows, Context context) {
+        var saved = transactions.required(() -> entries.saveApprovalEntryChanges(rows));
         context.validated += rows.size();
-        context.conflicts += rows.size() - entries.saveApprovalEntryChanges(rows).size();
+        context.conflicts += rows.size() - saved.size();
     }
 
     void evaluateApprovalEligibility(Context context) {

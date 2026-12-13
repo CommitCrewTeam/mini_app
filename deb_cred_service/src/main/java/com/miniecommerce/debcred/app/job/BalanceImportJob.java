@@ -38,13 +38,13 @@ import org.springframework.batch.item.ItemWriter;
 import org.springframework.batch.item.file.FlatFileItemReader;
 import org.springframework.batch.item.file.builder.FlatFileItemReaderBuilder;
 import org.springframework.batch.item.file.transform.DelimitedLineTokenizer;
+import org.springframework.batch.support.transaction.ResourcelessTransactionManager;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.PlatformTransactionManager;
 
 /** The whole balance-update pipeline: upload, validate and the result callback at the end. */
 @Component
@@ -62,6 +62,8 @@ public class BalanceImportJob {
     private final TransactionRunner transactions;
     private final BatchFileLifecycle fileLifecycle;
     private final DelimitedLineTokenizer csvTokenizer = new DelimitedLineTokenizer();
+    /** Spring Batch must not own a database transaction; boundaries live in TransactionRunner. */
+    private final ResourcelessTransactionManager stepTransactions = new ResourcelessTransactionManager();
 
     public BalanceImportJob(@Qualifier("balanceImportSubmitter") BatchJobSubmitter submitter,
             @Lazy @Qualifier(IMPORT_JOB) Job importPipeline,
@@ -183,17 +185,18 @@ public class BalanceImportJob {
     @StepScope
     public ItemWriter<BalanceUpdateEntry> balanceImportWriter(
             @Value("#{jobParameters['importId']}") Long importId, BalanceUpdateEntryRepositoryPort entries) {
-        return chunk -> entries.saveImportedEntries(importId, chunk.getItems());
+        return chunk -> transactions.required(
+                () -> entries.saveImportedEntries(importId, chunk.getItems()));
     }
 
     @Bean(IMPORT_STEP)
-    public Step importBalanceEntriesStep(JobRepository repository, PlatformTransactionManager transactions,
+    public Step importBalanceEntriesStep(JobRepository repository,
             @Qualifier("balanceCsvReader") FlatFileItemReader<BalanceUpdateSourceRow> reader,
             @Qualifier("balanceImportEntryProcessor") ItemProcessor<BalanceUpdateSourceRow, BalanceUpdateEntry> processor,
             @Qualifier("balanceImportWriter") ItemWriter<BalanceUpdateEntry> writer,
             @Value("${app.import.batch-size:200}") int size) {
         return new StepBuilder(IMPORT_STEP, repository)
-                .<BalanceUpdateSourceRow, BalanceUpdateEntry>chunk(size, transactions)
+                .<BalanceUpdateSourceRow, BalanceUpdateEntry>chunk(size, stepTransactions)
                 .reader(reader).processor(processor).writer(writer)
                 .build();
     }
@@ -226,12 +229,12 @@ public class BalanceImportJob {
     }
 
     @Bean(VALIDATION_STEP)
-    public Step validateBalanceImportStep(JobRepository repository, PlatformTransactionManager transactions,
+    public Step validateBalanceImportStep(JobRepository repository,
             @Qualifier("balanceValidationReader") ItemReader<BalanceUpdateEntry> reader,
             @Qualifier("balanceValidationWriter") ItemWriter<BalanceUpdateEntry> writer,
             BalanceUpdateEntryRepositoryPort entries, @Value("${app.import.batch-size:200}") int size) {
         return new StepBuilder(VALIDATION_STEP, repository)
-                .<BalanceUpdateEntry, BalanceUpdateEntry>chunk(size, transactions)
+                .<BalanceUpdateEntry, BalanceUpdateEntry>chunk(size, stepTransactions)
                 .reader(reader).writer(writer)
                 .build();
     }
@@ -288,19 +291,22 @@ public class BalanceImportJob {
         public void write(Chunk<? extends BalanceUpdateEntry> chunk) {
             var rows = chunk.getItems();
             if (rows.isEmpty()) return;
+            // Remote/HTTP work runs before any transaction is opened.
+            Map<Long, AccountBalanceSnapshot> snapshots = accounts.findByAccountIds(
+                    rows.stream().map(BalanceUpdateEntry::getAccountId)
+                            .filter(Objects::nonNull).distinct().toList());
             // Full-file fake_key validation: every batch checks its keys against all persisted
             // entries of this import, so duplicates split across batches are still found.
-            var fakeKeys = rows.stream().map(BalanceUpdateEntry::getFakeKey)
-                    .filter(Objects::nonNull).distinct().toList();
-            Set<String> duplicateKeys = entries.findDuplicateFakeKeys(importId, fakeKeys);
-            Map<Long, AccountBalanceSnapshot> snapshots = transactions.outsideTransaction(
-                    () -> accounts.findByAccountIds(rows.stream().map(BalanceUpdateEntry::getAccountId)
-                            .filter(Objects::nonNull).distinct().toList()));
-            for (BalanceUpdateEntry entry : rows) {
-                entry.validateForImport(duplicateKeys.contains(entry.getFakeKey()),
-                        entry.getAccountId() == null ? null : snapshots.get(entry.getAccountId()));
-            }
-            entries.saveImportValidationResults(rows);
+            transactions.required(() -> {
+                var fakeKeys = rows.stream().map(BalanceUpdateEntry::getFakeKey)
+                        .filter(Objects::nonNull).distinct().toList();
+                Set<String> duplicateKeys = entries.findDuplicateFakeKeys(importId, fakeKeys);
+                for (BalanceUpdateEntry entry : rows) {
+                    entry.validateForImport(duplicateKeys.contains(entry.getFakeKey()),
+                            entry.getAccountId() == null ? null : snapshots.get(entry.getAccountId()));
+                }
+                entries.saveImportValidationResults(rows);
+            });
         }
     }
 }
