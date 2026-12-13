@@ -76,11 +76,6 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
     }
 
     @Override
-    public long countPendingValidationEntries(Long importId) {
-        return repository.countByImportIdAndStatusIn(importId, PENDING);
-    }
-
-    @Override
     public Set<String> findDuplicateFakeKeys(Long importId, Collection<String> fakeKeys) {
         if (fakeKeys.isEmpty()) {
             return Set.of();
@@ -156,7 +151,8 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
                 count(counts, BalanceUpdateEntryStatus.VALID),
                 count(counts, BalanceUpdateEntryStatus.WARNING),
                 count(counts, BalanceUpdateEntryStatus.INVALID),
-                count(counts, BalanceUpdateEntryStatus.QUEUED));
+                count(counts, BalanceUpdateEntryStatus.QUEUED),
+                count(counts, BalanceUpdateEntryStatus.PENDING_VALIDATION));
     }
 
     private static long count(Map<String, Long> counts, BalanceUpdateEntryStatus status) {

@@ -128,7 +128,7 @@ public class ApprovalJobSupport {
         context.warnings = summary.warningEntries();
         if (context.validated != context.expected || context.conflicts > 0) {
             context.message = "Some entries were locked or changed concurrently; retry approval";
-        } else if (context.expected == 0 || summary.invalidEntries() > 0 || entries.countPendingValidationEntries(context.header.getId()) > 0) {
+        } else if (context.expected == 0 || summary.invalidEntries() > 0 || summary.pendingEntries() > 0) {
             context.invalid = true;
             context.message = "Import has invalid or unvalidated entries, or no approvable entries";
         } else if (context.unavailable) {
@@ -242,7 +242,7 @@ public class ApprovalJobSupport {
                 context.failure = "Approval job failed; " + context.queued + " entries were queued before failure";
             }
             var summary = entries.summarizeStatuses(context.header.getId());
-            long pending = entries.countPendingValidationEntries(context.header.getId());
+            long pending = summary.pendingEntries();
             // Workers may already have moved QUEUED entries to APPLIED or REJECTED.
             boolean allSubmitted = summary.totalEntries() > 0
                     && summary.totalEntries() == context.expected && pending == 0

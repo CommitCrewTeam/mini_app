@@ -24,8 +24,6 @@ public interface BalanceUpdateEntryRepositoryPort {
 
     long countApprovableEntries(Long importId);
 
-    long countPendingValidationEntries(Long importId);
-
     /** fake_key values that appear more than once; checked per validation batch. */
     Set<String> findDuplicateFakeKeys(Long importId, Collection<String> fakeKeys);
 

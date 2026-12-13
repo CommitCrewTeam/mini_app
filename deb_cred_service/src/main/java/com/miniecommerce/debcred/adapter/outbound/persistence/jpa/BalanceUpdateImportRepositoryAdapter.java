@@ -6,6 +6,7 @@ import com.miniecommerce.debcred.adapter.outbound.persistence.jdbc.BalanceUpdate
 import com.miniecommerce.debcred.adapter.outbound.persistence.jpa.mapper.BalanceUpdateJpaMapper;
 import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateImportRepositoryPort;
 import com.miniecommerce.debcred.domain.BalanceUpdateImport;
+import com.miniecommerce.debcred.domain.enums.BalanceUpdateImportStatus;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -50,6 +51,11 @@ public class BalanceUpdateImportRepositoryAdapter implements BalanceUpdateImport
     @Override
     public boolean markValidationFailedIfInProgress(Long id, String error) {
         return jdbcRepository.markValidationFailedIfInProgress(id, error) == 1;
+    }
+
+    @Override
+    public boolean finishValidationIfVersionMatches(Long id, Long version, BalanceUpdateImportStatus status, String error) {
+        return jdbcRepository.finishValidationIfVersionMatches(id, version, status.name(), error) == 1;
     }
 
     @Override

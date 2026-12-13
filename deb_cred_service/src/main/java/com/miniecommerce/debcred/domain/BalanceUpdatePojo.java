@@ -2,18 +2,27 @@ package com.miniecommerce.debcred.domain;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.miniecommerce.debcred.domain.enums.BalanceUpdateImportStatus;
+
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-/** Shared data carriers for the debit/credit balance-update workflow. */
+/**
+ * Shared data carriers for the debit/credit balance-update workflow.
+ */
 public final class BalanceUpdatePojo {
-    private BalanceUpdatePojo() { }
+    private BalanceUpdatePojo() {
+    }
 
-    public record BalanceUpdateDetail(BalanceUpdateImport header, List<BalanceUpdateEntry> content,
-            int page, int size, long totalElements, long totalPages) { }
+    public record BalanceUpdateDetail(
+            BalanceUpdateImport header, List<BalanceUpdateEntry> content,
+            int page, int size, long totalElements, long totalPages
+    ) {
+    }
 
-    /** WARNING rows are reported separately, and QUEUED rows are counted after approval. */
+    /**
+     * WARNING rows are reported separately, and QUEUED rows are counted after approval.
+     */
     public record BalanceUpdateStat(
             @JsonProperty("total_count") long totalCount,
             @JsonProperty("fail_count") long failCount,
@@ -21,10 +30,19 @@ public final class BalanceUpdatePojo {
             @JsonProperty("warning_count") long warningCount,
             @JsonProperty("queued_count") long queuedCount,
             BalanceUpdateImportStatus status,
-            @JsonProperty("upload_file_name") String uploadFileName) { }
+            @JsonProperty("upload_file_name") String uploadFileName
+    ) {
+    }
 
-    public record BalanceUpdateApprovalSummary(long totalEntries, long validEntries, long warningEntries,
-            long invalidEntries, long queuedEntries) { }
+    public record BalanceUpdateApprovalSummary(
+            long totalEntries,
+            long validEntries,
+            long warningEntries,
+            long invalidEntries,
+            long queuedEntries,
+            long pendingEntries
+    ) {
+    }
 
     /**
      * Outcome of an approve call. Expected rejections (warnings not confirmed, validation failed)
@@ -38,9 +56,13 @@ public final class BalanceUpdatePojo {
             boolean validationFailed,
             long warningCount,
             long queuedCount,
-            String message) { }
+            String message
+    ) {
+    }
 
-    /** One row of the balance-update import list. */
+    /**
+     * One row of the balance-update import list.
+     */
     public record BalanceUpdateListItem(
             Long id,
             String uploadFileName,
@@ -52,29 +74,51 @@ public final class BalanceUpdatePojo {
             long invalidCount,
             String error,
             OffsetDateTime createdAt,
-            OffsetDateTime updatedAt) { }
+            OffsetDateTime updatedAt
+    ) {
+    }
 
-    /** Page of balance-update imports returned by the list endpoint. */
+    /**
+     * Page of balance-update imports returned by the list endpoint.
+     */
     public record BalanceUpdatePage(
             List<BalanceUpdateListItem> content,
             int page,
             int size,
             long totalElements,
-            int totalPages) {
+            int totalPages
+    ) {
 
         public static BalanceUpdatePage of(List<BalanceUpdateListItem> content, int page, int size,
-                long totalElements) {
+                                           long totalElements) {
             int totalPages = (int) Math.ceil((double) totalElements / size);
             return new BalanceUpdatePage(content, page, size, totalElements, totalPages);
         }
     }
 
-    /** Read-only view of the authoritative account_balance row owned by auth_service. */
+    /**
+     * Read-only view of the authoritative account_balance row owned by auth_service.
+     */
     public record AccountBalanceSnapshot(
-            Long accountId, long balance, long heldAmount, String currency, Long version,
-            Instant updatedAt) { }
+            Long accountId,
+            long balance,
+            long heldAmount,
+            String currency,
+            Long version,
+            Instant updatedAt
+    ) {
+    }
 
-    /** Raw CSV row; parsing/validation happens in the domain entry factory. */
-    public record BalanceUpdateSourceRow(long rowNumber, String accountId, String direction,
-            String amount, String currency, String parseError, boolean blankLine) { }
+    /**
+     * Raw CSV row; parsing/validation happens in the domain entry factory.
+     */
+    public record BalanceUpdateSourceRow(
+            long rowNumber,
+            String accountId,
+            String direction,
+            String amount,
+            String currency,
+            String parseError, boolean blankLine
+    ) {
+    }
 }

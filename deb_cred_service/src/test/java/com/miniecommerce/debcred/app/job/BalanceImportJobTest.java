@@ -29,13 +29,14 @@ class BalanceImportJobTest {
         when(imports.claimForValidation(1L)).thenReturn(true);
         when(launcher.run(any(Job.class), any(JobParameters.class)))
                 .thenThrow(new org.springframework.core.task.TaskRejectedException("Busy"));
-        var job = new BalanceValidationJob(mock(Job.class), imports, entries,
+        var job = new BalanceValidationJob(new BatchJobSubmitter(launcher), mock(Job.class), imports, entries,
                 new SpringTransactionRunner(new ResourcelessTransactionManager()));
 
         assertThrows(com.miniecommerce.common.exception.AppException.class,
                 () -> job.submitValidation(1L));
 
         verify(imports).claimForValidation(1L);
+        verify(launcher).run(any(Job.class), any(JobParameters.class));
         verify(imports).markValidationFailedIfInProgress(1L, "Cannot start validation job");
         verifyNoMoreInteractions(imports);
     }
@@ -48,7 +49,7 @@ class BalanceImportJobTest {
         header.setId(1L);
         when(imports.findById(1L)).thenReturn(Optional.of(header));
         when(entries.summarizeStatuses(1L)).thenReturn(
-                new com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateApprovalSummary(2, 1, 1, 0, 0));
+                new com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateApprovalSummary(2, 1, 1, 0, 0, 0));
         var file = Files.createFile(directory.resolve("input.csv"));
         var job = job(imports, entries);
         var execution = new JobExecution(1L, new JobParametersBuilder()
@@ -69,7 +70,7 @@ class BalanceImportJobTest {
         header.setId(1L);
         when(imports.findById(1L)).thenReturn(Optional.of(header));
         when(entries.summarizeStatuses(1L)).thenReturn(
-                new com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateApprovalSummary(0, 0, 0, 0, 0));
+                new com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateApprovalSummary(0, 0, 0, 0, 0, 0));
         var file = Files.createFile(directory.resolve("input.csv"));
         var job = job(imports, entries);
         var execution = new JobExecution(1L, new JobParametersBuilder()

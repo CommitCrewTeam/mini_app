@@ -40,7 +40,7 @@ class ApprovalPipelineTest {
             launcher.setJobRepository(repository);
             launcher.afterPropertiesSet();
             var entries = mock(BalanceUpdateEntryRepositoryPort.class);
-            when(entries.summarizeStatuses(1L)).thenReturn(new BalanceUpdateApprovalSummary(1, 1, 0, 0, 0));
+            when(entries.summarizeStatuses(1L)).thenReturn(new BalanceUpdateApprovalSummary(1, 1, 0, 0, 0, 0));
             var transactionManager = new DataSourceTransactionManager(database);
             var support = spy(new ApprovalJobSupport(mock(AccountBalanceQueryPort.class),
                     mock(BalanceUpdateImportRepositoryPort.class), entries,

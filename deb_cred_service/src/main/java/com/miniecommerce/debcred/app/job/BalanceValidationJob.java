@@ -13,14 +13,18 @@ import com.miniecommerce.debcred.app.port.outbound.AccountBalanceQueryPort;
 import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateEntryRepositoryPort;
 import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateImportRepositoryPort;
 import com.miniecommerce.debcred.domain.BalanceUpdateEntry;
+import com.miniecommerce.debcred.domain.BalanceUpdateImport;
+import com.miniecommerce.debcred.domain.enums.BalanceUpdateImportStatus;
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.AccountBalanceSnapshot;
 import jakarta.persistence.EntityManager;
+
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobParametersBuilder;
@@ -39,74 +43,74 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 
-/** Validation-only submission and the validation step shared with the import pipeline. */
+/**
+ * Validation-only submission and the validation step shared with the import pipeline.
+ */
 @Component
 public class BalanceValidationJob {
-    /** Created by {@link #buildValidationOnlyPipeline}. */
+    private final BatchJobSubmitter validationSubmitter;
+    /**
+     * Created by {@link #buildValidationOnlyPipeline}.
+     */
     private final Job validationPipeline;
     private final BalanceUpdateImportRepositoryPort balanceUpdateImportRepository;
     private final BalanceUpdateEntryRepositoryPort balanceUpdateEntryRepository;
     private final TransactionRunner transactionRunner;
     private final ResourcelessTransactionManager stepTransactions = new ResourcelessTransactionManager();
 
-    public BalanceValidationJob(@Lazy @Qualifier(VALIDATION_JOB) Job validationPipeline,
-            BalanceUpdateImportRepositoryPort balanceUpdateImportRepository,
-            BalanceUpdateEntryRepositoryPort balanceUpdateEntryRepository, TransactionRunner transactionRunner) {
+    public BalanceValidationJob(@Qualifier("balanceImportSubmitter") BatchJobSubmitter validationSubmitter,
+                                @Lazy @Qualifier(VALIDATION_JOB) Job validationPipeline,
+                                BalanceUpdateImportRepositoryPort balanceUpdateImportRepository,
+                                BalanceUpdateEntryRepositoryPort balanceUpdateEntryRepository, TransactionRunner transactionRunner) {
+        this.validationSubmitter = validationSubmitter;
         this.validationPipeline = validationPipeline;
         this.balanceUpdateImportRepository = balanceUpdateImportRepository;
         this.balanceUpdateEntryRepository = balanceUpdateEntryRepository;
         this.transactionRunner = transactionRunner;
     }
 
-    /** Claims the import and re-runs validation for rows that are still pending. */
+    /**
+     * Claims the import and re-runs validation for rows that are still pending.
+     */
     public JobExecution submitValidation(Long importId) {
-        claimImportForValidationRetry(importId);
-        // Fake submit failure for debugging.
-        var validationSubmitter = new BatchJobSubmitter((job, parameters) -> {
-            throw new IllegalStateException("Fake submit failure");
-        });
-        return validationSubmitter.submitJob(validationPipeline, new JobParametersBuilder()
-                .addLong("importId", importId)
-                .addString("attempt", UUID.randomUUID().toString())
-                .toJobParameters(),
-                () -> markValidationSubmissionFailed(importId));
-    }
-
-    private void claimImportForValidationRetry(Long importId) {
-        if (!transactionRunner.requiresNew("debcred:import:claim-validation",
-                () -> balanceUpdateImportRepository.claimForValidation(importId))) {
+        if (!balanceUpdateImportRepository.claimForValidation(importId)) {
             throw new AppException(ErrorCode.CONFLICT, "Import cannot be validated");
         }
+        return validationSubmitter.submitJob(validationPipeline, new JobParametersBuilder()
+                        .addLong("importId", importId)
+                        .addString("attempt", UUID.randomUUID().toString())
+                        .toJobParameters(),
+                () -> balanceUpdateImportRepository.markValidationFailedIfInProgress(
+                        importId, "Cannot start validation job"));
     }
 
-    private void markValidationSubmissionFailed(Long importId) {
-        // Intentionally no transaction wrapper: debugging JPA UPDATE without a transaction.
-        balanceUpdateImportRepository.markValidationFailedIfInProgress(importId, "Cannot start validation job");
-    }
-
-    void finishValidationJob(JobExecution execution) {
-        transactionRunner.required("debcred:import:finish", () -> {
-            Long importId = execution.getJobParameters().getLong("importId");
-            balanceUpdateImportRepository.findById(importId).ifPresent(header -> {
-                var summary = balanceUpdateEntryRepository.summarizeStatuses(importId);
-                header.applyUploadResult(summary.totalEntries(), summary.validEntries(),
-                        summary.warningEntries(), summary.invalidEntries(), null);
-                if (!JobLifeCycle.isJobCompleted(execution)) {
-                    header.markValidationFailed(JobLifeCycle.getJobFailureMessage(execution));
-                } else if (balanceUpdateEntryRepository.countPendingValidationEntries(importId) > 0) {
-                    header.markValidationFailed("Some rows remain pending; validation is incomplete");
-                }
-                balanceUpdateImportRepository.save(header);
-            });
+    void finishValidationJob(Long importId) {
+        balanceUpdateImportRepository.findById(importId).ifPresent(header -> {
+            var summary = balanceUpdateEntryRepository.summarizeStatuses(importId);
+            var status = BalanceUpdateImport.isValidationValid(summary.totalEntries(), summary.validEntries(),
+                    summary.warningEntries(), summary.invalidEntries())
+                    ? BalanceUpdateImportStatus.VALIDATE_SUCCEEDED : BalanceUpdateImportStatus.VALIDATE_FAILED;
+            String error = null;
+            if (summary.pendingEntries() > 0) {
+                status = BalanceUpdateImportStatus.VALIDATE_FAILED;
+                error = "Some rows remain pending; validation is incomplete";
+            }
+            if (!balanceUpdateImportRepository.finishValidationIfVersionMatches(
+                    importId, header.getVersion(), status, error)) {
+                throw new AppException(ErrorCode.CONFLICT, "Import changed before validation results could be saved");
+            }
         });
     }
 
-    /** Pipeline: {@link #buildValidationEntriesStep}, then {@link #finishValidationJob}. */
+    /**
+     * Pipeline: {@link #buildValidationEntriesStep}, then {@link #finishValidationJob}.
+     */
     @Bean(VALIDATION_JOB)
     public Job buildValidationOnlyPipeline(JobRepository batchJobRepository,
-            @Qualifier(VALIDATION_STEP) Step validationEntriesStep) {
+                                           @Qualifier(VALIDATION_STEP) Step validationEntriesStep) {
         return new JobBuilder(VALIDATION_JOB, batchJobRepository).preventRestart()
-                .listener(JobLifeCycle.afterJobFactory(this::finishValidationJob))
+                .listener(JobLifeCycle.afterJobFactory(
+                        execution -> finishValidationJob(execution.getJobParameters().getLong("importId"))))
                 .start(validationEntriesStep).build();
     }
 
@@ -131,13 +135,15 @@ public class BalanceValidationJob {
                 entityManager, txHoldSeconds);
     }
 
-    /** Shared by import and retry: {@link #readPendingValidationEntries} feeds
-     * {@link #validateAndSaveEntryChunk}. */
+    /**
+     * Shared by import and retry: {@link #readPendingValidationEntries} feeds
+     * {@link #validateAndSaveEntryChunk}.
+     */
     @Bean(VALIDATION_STEP)
     public Step buildValidationEntriesStep(JobRepository batchJobRepository,
-            @Qualifier("readPendingValidationEntries") ItemReader<BalanceUpdateEntry> pendingValidationReader,
-            @Qualifier("validateAndSaveEntryChunk") ItemWriter<BalanceUpdateEntry> validationResultWriter,
-            @Value("${app.import.batch-size:10}") int size) {
+                                           @Qualifier("readPendingValidationEntries") ItemReader<BalanceUpdateEntry> pendingValidationReader,
+                                           @Qualifier("validateAndSaveEntryChunk") ItemWriter<BalanceUpdateEntry> validationResultWriter,
+                                           @Value("${app.import.batch-size:10}") int size) {
         return new StepBuilder(VALIDATION_STEP, batchJobRepository)
                 .<BalanceUpdateEntry, BalanceUpdateEntry>chunk(size, stepTransactions)
                 .reader(pendingValidationReader).writer(validationResultWriter)
@@ -179,8 +185,8 @@ public class BalanceValidationJob {
         private final int txHoldSeconds;
 
         ValidateAndSaveEntryWriter(Long importId, AccountBalanceQueryPort accountBalanceQueryPort,
-                BalanceUpdateEntryRepositoryPort balanceUpdateEntryRepository, TransactionRunner transactionRunner,
-                EntityManager entityManager, int txHoldSeconds) {
+                                   BalanceUpdateEntryRepositoryPort balanceUpdateEntryRepository, TransactionRunner transactionRunner,
+                                   EntityManager entityManager, int txHoldSeconds) {
             this.importId = importId;
             this.accountBalanceQueryPort = accountBalanceQueryPort;
             this.balanceUpdateEntryRepository = balanceUpdateEntryRepository;
@@ -209,7 +215,6 @@ public class BalanceValidationJob {
                 }
                 balanceUpdateEntryRepository.saveImportValidationResults(rows);
                 TransactionProfilingSupport.holdTransactionOpenForProfiling(entityManager, txHoldSeconds);
-
                 System.out.println("__________DONE");
             });
         }

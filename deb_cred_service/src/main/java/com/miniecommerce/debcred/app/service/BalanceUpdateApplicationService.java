@@ -29,7 +29,7 @@ import org.springframework.stereotype.Service;
 public class BalanceUpdateApplicationService implements BalanceUpdateUseCase {
     private static final int MAX_PAGE_SIZE = 100;
     private static final BalanceUpdateApprovalSummary EMPTY_SUMMARY =
-            new BalanceUpdateApprovalSummary(0, 0, 0, 0, 0);
+            new BalanceUpdateApprovalSummary(0, 0, 0, 0, 0, 0);
 
     private final BalanceUpdateImportRepositoryPort balanceUpdateImportRepository;
     private final BalanceUpdateEntryRepositoryPort balanceUpdateEntryRepository;

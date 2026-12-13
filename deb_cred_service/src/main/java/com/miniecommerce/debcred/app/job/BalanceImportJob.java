@@ -101,7 +101,7 @@ public class BalanceImportJob {
                 if (!completed) {
                     if (validationPhase) header.markValidationFailed(error);
                     else header.markUploadFailed(error);
-                } else if (balanceUpdateEntryRepository.countPendingValidationEntries(importId) > 0) {
+                } else if (summary.pendingEntries() > 0) {
                     header.markValidationFailed("Some rows remain pending; validation is incomplete");
                 }
                 balanceUpdateImportRepository.save(header);
