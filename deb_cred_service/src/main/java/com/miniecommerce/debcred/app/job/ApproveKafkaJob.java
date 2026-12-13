@@ -8,28 +8,26 @@ import com.miniecommerce.debcred.domain.event.BalanceUpdateCommand;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.batch.support.transaction.ResourcelessTransactionManager;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.PlatformTransactionManager;
 
 @Component
 public class ApproveKafkaJob implements ApprovalJob {
     private static final Logger log = LoggerFactory.getLogger(ApproveKafkaJob.class);
     private final ApprovalJobSupport support;
-    private final PlatformTransactionManager transactions;
     private final int batchSize;
     private final KafkaTemplate<String, String> kafka;
     private final ObjectMapper mapper;
     private final String topic;
 
-    public ApproveKafkaJob(ApprovalJobSupport support, PlatformTransactionManager transactions,
+    public ApproveKafkaJob(ApprovalJobSupport support,
             KafkaTemplate<String, String> kafka, ObjectMapper mapper,
             @Value("${app.kafka.topics.execute-command}") String topic,
             @Value("${app.approval.batch-size:200}") int batchSize) {
         if (batchSize < 1 || batchSize > 200) throw new IllegalArgumentException("Approval batch size must be 1..200");
         this.support = support;
-        this.transactions = transactions;
         this.batchSize = batchSize;
         this.kafka = kafka;
         this.mapper = mapper;
@@ -42,7 +40,9 @@ public class ApproveKafkaJob implements ApprovalJob {
     @Override
     public BalanceUpdateApprovalResult approve(ApproveBalanceUpdateCommand command) {
         var context = support.startApproval(command);
-        var job = support.createApprovalJob(context, "Kafka", batchSize, transactions, rows -> {
+        // Spring Batch steps must not own the database transaction; TransactionRunner does.
+        var job = support.createApprovalJob(context, "Kafka", batchSize,
+                new ResourcelessTransactionManager(), rows -> {
             // Persist queued entries before publishing their commands.
             var queued = support.queueApprovedEntries(rows, context);
             for (BalanceUpdateEntry entry : queued) {
