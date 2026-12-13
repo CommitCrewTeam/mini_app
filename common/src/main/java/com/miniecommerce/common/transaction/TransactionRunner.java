@@ -9,8 +9,13 @@ import java.util.function.Supplier;
  * {@link #requiresNew}; wrap only the short database write itself.
  *
  * <p>The {@code name} overloads tag the transaction so it can be identified in logs and through
- * {@link org.springframework.transaction.support.TransactionSynchronizationManager}. Names should
- * be stable, readable identifiers such as {@code "debcred:import:save-entries"}.
+ * {@link org.springframework.transaction.support.TransactionSynchronizationManager}. With the
+ * common JDBC auto-configuration, PostgreSQL also receives a transaction-local application_name
+ * before work starts. Names should be stable identifiers (at most 63 UTF-8 bytes for PostgreSQL),
+ * such as {@code "debcred:import:save-entries"}. REQUIRED joining an existing transaction keeps
+ * its owner's label; REQUIRES_NEW labels its own connection. Commit/rollback restores the
+ * previous connection label. Non-PostgreSQL databases retain Spring-only naming.
+ * Named outsideTransaction calls only carry Spring metadata: no DB transaction is opened or labeled.
  */
 public interface TransactionRunner {
 

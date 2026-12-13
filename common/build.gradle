@@ -16,6 +16,7 @@ dependencies {
     api 'org.springframework:spring-web'
     api 'org.springframework:spring-context'
     compileOnlyApi 'org.springframework:spring-tx'
+    compileOnly 'org.springframework:spring-jdbc'
     // Batch services supply the runtime; other common consumers need no Batch infrastructure.
     compileOnlyApi 'org.springframework.batch:spring-batch-core'
     // JPA filter helper: only blocking services that already use JPA need these on the classpath.
@@ -47,6 +48,11 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.kafka:spring-kafka'
     testImplementation 'io.projectreactor:reactor-test'
+    testImplementation 'org.springframework:spring-jdbc'
+    testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    testImplementation 'org.testcontainers:junit-jupiter'
+    testImplementation 'org.testcontainers:postgresql'
+    testRuntimeOnly 'org.postgresql:postgresql'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
