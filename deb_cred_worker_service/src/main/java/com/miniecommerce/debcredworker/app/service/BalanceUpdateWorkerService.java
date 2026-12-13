@@ -12,7 +12,9 @@ import com.miniecommerce.debcredworker.domain.DebCredWorkerPojo.AdjustmentAttemp
 import com.miniecommerce.debcredworker.domain.DebCredWorkerPojo.AdjustmentAttemptView;
 import com.miniecommerce.debcredworker.domain.DebCredWorkerPojo.AdjustmentOutcome;
 import com.miniecommerce.debcredworker.domain.event.BalanceUpdateCommand;
+
 import java.util.List;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -32,9 +34,9 @@ public class BalanceUpdateWorkerService implements ApplyBalanceUpdateUseCase {
     private final TransactionRunner transactions;
 
     public BalanceUpdateWorkerService(AdjustmentAttemptRepositoryPort attempts,
-            BalanceUpdateEntryPort entries,
-            AccountAdjustmentPort accountAdjustments,
-            TransactionRunner transactions) {
+                                      BalanceUpdateEntryPort entries,
+                                      AccountAdjustmentPort accountAdjustments,
+                                      TransactionRunner transactions) {
         this.attempts = attempts;
         this.entries = entries;
         this.accountAdjustments = accountAdjustments;

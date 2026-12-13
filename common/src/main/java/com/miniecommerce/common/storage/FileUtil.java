@@ -2,15 +2,19 @@ package com.miniecommerce.common.storage;
 
 import com.miniecommerce.common.exception.AppException;
 import com.miniecommerce.common.exception.ErrorCode;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Configuration;
 
-/** Single place for filesystem work shared by adapters, services and jobs. */
+/**
+ * Single place for filesystem work shared by adapters, services and jobs.
+ */
 @Configuration
 @ConditionalOnMissingBean(FileUtil.class)
 public class FileUtil {
@@ -40,7 +44,9 @@ public class FileUtil {
         }
     }
 
-    /** Best-effort cleanup: callers never handle filesystem errors. */
+    /**
+     * Best-effort cleanup: callers never handle filesystem errors.
+     */
     public void deleteQuietly(Path path) {
         if (path == null) return;
         try {

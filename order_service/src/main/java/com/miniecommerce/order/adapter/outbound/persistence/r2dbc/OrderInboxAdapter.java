@@ -9,16 +9,16 @@ import reactor.core.publisher.Mono;
 
 @Component
 public class OrderInboxAdapter implements OrderInboxPort {
-  private final OrderInboxReactiveRepository repository;
+    private final OrderInboxReactiveRepository repository;
 
-  public OrderInboxAdapter(OrderInboxReactiveRepository repository) {
-    this.repository = repository;
-  }
+    public OrderInboxAdapter(OrderInboxReactiveRepository repository) {
+        this.repository = repository;
+    }
 
-  @Override
-  @Transactional(propagation = Propagation.MANDATORY)
-  public Mono<Boolean> insertIfAbsent(String consumer, Long eventId) {
-    return InboxPort.validate(consumer, eventId)
-        .flatMap(id -> repository.insertIfAbsent(consumer, id));
-  }
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Mono<Boolean> insertIfAbsent(String consumer, Long eventId) {
+        return InboxPort.validate(consumer, eventId)
+                .flatMap(id -> repository.insertIfAbsent(consumer, id));
+    }
 }

@@ -11,15 +11,15 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class BCryptPasswordHasher implements PasswordHasherPort {
 
-  private final PasswordEncoder passwordEncoder; // bean từ SecurityConfig
+    private final PasswordEncoder passwordEncoder; // bean từ SecurityConfig
 
-  @Override
-  public String hash(String rawPassword) {
-    return passwordEncoder.encode(rawPassword);
-  }
+    @Override
+    public String hash(String rawPassword) {
+        return passwordEncoder.encode(rawPassword);
+    }
 
-  @Override
-  public boolean matches(String rawPassword, String passwordHash) {
-    return passwordEncoder.matches(rawPassword, passwordHash);
-  }
+    @Override
+    public boolean matches(String rawPassword, String passwordHash) {
+        return passwordEncoder.matches(rawPassword, passwordHash);
+    }
 }

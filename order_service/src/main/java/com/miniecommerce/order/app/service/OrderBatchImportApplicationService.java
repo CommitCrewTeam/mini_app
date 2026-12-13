@@ -18,9 +18,11 @@ import com.miniecommerce.order.domain.OrderBatchPojo.OrderBatchImportListItem;
 import com.miniecommerce.order.domain.OrderBatchPojo.OrderBatchImportPage;
 import com.miniecommerce.order.domain.enums.OrderBatchImportStatus;
 import com.miniecommerce.order.utils.BlockingTasks;
+
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -42,12 +44,12 @@ public class OrderBatchImportApplicationService implements OrderBatchImportUseCa
     private final Set<Long> executingImports = ConcurrentHashMap.newKeySet();
 
     public OrderBatchImportApplicationService(OrderBatchImportRepositoryPort batchRepository,
-            OrderPersistencePort orderPersistence,
-            SpringBatchOrderBatchImportJob importJob,
-            ApproveOrderBatchImportJob approveJob,
-            PlaceOrderApplicationService placeOrderService,
-            BlockingTasks blockingTasks,
-            FileUtil fileUtil) {
+                                              OrderPersistencePort orderPersistence,
+                                              SpringBatchOrderBatchImportJob importJob,
+                                              ApproveOrderBatchImportJob approveJob,
+                                              PlaceOrderApplicationService placeOrderService,
+                                              BlockingTasks blockingTasks,
+                                              FileUtil fileUtil) {
         this.batchRepository = batchRepository;
         this.orderPersistence = orderPersistence;
         this.importJob = importJob;

@@ -19,60 +19,60 @@ import com.miniecommerce.common.exception.ErrorCode;
 @Component
 public class AuthPersistenceAdapter implements AuthRepositoryPort {
 
-  private final AuthJpaRepository repository;
-  private final AuthEntityMapper mapper;
-  private final AccountBalanceJpaRepository balanceRepository;
-  private final String currency;
+    private final AuthJpaRepository repository;
+    private final AuthEntityMapper mapper;
+    private final AccountBalanceJpaRepository balanceRepository;
+    private final String currency;
 
-  public AuthPersistenceAdapter(
-      AuthJpaRepository repository,
-      AuthEntityMapper mapper,
-      AccountBalanceJpaRepository balanceRepository,
-      @Value("${app.account.currency:VND}") String currency) {
-    this.repository = repository;
-    this.mapper = mapper;
-    this.balanceRepository = balanceRepository;
-    this.currency = currency;
-  }
-
-  @Override
-  public boolean existsByUsername(String username) {
-    return repository.existsByUsername(username);
-  }
-
-  @Override
-  public Optional<Auth> findByUsername(String username) {
-    return repository.findByUsername(username).map(mapper::toDomain);
-  }
-
-  @Override
-  @Transactional
-  public Auth save(Auth auth) {
-    try {
-      boolean isNew = auth.id() == null;
-      AuthEntity saved = repository.saveAndFlush(mapper.toEntity(auth));
-      if (isNew) {
-        balanceRepository.save(
-            AccountBalanceEntity.builder()
-                .accountId(saved.getId())
-                .currency(currency)
-                .balance(0L)
-                .build());
-      }
-      return mapper.toDomain(saved);
-    } catch (DataIntegrityViolationException ex) {
-      throw new AppException(ErrorCode.CONFLICT, "Username already exists");
+    public AuthPersistenceAdapter(
+            AuthJpaRepository repository,
+            AuthEntityMapper mapper,
+            AccountBalanceJpaRepository balanceRepository,
+            @Value("${app.account.currency:VND}") String currency) {
+        this.repository = repository;
+        this.mapper = mapper;
+        this.balanceRepository = balanceRepository;
+        this.currency = currency;
     }
-  }
 
-  @Override
-  public Optional<Auth> findById(Long id) {
-    return repository.findById(id).map(mapper::toDomain);
-  }
+    @Override
+    public boolean existsByUsername(String username) {
+        return repository.existsByUsername(username);
+    }
 
-  @Override
-  @Transactional(readOnly = true)
-  public List<Auth> findAll() {
-    return repository.findAll().stream().map(mapper::toDomain).toList();
-  }
+    @Override
+    public Optional<Auth> findByUsername(String username) {
+        return repository.findByUsername(username).map(mapper::toDomain);
+    }
+
+    @Override
+    @Transactional
+    public Auth save(Auth auth) {
+        try {
+            boolean isNew = auth.id() == null;
+            AuthEntity saved = repository.saveAndFlush(mapper.toEntity(auth));
+            if (isNew) {
+                balanceRepository.save(
+                        AccountBalanceEntity.builder()
+                                .accountId(saved.getId())
+                                .currency(currency)
+                                .balance(0L)
+                                .build());
+            }
+            return mapper.toDomain(saved);
+        } catch (DataIntegrityViolationException ex) {
+            throw new AppException(ErrorCode.CONFLICT, "Username already exists");
+        }
+    }
+
+    @Override
+    public Optional<Auth> findById(Long id) {
+        return repository.findById(id).map(mapper::toDomain);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Auth> findAll() {
+        return repository.findAll().stream().map(mapper::toDomain).toList();
+    }
 }

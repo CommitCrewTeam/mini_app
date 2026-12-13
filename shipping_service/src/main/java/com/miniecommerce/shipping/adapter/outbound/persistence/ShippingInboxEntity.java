@@ -1,6 +1,7 @@
 package com.miniecommerce.shipping.adapter.outbound.persistence;
 
 import jakarta.persistence.*;
+
 import java.time.OffsetDateTime;
 
 @Entity

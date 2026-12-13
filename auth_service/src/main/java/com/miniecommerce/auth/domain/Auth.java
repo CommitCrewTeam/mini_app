@@ -7,27 +7,27 @@ import java.util.Set;
  * password.
  */
 public record Auth(
-    Long id,
-    String username,
-    String passwordHash,
-    boolean active,
-    Set<String> roles,
-    Set<String> permissions) {
+        Long id,
+        String username,
+        String passwordHash,
+        boolean active,
+        Set<String> roles,
+        Set<String> permissions) {
 
-  public Auth {
-    roles = roles == null ? Set.of() : Set.copyOf(roles);
-    permissions = permissions == null ? Set.of() : Set.copyOf(permissions);
-  }
+    public Auth {
+        roles = roles == null ? Set.of() : Set.copyOf(roles);
+        permissions = permissions == null ? Set.of() : Set.copyOf(permissions);
+    }
 
-  public Auth(Long id, String username, String passwordHash, boolean active) {
-    this(id, username, passwordHash, active, Set.of(), Set.of());
-  }
+    public Auth(Long id, String username, String passwordHash, boolean active) {
+        this(id, username, passwordHash, active, Set.of(), Set.of());
+    }
 
-  public Auth deactivate() {
-    return new Auth(id, username, passwordHash, false, roles, permissions);
-  }
+    public Auth deactivate() {
+        return new Auth(id, username, passwordHash, false, roles, permissions);
+    }
 
-  public Auth activate() {
-    return new Auth(id, username, passwordHash, true, roles, permissions);
-  }
+    public Auth activate() {
+        return new Auth(id, username, passwordHash, true, roles, permissions);
+    }
 }

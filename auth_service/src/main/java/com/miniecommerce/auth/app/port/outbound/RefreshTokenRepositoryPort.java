@@ -6,9 +6,9 @@ import com.miniecommerce.auth.domain.RefreshToken;
 
 public interface RefreshTokenRepositoryPort {
 
-  RefreshToken save(RefreshToken refreshToken);
+    RefreshToken save(RefreshToken refreshToken);
 
-  Optional<RefreshToken> findByTokenHash(String tokenHash);
+    Optional<RefreshToken> findByTokenHash(String tokenHash);
 
-  int removeByTokenHash(String tokenHash);
+    int removeByTokenHash(String tokenHash);
 }

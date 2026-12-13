@@ -8,9 +8,9 @@ import org.springframework.http.converter.json.MappingJackson2HttpMessageConvert
 
 @Configuration(proxyBeanMethods = false)
 public class FeignClientConfiguration {
-  // WebFlux does not auto-configure the servlet message converters used by OpenFeign.
-  @Bean
-  public HttpMessageConverters feignHttpMessageConverters(ObjectMapper mapper) {
-    return new HttpMessageConverters(new MappingJackson2HttpMessageConverter(mapper));
-  }
+    // WebFlux does not auto-configure the servlet message converters used by OpenFeign.
+    @Bean
+    public HttpMessageConverters feignHttpMessageConverters(ObjectMapper mapper) {
+        return new HttpMessageConverters(new MappingJackson2HttpMessageConverter(mapper));
+    }
 }

@@ -1,6 +1,7 @@
 package com.miniecommerce.paymentworker.adapter.outbound.persistence.r2dbc.entity;
 
 import java.util.UUID;
+
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -18,6 +19,6 @@ import org.springframework.data.relational.core.mapping.Table;
 @AllArgsConstructor
 public class InboxEntity {
 
-  private String consumer;
-  private UUID eventId;
+    private String consumer;
+    private UUID eventId;
 }

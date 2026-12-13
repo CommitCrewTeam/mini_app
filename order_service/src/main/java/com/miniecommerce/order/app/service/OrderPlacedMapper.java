@@ -3,6 +3,7 @@ package com.miniecommerce.order.app.service;
 import com.miniecommerce.order.domain.OrderAggregateRoot;
 import com.miniecommerce.order.domain.event.OrderPlaced;
 import com.miniecommerce.order.domain.OrderFlowKeys;
+
 import java.util.List;
 
 /**
@@ -13,25 +14,26 @@ import java.util.List;
  */
 public final class OrderPlacedMapper {
 
-  private OrderPlacedMapper() {}
+    private OrderPlacedMapper() {
+    }
 
-  public static OrderPlaced toOrderPlaced(OrderAggregateRoot order) {
-    List<OrderPlaced.Item> items =
-        order.getItems().stream()
-            .map(
-                item ->
-                    new OrderPlaced.Item(
-                        item.getProductId(), item.getQuantity(), item.getUnitPrice().getAmount()))
-            .toList();
-    return new OrderPlaced(
-        OrderFlowKeys.orderPlacedEvent(order.getId()),
-        order.getId(),
-        order.getCustomerId(),
-        items,
-        order.getShippingFee().getAmount(),
-        order.totalAmount().getAmount(),
-        order.getStatus(),
-        order.getCreatedAt(),
-        order.getSagaStepFail());
-  }
+    public static OrderPlaced toOrderPlaced(OrderAggregateRoot order) {
+        List<OrderPlaced.Item> items =
+                order.getItems().stream()
+                        .map(
+                                item ->
+                                        new OrderPlaced.Item(
+                                                item.getProductId(), item.getQuantity(), item.getUnitPrice().getAmount()))
+                        .toList();
+        return new OrderPlaced(
+                OrderFlowKeys.orderPlacedEvent(order.getId()),
+                order.getId(),
+                order.getCustomerId(),
+                items,
+                order.getShippingFee().getAmount(),
+                order.totalAmount().getAmount(),
+                order.getStatus(),
+                order.getCreatedAt(),
+                order.getSagaStepFail());
+    }
 }

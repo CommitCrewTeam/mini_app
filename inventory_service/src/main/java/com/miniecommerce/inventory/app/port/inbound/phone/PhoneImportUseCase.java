@@ -12,9 +12,12 @@ import reactor.core.publisher.Mono;
 
 public interface PhoneImportUseCase {
     Mono<PhoneImportDetail> getDetail(Long importId, int page, int size);
+
     Mono<PhoneImportStat> getStat(Long importId);
 
-    /** Command is built and validated by the inbound adapter. */
+    /**
+     * Command is built and validated by the inbound adapter.
+     */
     Mono<PhoneImportPage> list(ListPhoneImportsCommand command);
 
     //    async

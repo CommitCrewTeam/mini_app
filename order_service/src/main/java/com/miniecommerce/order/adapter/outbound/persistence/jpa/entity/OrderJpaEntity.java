@@ -7,11 +7,15 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
+
 import java.time.LocalDateTime;
+
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/** Blocking write side of {@code orders} used by the batch approval flow. */
+/**
+ * Blocking write side of {@code orders} used by the batch approval flow.
+ */
 @Entity
 @Table(name = "orders")
 public class OrderJpaEntity {

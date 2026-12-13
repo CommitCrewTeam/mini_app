@@ -17,20 +17,20 @@ import org.mapstruct.Mapping;
 @Mapper(componentModel = "spring", injectionStrategy = InjectionStrategy.CONSTRUCTOR)
 public interface AuthRestMapper {
 
-  @Mapping(target = "rawPassword", source = "password")
-  RegisterCommand toRegisterCommand(RegisterRequest request);
+    @Mapping(target = "rawPassword", source = "password")
+    RegisterCommand toRegisterCommand(RegisterRequest request);
 
-  RegisterResponse toRegisterResponse(Auth auth);
+    RegisterResponse toRegisterResponse(Auth auth);
 
-  @Mapping(target = "rawPassword", source = "password")
-  LoginCommand toLoginCommand(LoginRequest request);
+    @Mapping(target = "rawPassword", source = "password")
+    LoginCommand toLoginCommand(LoginRequest request);
 
-  @Mapping(target = "accessToken", source = "accessToken")
-  @Mapping(target = "tokenType", constant = "Bearer")
-  @Mapping(target = "userId", source = "auth.id")
-  @Mapping(target = "username", source = "auth.username")
-  @Mapping(target = "refreshToken", source = "refreshToken")
-  LoginResponse toLoginResponse(LoginResult result);
+    @Mapping(target = "accessToken", source = "accessToken")
+    @Mapping(target = "tokenType", constant = "Bearer")
+    @Mapping(target = "userId", source = "auth.id")
+    @Mapping(target = "username", source = "auth.username")
+    @Mapping(target = "refreshToken", source = "refreshToken")
+    LoginResponse toLoginResponse(LoginResult result);
 
-  RefreshTokenCommand toRefreshTokenCommand(RefreshTokenRequest request);
+    RefreshTokenCommand toRefreshTokenCommand(RefreshTokenRequest request);
 }

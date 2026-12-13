@@ -2,6 +2,7 @@ package com.miniecommerce.debcred.domain;
 
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateApprovalSummary;
 import com.miniecommerce.debcred.domain.enums.BalanceUpdateImportStatus;
+
 import java.time.OffsetDateTime;
 
 public class BalanceUpdateImport {
@@ -18,7 +19,7 @@ public class BalanceUpdateImport {
     }
 
     public BalanceUpdateImport(Long id, String uploadFileName, BalanceUpdateImportStatus status,
-            String error, Long version, OffsetDateTime createdAt, OffsetDateTime updatedAt) {
+                               String error, Long version, OffsetDateTime createdAt, OffsetDateTime updatedAt) {
         this.id = id;
         this.uploadFileName = uploadFileName;
         this.status = status;
@@ -34,20 +35,26 @@ public class BalanceUpdateImport {
                 null, null, now, now);
     }
 
-    /** After upload validation an import needs at least one entry and no INVALID entries. */
+    /**
+     * After upload validation an import needs at least one entry and no INVALID entries.
+     */
     public static boolean isValidationValid(long totalCount, long validCount, long warningCount,
-            long invalidCount) {
+                                            long invalidCount) {
         return totalCount > 0 && invalidCount == 0 && totalCount == validCount + warningCount;
     }
 
-    /** WARNING entries need explicit user acceptance before their commands are queued. */
+    /**
+     * WARNING entries need explicit user acceptance before their commands are queued.
+     */
     public static boolean isRequiresWarningConfirmation(BalanceUpdateApprovalSummary summary) {
         return summary.warningEntries() > 0;
     }
 
-    /** Applies the upload outcome; count views always read the entry table instead. */
+    /**
+     * Applies the upload outcome; count views always read the entry table instead.
+     */
     public void applyUploadResult(long totalCount, long validCount, long warningCount, long invalidCount,
-            String error) {
+                                  String error) {
         this.error = error;
         this.status = isValidationValid(totalCount, validCount, warningCount, invalidCount)
                 ? BalanceUpdateImportStatus.VALIDATE_SUCCEEDED
@@ -78,7 +85,9 @@ public class BalanceUpdateImport {
         this.error = error;
     }
 
-    /** Returns the import to a retryable state when the user has not confirmed warnings yet. */
+    /**
+     * Returns the import to a retryable state when the user has not confirmed warnings yet.
+     */
     public void markWarningsUnconfirmed(String error) {
         this.status = BalanceUpdateImportStatus.VALIDATE_SUCCEEDED;
         this.error = error;

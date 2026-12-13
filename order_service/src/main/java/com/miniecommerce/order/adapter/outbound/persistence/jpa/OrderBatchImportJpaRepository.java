@@ -9,7 +9,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 public interface OrderBatchImportJpaRepository extends JpaRepository<OrderBatchImportJpaEntity, Long> {
 
-    /** CAS transition used by both the upload and the approval job result writers. */
+    /**
+     * CAS transition used by both the upload and the approval job result writers.
+     */
     @Modifying
     @Transactional
     @Query("""
@@ -18,7 +20,10 @@ public interface OrderBatchImportJpaRepository extends JpaRepository<OrderBatchI
             WHERE i.id = :id AND i.status = :from
             """)
     int transitionStatus(@Param("id") Long id, @Param("from") String from, @Param("target") String target);
-    /** Reconcile the final outcome against persisted drafts in the same statement. */
+
+    /**
+     * Reconcile the final outcome against persisted drafts in the same statement.
+     */
     @Modifying
     @Transactional
     @Query(value = """
@@ -32,6 +37,6 @@ public interface OrderBatchImportJpaRepository extends JpaRepository<OrderBatchI
             WHERE i.id = :id AND i.status = :from
             """, nativeQuery = true)
     int writeResult(@Param("id") Long id, @Param("from") String from,
-            @Param("succeeded") boolean succeeded, @Param("draftStatus") String draftStatus,
-            @Param("success") String success, @Param("failure") String failure);
+                    @Param("succeeded") boolean succeeded, @Param("draftStatus") String draftStatus,
+                    @Param("success") String success, @Param("failure") String failure);
 }

@@ -10,7 +10,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Read-only view of what the worker did with each coordinated entry. */
+/**
+ * Read-only view of what the worker did with each coordinated entry.
+ */
 @RestController
 @RequestMapping("/api/v1/balance-updates/attempts")
 public class AdjustmentAttemptController {
@@ -27,8 +29,8 @@ public class AdjustmentAttemptController {
 
     @GetMapping
     public ApiResponse<AdjustmentAttemptPage> list(@RequestParam Long importId,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+                                                   @RequestParam(defaultValue = "0") int page,
+                                                   @RequestParam(defaultValue = "20") int size) {
         return ApiResponse.success(useCase.listByImport(importId, page, size),
                 "Adjustment attempts retrieved");
     }

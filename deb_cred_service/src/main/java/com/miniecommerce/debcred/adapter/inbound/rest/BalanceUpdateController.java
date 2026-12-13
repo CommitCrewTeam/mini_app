@@ -37,7 +37,7 @@ public class BalanceUpdateController {
     private final BalanceUpdateQueryParser queryParser;
 
     public BalanceUpdateController(BalanceUpdateUseCase useCase, UploadTempFileStager stager,
-            BalanceUpdateQueryParser queryParser) {
+                                   BalanceUpdateQueryParser queryParser) {
         this.useCase = useCase;
         this.stager = stager;
         this.queryParser = queryParser;
@@ -57,8 +57,8 @@ public class BalanceUpdateController {
 
     @PostMapping("/imports/list")
     public ApiResponse<BalanceUpdatePage> list(@RequestBody BalanceUpdateFilterRequest request,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+                                               @RequestParam(defaultValue = "0") int page,
+                                               @RequestParam(defaultValue = "20") int size) {
         ListBalanceUpdatesCommand command =
                 new ListBalanceUpdatesCommand(queryParser.parse(request.filters()), page, size);
         return ApiResponse.success(useCase.list(command), "Balance update imports retrieved");
@@ -66,8 +66,8 @@ public class BalanceUpdateController {
 
     @GetMapping("/imports/{importId}")
     public ApiResponse<BalanceUpdateDetail> getDetail(@PathVariable Long importId,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+                                                      @RequestParam(defaultValue = "0") int page,
+                                                      @RequestParam(defaultValue = "20") int size) {
         return ApiResponse.success(useCase.getDetail(importId, page, size),
                 "Balance update import details retrieved");
     }
@@ -85,7 +85,7 @@ public class BalanceUpdateController {
 
     @PostMapping("/imports/{importId}/approve")
     public ResponseEntity<ApiResponse<BalanceUpdateApprovalResult>> approve(@PathVariable Long importId,
-            @RequestBody(required = false) ApproveBalanceUpdateRequest request) {
+                                                                            @RequestBody(required = false) ApproveBalanceUpdateRequest request) {
         boolean warningSkip = request != null && request.warningSkip();
         BalanceUpdateApprovalResult result =
                 useCase.approve(new ApproveBalanceUpdateCommand(importId, warningSkip));

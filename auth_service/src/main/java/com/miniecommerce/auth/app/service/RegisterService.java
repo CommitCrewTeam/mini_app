@@ -16,19 +16,19 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class RegisterService implements RegisterUseCase {
 
-  private final AuthRepositoryPort authRepository;
-  private final PasswordHasherPort passwordHasher;
+    private final AuthRepositoryPort authRepository;
+    private final PasswordHasherPort passwordHasher;
 
-  @Override
-  public Auth register(RegisterCommand command) {
-    String username = command.username().trim().toLowerCase();
-    if (username.length() < 4 || username.length() > 100) {
-      throw new AppException(ErrorCode.BAD_REQUEST, "Username must be 4-100 characters");
+    @Override
+    public Auth register(RegisterCommand command) {
+        String username = command.username().trim().toLowerCase();
+        if (username.length() < 4 || username.length() > 100) {
+            throw new AppException(ErrorCode.BAD_REQUEST, "Username must be 4-100 characters");
+        }
+        if (authRepository.existsByUsername(username)) {
+            throw new AppException(ErrorCode.CONFLICT, "Username already exists");
+        }
+        Auth newAuth = new Auth(null, username, passwordHasher.hash(command.rawPassword()), true);
+        return authRepository.save(newAuth);
     }
-    if (authRepository.existsByUsername(username)) {
-      throw new AppException(ErrorCode.CONFLICT, "Username already exists");
-    }
-    Auth newAuth = new Auth(null, username, passwordHasher.hash(command.rawPassword()), true);
-    return authRepository.save(newAuth);
-  }
 }

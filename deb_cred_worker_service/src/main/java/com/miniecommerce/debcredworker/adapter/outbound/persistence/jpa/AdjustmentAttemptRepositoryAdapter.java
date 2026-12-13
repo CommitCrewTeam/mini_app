@@ -4,8 +4,10 @@ import com.miniecommerce.debcredworker.adapter.outbound.persistence.jpa.mapper.A
 import com.miniecommerce.debcredworker.app.port.outbound.AdjustmentAttemptRepositoryPort;
 import com.miniecommerce.debcredworker.domain.AdjustmentAttempt;
 import com.miniecommerce.debcredworker.domain.event.BalanceUpdateCommand;
+
 import java.util.List;
 import java.util.Optional;
+
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
 
@@ -18,7 +20,7 @@ public class AdjustmentAttemptRepositoryAdapter implements AdjustmentAttemptRepo
     private final AdjustmentAttemptJpaMapper mapper;
 
     public AdjustmentAttemptRepositoryAdapter(AdjustmentAttemptJpaRepository repository,
-            AdjustmentAttemptJpaMapper mapper) {
+                                              AdjustmentAttemptJpaMapper mapper) {
         this.repository = repository;
         this.mapper = mapper;
     }

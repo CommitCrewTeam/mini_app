@@ -134,9 +134,13 @@ public final class OrderAggregateRoot {
         return Collections.unmodifiableList(new ArrayList<>(items));
     }
 
-    public List<SagaStepFail> getSagaStepFail() { return sagaStepFail; }
+    public List<SagaStepFail> getSagaStepFail() {
+        return sagaStepFail;
+    }
 
-    public String getError() { return error; }
+    public String getError() {
+        return error;
+    }
 
     public Long getId() {
         return id;

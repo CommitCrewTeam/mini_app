@@ -6,6 +6,7 @@ import com.miniecommerce.common.anotation.KeyTakeWay;
 import com.miniecommerce.common.anotation.KeyTakeWayType;
 import com.miniecommerce.common.domain.SagaStepFail;
 import com.miniecommerce.paymentworker.domain.PaymentWorkerSagaState;
+
 import java.util.List;
 
 /**
@@ -16,27 +17,30 @@ import java.util.List;
  * into its own status vocabulary.
  */
 public record PaymentWorkerExecuted(
-    String paymentOrderId,
-    @KeyTakeWay(type = KeyTakeWayType.CONCURRENCY,
-        message = "Transition number of the worker saga. The consumer applies it only when its stored number is lower, so a stale or replayed reply cannot overwrite a newer state.")
-    long paymentWorkerSagaVersion,
-    @KeyTakeWay(type = KeyTakeWayType.READABILITY,
-        message = "Worker saga step after this transition; the only state field on the wire. payment_order maps it into its own status vocabulary.")
-    PaymentWorkerSagaState paymentWorkerSagaState,
-    @KeyTakeWay(type = KeyTakeWayType.DOMAIN,
-        message = "Hold id from the transaction service; null until the hold exists, non-null from AUTHORIZING onward.")
-    String ledgerHoldId,
-    @KeyTakeWay(type = KeyTakeWayType.DOMAIN,
-        message = "Ledger posting id from the transaction service; null until posting succeeds.")
-    String ledgerTxnId,
-    @JsonProperty("saga_step_fail") @JsonAlias("sagaStepFail") List<SagaStepFail> sagaStepFail) {
-  public PaymentWorkerExecuted { sagaStepFail = SagaStepFail.normalize(sagaStepFail); }
-  public PaymentWorkerExecuted(
-    String paymentOrderId,
-    long paymentWorkerSagaVersion,
-    PaymentWorkerSagaState paymentWorkerSagaState,
-    String ledgerHoldId,
-    String ledgerTxnId) {
-    this(paymentOrderId, paymentWorkerSagaVersion, paymentWorkerSagaState, ledgerHoldId, ledgerTxnId, List.of());
-  }
+        String paymentOrderId,
+        @KeyTakeWay(type = KeyTakeWayType.CONCURRENCY,
+                message = "Transition number of the worker saga. The consumer applies it only when its stored number is lower, so a stale or replayed reply cannot overwrite a newer state.")
+        long paymentWorkerSagaVersion,
+        @KeyTakeWay(type = KeyTakeWayType.READABILITY,
+                message = "Worker saga step after this transition; the only state field on the wire. payment_order maps it into its own status vocabulary.")
+        PaymentWorkerSagaState paymentWorkerSagaState,
+        @KeyTakeWay(type = KeyTakeWayType.DOMAIN,
+                message = "Hold id from the transaction service; null until the hold exists, non-null from AUTHORIZING onward.")
+        String ledgerHoldId,
+        @KeyTakeWay(type = KeyTakeWayType.DOMAIN,
+                message = "Ledger posting id from the transaction service; null until posting succeeds.")
+        String ledgerTxnId,
+        @JsonProperty("saga_step_fail") @JsonAlias("sagaStepFail") List<SagaStepFail> sagaStepFail) {
+    public PaymentWorkerExecuted {
+        sagaStepFail = SagaStepFail.normalize(sagaStepFail);
+    }
+
+    public PaymentWorkerExecuted(
+            String paymentOrderId,
+            long paymentWorkerSagaVersion,
+            PaymentWorkerSagaState paymentWorkerSagaState,
+            String ledgerHoldId,
+            String ledgerTxnId) {
+        this(paymentOrderId, paymentWorkerSagaVersion, paymentWorkerSagaState, ledgerHoldId, ledgerTxnId, List.of());
+    }
 }

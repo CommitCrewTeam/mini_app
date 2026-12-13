@@ -15,8 +15,12 @@ public final class BalanceUpdatePojo {
     }
 
     public record BalanceUpdateDetail(
-            BalanceUpdateImport header, List<BalanceUpdateEntry> content,
-            int page, int size, long totalElements, long totalPages
+            BalanceUpdateImport header,
+            List<BalanceUpdateEntry> content,
+            int page,
+            int size,
+            long totalElements,
+            long totalPages
     ) {
     }
 
@@ -118,7 +122,8 @@ public final class BalanceUpdatePojo {
             String direction,
             String amount,
             String currency,
-            String parseError, boolean blankLine
+            String parseError,
+            boolean blankLine
     ) {
     }
 }

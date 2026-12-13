@@ -15,13 +15,13 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ListUsersService implements ListUsersUseCase {
 
-  private final AuthRepositoryPort authRepository;
+    private final AuthRepositoryPort authRepository;
 
-  @Override
-  @Transactional(readOnly = true)
-  public List<AuthUserResult> listUsers() {
-    return authRepository.findAll().stream()
-        .map(auth -> new AuthUserResult(auth.id(), auth.username(), auth.active(), auth.roles()))
-        .toList();
-  }
+    @Override
+    @Transactional(readOnly = true)
+    public List<AuthUserResult> listUsers() {
+        return authRepository.findAll().stream()
+                .map(auth -> new AuthUserResult(auth.id(), auth.username(), auth.active(), auth.roles()))
+                .toList();
+    }
 }

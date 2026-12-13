@@ -8,20 +8,20 @@ import com.miniecommerce.auth.app.port.outbound.persistence.LedgerOperationPort;
 @Component
 public class LedgerOperationPersistenceAdapter implements LedgerOperationPort {
 
-  private final LedgerOperationJpaRepository repository;
+    private final LedgerOperationJpaRepository repository;
 
-  public LedgerOperationPersistenceAdapter(LedgerOperationJpaRepository repository) {
-    this.repository = repository;
-  }
+    public LedgerOperationPersistenceAdapter(LedgerOperationJpaRepository repository) {
+        this.repository = repository;
+    }
 
-  @Override
-  public void record(String operationKey, String holdId, String messageId, String action, String status) {
-    repository.save(LedgerOperationEntity.builder()
-        .operationKey(operationKey)
-        .holdId(holdId)
-        .messageId(messageId)
-        .action(action)
-        .status(status)
-        .build());
-  }
+    @Override
+    public void record(String operationKey, String holdId, String messageId, String action, String status) {
+        repository.save(LedgerOperationEntity.builder()
+                .operationKey(operationKey)
+                .holdId(holdId)
+                .messageId(messageId)
+                .action(action)
+                .status(status)
+                .build());
+    }
 }

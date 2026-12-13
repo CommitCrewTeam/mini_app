@@ -13,7 +13,7 @@ public class RedisService {
     private final StringRedisTemplate stringRedisTemplate;
     private final RedisTemplate<String, Object> redisTemplate;
 
-    public void  setString(String key, String value) {
+    public void setString(String key, String value) {
         stringRedisTemplate.opsForValue().set(key, value);
     }
 

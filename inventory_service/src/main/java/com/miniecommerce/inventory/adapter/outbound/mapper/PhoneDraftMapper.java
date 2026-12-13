@@ -6,7 +6,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.miniecommerce.inventory.domain.PhoneDraft;
 import com.miniecommerce.inventory.domain.enums.PhoneDraftStatus;
 import com.miniecommerce.inventory.domain.PhoneImportPojo.PhoneImportSourceRow;
+
 import java.util.Map;
+
 import org.mapstruct.AfterMapping;
 import org.mapstruct.InjectionStrategy;
 import org.mapstruct.Mapper;
@@ -55,7 +57,8 @@ public abstract class PhoneDraftMapper {
 
         try {
             Map<String, Object> detail = objectMapper.readValue(
-                    row.detail(), new TypeReference<Map<String, Object>>() { });
+                    row.detail(), new TypeReference<Map<String, Object>>() {
+                    });
             if (detail == null) {
                 throw new IllegalArgumentException("Detail must be a JSON object");
             }

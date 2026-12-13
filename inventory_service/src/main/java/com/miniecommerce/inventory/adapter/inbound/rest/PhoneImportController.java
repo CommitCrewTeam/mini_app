@@ -35,8 +35,8 @@ public class PhoneImportController {
     private final UploadTempFileStagerReactor stager;
 
     public PhoneImportController(PhoneImportUseCase phoneImportUseCase,
-            PhoneImportQueryParser queryParser,
-            UploadTempFileStagerReactor stager) {
+                                 PhoneImportQueryParser queryParser,
+                                 UploadTempFileStagerReactor stager) {
         this.phoneImportUseCase = phoneImportUseCase;
         this.queryParser = queryParser;
         this.stager = stager;
@@ -70,7 +70,7 @@ public class PhoneImportController {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.ACCEPTED)
     public Mono<ApiResponse<Long>> upload(@RequestPart("file") FilePart file,
-                                                 @RequestPart("mode") String mode) {
+                                          @RequestPart("mode") String mode) {
         // Web adapter only translates transport types (FilePart -> temp Path, raw values -> command).
         // It owns the random temp file until the command is handed to the use case.
         // After that the service cleans up on failure and the background job cleans up on completion.
@@ -89,7 +89,7 @@ public class PhoneImportController {
     @PostMapping("/{importId}/approve")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public Mono<ApiResponse<Long>> approve(@PathVariable Long importId,
-            @RequestBody(required = false) ApprovePhoneImportRequest request) {
+                                           @RequestBody(required = false) ApprovePhoneImportRequest request) {
         boolean warningSkip = request != null && request.warningSkip();
         return phoneImportUseCase.approve(new ApprovePhoneImportCommand(importId, warningSkip))
                 .map(id -> ApiResponse.success(id, "Phone approval submitted"));

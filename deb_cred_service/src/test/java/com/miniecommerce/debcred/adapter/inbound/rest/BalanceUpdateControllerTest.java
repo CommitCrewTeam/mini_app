@@ -8,15 +8,18 @@ import com.miniecommerce.common.storage.UploadTempFileStager;
 import com.miniecommerce.debcred.adapter.inbound.rest.utils.BalanceUpdateQueryParser;
 import com.miniecommerce.debcred.app.command.ImportBalanceUpdatesCommand;
 import com.miniecommerce.debcred.app.port.inbound.BalanceUpdateUseCase;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockMultipartFile;
 
 class BalanceUpdateControllerTest {
-    @TempDir Path directory;
+    @TempDir
+    Path directory;
 
     @Test
     void acceptedUploadKeepsStagedFileForBackgroundReader() throws Exception {

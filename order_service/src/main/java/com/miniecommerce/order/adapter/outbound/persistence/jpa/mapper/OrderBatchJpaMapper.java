@@ -5,9 +5,11 @@ import com.miniecommerce.order.adapter.outbound.persistence.jpa.entity.OrderBatc
 import com.miniecommerce.order.adapter.outbound.persistence.jpa.entity.OrderItemJpaEntity;
 import com.miniecommerce.order.adapter.outbound.persistence.jpa.entity.OrderJpaEntity;
 import com.miniecommerce.order.domain.OrderBatchDraft;
+
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.List;
+
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.InjectionStrategy;
@@ -25,7 +27,9 @@ public interface OrderBatchJpaMapper {
 
     /* New rows written by the jobs ------------------------------------------ */
 
-    /** Draft row inserted by the upload job: always PENDING, no order yet. */
+    /**
+     * Draft row inserted by the upload job: always PENDING, no order yet.
+     */
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "orderId", ignore = true)
     @Mapping(target = "status", constant = "PENDING")
@@ -42,7 +46,9 @@ public interface OrderBatchJpaMapper {
     @Mapping(target = "error", source = "draft.error")
     OrderBatchDraftJpaEntity toNewDraftEntity(Long batchId, OffsetDateTime now, OrderBatchDraft draft);
 
-    /** PENDING order created by approval, same shape as the normal checkout flow. */
+    /**
+     * PENDING order created by approval, same shape as the normal checkout flow.
+     */
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "customerId", source = "draft.accountId")
     @Mapping(target = "status", constant = "PENDING")
@@ -56,7 +62,9 @@ public interface OrderBatchJpaMapper {
     @Mapping(target = "error", ignore = true)
     OrderJpaEntity toPendedOrder(Long batchId, OrderBatchDraft draft, LocalDateTime now);
 
-    /** Single item of the batch order. */
+    /**
+     * Single item of the batch order.
+     */
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "orderId", source = "orderId")
     @Mapping(target = "productId", source = "draft.productId")

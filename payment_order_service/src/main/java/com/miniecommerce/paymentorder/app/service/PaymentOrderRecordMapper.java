@@ -9,7 +9,7 @@ import org.mapstruct.Mapping;
 @Mapper(componentModel = "spring", injectionStrategy = InjectionStrategy.CONSTRUCTOR)
 public interface PaymentOrderRecordMapper {
 
-  @Mapping(target = "id", source = "command.orderId")
-  @Mapping(target = "ledgerHoldId", source = "holdId")
-  PaymentView toView(PaymentOrderRecord record);
+    @Mapping(target = "id", source = "command.orderId")
+    @Mapping(target = "ledgerHoldId", source = "holdId")
+    PaymentView toView(PaymentOrderRecord record);
 }

@@ -1,7 +1,8 @@
 package com.miniecommerce.order.app.job;
 
 public final class OrderBatchImportUtils {
-    private OrderBatchImportUtils() {}
+    private OrderBatchImportUtils() {
+    }
 
     public static final String UPLOAD_JOB = "orderBatchUploadJob";
     public static final String UPLOAD_STEP = "orderBatchUploadStep";

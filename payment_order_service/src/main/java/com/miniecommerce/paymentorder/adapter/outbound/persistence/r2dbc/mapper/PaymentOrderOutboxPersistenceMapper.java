@@ -8,5 +8,5 @@ import org.mapstruct.Mapper;
 @Mapper(componentModel = "spring", injectionStrategy = InjectionStrategy.CONSTRUCTOR)
 public interface PaymentOrderOutboxPersistenceMapper {
 
-  PaymentOrderOutboxMessage toDomain(PaymentOrderOutboxEntity entity);
+    PaymentOrderOutboxMessage toDomain(PaymentOrderOutboxEntity entity);
 }

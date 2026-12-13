@@ -2,27 +2,41 @@ package com.miniecommerce.auth.domain;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonAlias;
+
 import java.time.Instant;
 import java.util.List;
 
 import com.miniecommerce.common.domain.SagaStepFail;
 
-/** Shared data carriers for the account/ledger payment flow. */
+/**
+ * Shared data carriers for the account/ledger payment flow.
+ */
 public final class AccountPaymentPojo {
-    private AccountPaymentPojo() { }
+    private AccountPaymentPojo() {
+    }
 
     public record AccountCommand(
-            String messageId, String operationKey, String holdId,
-            String referenceId, String action, Long sourceAccount, Long settlementAccount,
-            long amount, String currency, int schemaVersion,
-    @JsonProperty("saga_step_fail") @JsonAlias("sagaStepFail") List<SagaStepFail> sagaStepFail) {
-  public AccountCommand { sagaStepFail = SagaStepFail.normalize(sagaStepFail); }
-  public AccountCommand(
-            String messageId, String operationKey, String holdId,
-            String referenceId, String action, Long sourceAccount, Long settlementAccount,
-            long amount, String currency, int schemaVersion) {
-    this(messageId, operationKey, holdId, referenceId, action, sourceAccount, settlementAccount, amount, currency, schemaVersion, List.of());
-  }
+            String messageId,
+            String operationKey,
+            String holdId,
+            String referenceId,
+            String action,
+            Long sourceAccount,
+            Long settlementAccount,
+            long amount,
+            String currency,
+            int schemaVersion,
+            @JsonProperty("saga_step_fail") @JsonAlias("sagaStepFail") List<SagaStepFail> sagaStepFail) {
+        public AccountCommand {
+            sagaStepFail = SagaStepFail.normalize(sagaStepFail);
+        }
+
+        public AccountCommand(
+                String messageId, String operationKey, String holdId,
+                String referenceId, String action, Long sourceAccount, Long settlementAccount,
+                long amount, String currency, int schemaVersion) {
+            this(messageId, operationKey, holdId, referenceId, action, sourceAccount, settlementAccount, amount, currency, schemaVersion, List.of());
+        }
 
 
         public void validate() {
@@ -47,15 +61,31 @@ public final class AccountPaymentPojo {
     }
 
     public record AccountReply(
-            String messageId, String commandId, String operationKey,
-            String holdId, String action, boolean succeeded, String failureCode,
-            Long sourceBalance, Long settlementBalance, int schemaVersion, AccountCommand command,
-            String ledgerTxnId) { }
+            String messageId,
+            String commandId,
+            String operationKey,
+            String holdId,
+            String action,
+            boolean succeeded,
+            String failureCode,
+            Long sourceBalance,
+            Long settlementBalance,
+            int schemaVersion,
+            AccountCommand command,
+            String ledgerTxnId) {
+    }
 
-    /** Single-account debit/credit from deb_cred_worker_service; no hold flow, hits account_balance. */
+    /**
+     * Single-account debit/credit from deb_cred_worker_service; no hold flow, hits account_balance.
+     */
     public record AccountAdjustmentCommand(
-            String messageId, String operationKey, Long accountId, String direction,
-            long amount, String currency, int schemaVersion) {
+            String messageId,
+            String operationKey,
+            Long accountId,
+            String direction,
+            long amount,
+            String currency,
+            int schemaVersion) {
 
         public void validate() {
             if (schemaVersion != 1
@@ -71,12 +101,27 @@ public final class AccountPaymentPojo {
     }
 
     public record AccountAdjustmentReply(
-            String messageId, String commandId, String operationKey, Long accountId, String direction,
-            boolean succeeded, String failureCode, Long balanceAfter, String ledgerTxnId,
-            int schemaVersion) { }
+            String messageId,
+            String commandId,
+            String operationKey,
+            Long accountId,
+            String direction,
+            boolean succeeded,
+            String failureCode,
+            Long balanceAfter,
+            String ledgerTxnId,
+            int schemaVersion) {
+    }
 
-    /** Read-only balance snapshot returned by the internal query endpoint. */
+    /**
+     * Read-only balance snapshot returned by the internal query endpoint.
+     */
     public record AccountBalanceView(
-            Long accountId, long balance, long heldAmount, String currency, Long version,
-            Instant updatedAt) { }
+            Long accountId,
+            long balance,
+            long heldAmount,
+            String currency,
+            Long version,
+            Instant updatedAt) {
+    }
 }

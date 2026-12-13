@@ -5,6 +5,7 @@ import static org.mockito.Mockito.*;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
@@ -26,7 +27,8 @@ class BalanceImportAsyncTest {
             var parameters = new JobParameters();
             var execution = new JobExecution(1L, parameters);
             when(job.getName()).thenReturn("test-import");
-            when(job.getJobParametersValidator()).thenReturn(value -> {});
+            when(job.getJobParametersValidator()).thenReturn(value -> {
+            });
             when(repository.createJobExecution("test-import", parameters)).thenReturn(execution);
             doAnswer(call -> {
                 started.countDown();

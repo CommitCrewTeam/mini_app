@@ -2,7 +2,9 @@ package com.miniecommerce.order.app.port.outbound.messaging;
 
 import com.miniecommerce.order.domain.event.OrderPlaced;
 
-/** Appends messages to the local transactional outbox; does not contact Kafka. */
+/**
+ * Appends messages to the local transactional outbox; does not contact Kafka.
+ */
 public interface PublishOrderEventPort {
 
     reactor.core.publisher.Mono<Void> publishOrderCreated(OrderPlaced event);

@@ -2,17 +2,23 @@ package com.miniecommerce.inventory.app.port.outbound.phone;
 
 import com.miniecommerce.inventory.domain.Phone;
 import com.miniecommerce.inventory.domain.PhoneImportPojo.PhoneImportMatch;
+
 import java.util.List;
+
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 public interface PhoneRepositoryPort {
 
 
-    /** Insert when {@code id} is null; otherwise update only if the row still has this version. */
+    /**
+     * Insert when {@code id} is null; otherwise update only if the row still has this version.
+     */
     Mono<Phone> save(Phone phone);
 
-    /** Save a whole chunk sequentially; the first conflicting row stops it. */
+    /**
+     * Save a whole chunk sequentially; the first conflicting row stops it.
+     */
 
     Flux<Phone> findAll();
 

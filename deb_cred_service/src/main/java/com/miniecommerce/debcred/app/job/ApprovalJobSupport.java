@@ -14,11 +14,13 @@ import com.miniecommerce.debcred.domain.BalanceUpdatePojo.AccountBalanceSnapshot
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateApprovalResult;
 import com.miniecommerce.debcred.domain.enums.BalanceUpdateEntryStatus;
 import com.miniecommerce.debcred.domain.enums.BalanceUpdateImportStatus;
+
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.Job;
@@ -33,7 +35,9 @@ import org.springframework.batch.repeat.RepeatStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 
-/** Shared approval pipeline and rules; each mode supplies its queue writer. */
+/**
+ * Shared approval pipeline and rules; each mode supplies its queue writer.
+ */
 @Component
 public class ApprovalJobSupport {
     private static final Logger log = LoggerFactory.getLogger(ApprovalJobSupport.class);
@@ -45,8 +49,8 @@ public class ApprovalJobSupport {
     private final JobRepository repository;
 
     public ApprovalJobSupport(AccountBalanceQueryPort accounts,
-            BalanceUpdateImportRepositoryPort imports, BalanceUpdateEntryRepositoryPort entries,
-            TransactionRunner transactions, JobLauncher launcher, JobRepository repository) {
+                              BalanceUpdateImportRepositoryPort imports, BalanceUpdateEntryRepositoryPort entries,
+                              TransactionRunner transactions, JobLauncher launcher, JobRepository repository) {
         this.accounts = accounts;
         this.imports = imports;
         this.entries = entries;
@@ -151,7 +155,7 @@ public class ApprovalJobSupport {
     }
 
     Job createApprovalJob(Context context, String mode, int batchSize,
-            PlatformTransactionManager transactions, Consumer<List<BalanceUpdateEntry>> queueEntries) {
+                          PlatformTransactionManager transactions, Consumer<List<BalanceUpdateEntry>> queueEntries) {
         var validate = new StepBuilder("validate" + mode + "Approval", repository)
                 .<BalanceUpdateEntry, BalanceUpdateEntry>chunk(batchSize, transactions)
                 .reader(new ApprovalReader(context, batchSize, false))

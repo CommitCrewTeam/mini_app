@@ -18,19 +18,18 @@ import org.springframework.data.relational.core.mapping.Table;
 @AllArgsConstructor
 public class OrderOutboxEntity {
 
-  @KeyTakeWay(type = KeyTakeWayType.PERSISTENCE, message = "Stable message id reused on retry; becomes Kafka header message_id.")
-  @Id
-  private String id;
+    @KeyTakeWay(type = KeyTakeWayType.PERSISTENCE, message = "Stable message id reused on retry; becomes Kafka header message_id.")
+    @Id
+    private String id;
 
-  @KeyTakeWay(type = KeyTakeWayType.PERSISTENCE, message = "Business key (orderId) used as Kafka message key for ordering.")
-  @Column("order_id")
-  private String orderId;
+    @KeyTakeWay(type = KeyTakeWayType.PERSISTENCE, message = "Business key (orderId) used as Kafka message key for ordering.")
+    @Column("order_id")
+    private String orderId;
 
 
+    private String eventType;
 
-  private String eventType;
+    private String topic;
 
-  private String topic;
-
-  private String payload;
+    private String payload;
 }

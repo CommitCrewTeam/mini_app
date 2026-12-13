@@ -4,7 +4,9 @@ import com.miniecommerce.gateway.domain.model.TokenVerification;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
-/** Output port used by TokenAuthenticationService to verify an access token. */
+/**
+ * Output port used by TokenAuthenticationService to verify an access token.
+ */
 public interface TokenVerificationPort {
 
     /**

@@ -3,6 +3,7 @@ package com.miniecommerce.inventory.domain;
 import com.miniecommerce.inventory.domain.enums.ImportMode;
 import com.miniecommerce.inventory.domain.enums.PhoneDraftStatus;
 import com.miniecommerce.inventory.domain.PhoneImportPojo.PhoneImportMatch;
+
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -37,12 +38,12 @@ public class PhoneDraft {
     }
 
     public PhoneDraft(long rowNumber, String key, Integer quantity, PhoneDraftStatus status,
-            String errorMessage, Long matchedVersion) {
+                      String errorMessage, Long matchedVersion) {
         this(null, rowNumber, key, quantity, status, errorMessage, matchedVersion);
     }
 
     public PhoneDraft(Long id, long rowNumber, String key, Integer quantity, PhoneDraftStatus status,
-            String errorMessage, Long matchedVersion) {
+                      String errorMessage, Long matchedVersion) {
         this.id = id;
         this.rowNumber = rowNumber;
         this.key = normalize(key);
@@ -51,9 +52,6 @@ public class PhoneDraft {
         this.errorMessage = errorMessage;
         this.matchedVersion = matchedVersion;
     }
-
-
-
 
 
     public void validateForImport(ImportMode mode, boolean duplicate, PhoneImportMatch match) {

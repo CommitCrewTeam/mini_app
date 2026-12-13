@@ -24,37 +24,37 @@ import lombok.Setter;
 @Builder
 public class LedgerOperationEntity {
 
-  @Id
-  @Column(name = "operation_key", nullable = false, length = 100)
-  private String operationKey;
+    @Id
+    @Column(name = "operation_key", nullable = false, length = 100)
+    private String operationKey;
 
-  @Column(name = "hold_id", nullable = false, length = 64)
-  private String holdId;
+    @Column(name = "hold_id", nullable = false, length = 64)
+    private String holdId;
 
-  @Column(name = "message_id", nullable = false, unique = true, length = 64)
-  private String messageId;
+    @Column(name = "message_id", nullable = false, unique = true, length = 64)
+    private String messageId;
 
-  @Column(name = "action", nullable = false, length = 16)
-  private String action;
+    @Column(name = "action", nullable = false, length = 16)
+    private String action;
 
-  @Column(name = "status", nullable = false, length = 16)
-  private String status;
+    @Column(name = "status", nullable = false, length = 16)
+    private String status;
 
-  @Column(name = "created_at", nullable = false)
-  private Instant createdAt;
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt;
 
-  @Column(name = "updated_at", nullable = false)
-  private Instant updatedAt;
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
 
-  @PrePersist
-  void onCreate() {
-    Instant now = Instant.now();
-    if (createdAt == null) createdAt = now;
-    if (updatedAt == null) updatedAt = now;
-  }
+    @PrePersist
+    void onCreate() {
+        Instant now = Instant.now();
+        if (createdAt == null) createdAt = now;
+        if (updatedAt == null) updatedAt = now;
+    }
 
-  @PreUpdate
-  void onUpdate() {
-    updatedAt = Instant.now();
-  }
+    @PreUpdate
+    void onUpdate() {
+        updatedAt = Instant.now();
+    }
 }

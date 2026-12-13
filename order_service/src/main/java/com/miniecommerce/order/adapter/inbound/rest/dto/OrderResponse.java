@@ -18,22 +18,27 @@ public record OrderResponse(
         OrderStatus status,
         Instant createdAt,
         Instant updatedAt,
-    @JsonProperty("saga_step_fail") @JsonAlias("sagaStepFail") List<SagaStepFail> sagaStepFail,
+        @JsonProperty("saga_step_fail") @JsonAlias("sagaStepFail") List<SagaStepFail> sagaStepFail,
         String error) {
-  public OrderResponse { sagaStepFail = SagaStepFail.normalize(sagaStepFail); }
-  public OrderResponse(
-        Long id,
-        Long customerId,
-        List<ItemResponse> items,
-        long shippingFee,
-        long totalAmount,
-        OrderStatus status,
-        Instant createdAt,
-        Instant updatedAt) {
-    this(id, customerId, items, shippingFee, totalAmount, status, createdAt, updatedAt, List.of(), null);
-  }
+    public OrderResponse {
+        sagaStepFail = SagaStepFail.normalize(sagaStepFail);
+    }
+
+    public OrderResponse(
+            Long id,
+            Long customerId,
+            List<ItemResponse> items,
+            long shippingFee,
+            long totalAmount,
+            OrderStatus status,
+            Instant createdAt,
+            Instant updatedAt) {
+        this(id, customerId, items, shippingFee, totalAmount, status, createdAt, updatedAt, List.of(), null);
+    }
 
 
-    public record ItemResponse(String productId, int quantity, long unitPrice) {
+    public record ItemResponse(String productId,
+            int quantity,
+            long unitPrice) {
     }
 }

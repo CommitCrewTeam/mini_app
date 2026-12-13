@@ -16,8 +16,10 @@ import com.miniecommerce.debcredworker.domain.DebCredWorkerPojo.AdjustmentOutcom
 import com.miniecommerce.debcredworker.domain.enums.AdjustmentStatus;
 import com.miniecommerce.debcredworker.domain.enums.Direction;
 import com.miniecommerce.debcredworker.domain.event.BalanceUpdateCommand;
+
 import java.time.OffsetDateTime;
 import java.util.Optional;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

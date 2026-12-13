@@ -1,12 +1,15 @@
 package com.miniecommerce.order.app.port.outbound.persistence;
 
 import com.miniecommerce.order.domain.OrderBatchDraft;
+
 import java.util.List;
 
 public interface BlockingOrderBatchImportRepositoryPort {
     void saveAll(Long batchId, Iterable<? extends OrderBatchDraft> drafts);
 
-    /** Upload job result: UPLOAD_IN_PROGRESS -> PENDING / UPLOAD_FAILED. */
+    /**
+     * Upload job result: UPLOAD_IN_PROGRESS -> PENDING / UPLOAD_FAILED.
+     */
     void writeUploadResult(Long batchId, boolean succeeded);
 
     /**
@@ -21,6 +24,8 @@ public interface BlockingOrderBatchImportRepositoryPort {
      */
     void approveChunk(Long batchId, List<OrderBatchDraft> drafts);
 
-    /** Approval job result: APPROVE_IN_PROGRESS -> APPROVE_SUCCEEDED / APPROVE_FAILED. */
+    /**
+     * Approval job result: APPROVE_IN_PROGRESS -> APPROVE_SUCCEEDED / APPROVE_FAILED.
+     */
     void writeApproveResult(Long batchId, boolean succeeded);
 }

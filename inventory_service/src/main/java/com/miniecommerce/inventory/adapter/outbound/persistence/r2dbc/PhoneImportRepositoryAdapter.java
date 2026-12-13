@@ -12,10 +12,12 @@ import com.miniecommerce.inventory.app.port.outbound.phone.PhoneImportRepository
 import com.miniecommerce.inventory.domain.PhoneImport;
 import com.miniecommerce.inventory.domain.enums.ImportMode;
 import com.miniecommerce.inventory.domain.enums.PhoneImportStatus;
+
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Collection;
+
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -69,7 +71,7 @@ public class PhoneImportRepositoryAdapter implements PhoneImportRepositoryPort {
 
     @Override
     public Mono<Boolean> writeStatusIfStatusIn(Long id, Collection<PhoneImportStatus> statuses,
-            PhoneImportStatus nextStatus) {
+                                               PhoneImportStatus nextStatus) {
         return repository.writeStatusIfStatusIn(id, statuses.stream().map(Enum::name).toList(), nextStatus.name())
                 .map(updatedRows -> updatedRows == 1);
     }
@@ -95,7 +97,9 @@ public class PhoneImportRepositoryAdapter implements PhoneImportRepositoryPort {
         return entityOperations.count(matching(filters), PhoneImportEntity.class);
     }
 
-    /** Spring Data builds the WHERE clause from Criteria; no hand-written SQL here. */
+    /**
+     * Spring Data builds the WHERE clause from Criteria; no hand-written SQL here.
+     */
     private Query matching(List<Filter> filters) {
         if (filters == null || filters.isEmpty()) return Query.empty();
         return Query.query(Criteria.from(filters.stream()

@@ -10,8 +10,10 @@ import com.miniecommerce.inventory.domain.PhoneImport;
 import com.miniecommerce.inventory.domain.PhoneImportPojo.PhoneImportValidationContext;
 import com.miniecommerce.inventory.domain.enums.ImportMode;
 import com.miniecommerce.inventory.domain.PhoneImportPojo.PhoneImportMatch;
+
 import java.util.List;
 import java.util.Objects;
+
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobParametersBuilder;
 import org.springframework.batch.core.Step;
@@ -61,7 +63,7 @@ public class PhoneImportValidationJob {
 
     @Bean(PhoneImportUtils.VALIDATE_JOB)
     public Job phoneValidateJob(JobRepository repository,
-            @Qualifier(PhoneImportUtils.VALIDATE_STEP) Step validateStep) {
+                                @Qualifier(PhoneImportUtils.VALIDATE_STEP) Step validateStep) {
         return new JobBuilder(PhoneImportUtils.VALIDATE_JOB, repository).preventRestart()
                 .listener(JobLifeCycle.afterJobFactory(execution -> {
                     Long id = execution.getJobParameters().getLong("importId");
@@ -128,7 +130,7 @@ public class PhoneImportValidationJob {
         private boolean exhausted;
 
         private PendingDraftPageReader(Long importId, int chunkSize,
-                BlockingPhoneDraftRepositoryPort phoneDraftRepository) {
+                                       BlockingPhoneDraftRepositoryPort phoneDraftRepository) {
             this.importId = importId;
             this.chunkSize = chunkSize;
             this.phoneDraftRepository = phoneDraftRepository;

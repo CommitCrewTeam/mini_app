@@ -3,7 +3,9 @@ package com.miniecommerce.debcredworker.config;
 import com.miniecommerce.debcredworker.app.port.inbound.ApplyBalanceUpdateUseCase;
 import com.miniecommerce.debcredworker.app.port.outbound.BalanceUpdateEntryPort;
 import com.miniecommerce.debcredworker.domain.event.BalanceUpdateCommand;
+
 import javax.sql.DataSource;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.Job;
@@ -61,8 +63,8 @@ public class WorkerBatchConfiguration {
         private final Job job;
 
         PollBatchConfiguration(JobLauncher jobLauncher, JobRepository jobRepository,
-                BalanceUpdateEntryPort entries, ApplyBalanceUpdateUseCase worker,
-                @Value("${app.worker.poll-batch-size:100}") int batchSize) {
+                               BalanceUpdateEntryPort entries, ApplyBalanceUpdateUseCase worker,
+                               @Value("${app.worker.poll-batch-size:100}") int batchSize) {
             this.jobLauncher = jobLauncher;
             this.jobRepository = jobRepository;
             // The poll loop must not own a database transaction; each worker step commits on its

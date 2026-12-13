@@ -7,7 +7,9 @@ import org.springframework.http.codec.multipart.DefaultPartHttpMessageReader;
 import org.springframework.http.codec.multipart.MultipartHttpMessageReader;
 import org.springframework.web.reactive.config.WebFluxConfigurer;
 
-/** Reject oversized uploads before they are written to disk. */
+/**
+ * Reject oversized uploads before they are written to disk.
+ */
 @Configuration
 public class MultipartConfiguration implements WebFluxConfigurer {
 

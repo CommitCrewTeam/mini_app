@@ -2,6 +2,7 @@ package com.miniecommerce.common.transaction;
 
 import java.util.Objects;
 import java.util.function.Supplier;
+
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -14,13 +15,16 @@ public final class SpringTransactionRunner implements TransactionRunner {
     private final TransactionTemplate outsideTransaction;
     private final TransactionNameBinder nameBinder;
 
-    /** Spring-only runner for isolated tests or transaction managers without a database binder. */
+    /**
+     * Spring-only runner for isolated tests or transaction managers without a database binder.
+     */
     public SpringTransactionRunner(PlatformTransactionManager transactionManager) {
-        this(transactionManager, name -> {});
+        this(transactionManager, name -> {
+        });
     }
 
     public SpringTransactionRunner(PlatformTransactionManager transactionManager,
-            TransactionNameBinder nameBinder) {
+                                   TransactionNameBinder nameBinder) {
         this.nameBinder = Objects.requireNonNull(nameBinder, "nameBinder");
         this.required = template(transactionManager, TransactionDefinition.PROPAGATION_REQUIRED, false);
         this.requiresNew = template(transactionManager, TransactionDefinition.PROPAGATION_REQUIRES_NEW, false);
@@ -30,14 +34,16 @@ public final class SpringTransactionRunner implements TransactionRunner {
     }
 
     private static TransactionTemplate template(PlatformTransactionManager transactionManager,
-            int propagation, boolean readOnly) {
+                                                int propagation, boolean readOnly) {
         var template = new TransactionTemplate(transactionManager);
         template.setPropagationBehavior(propagation);
         template.setReadOnly(readOnly);
         return template;
     }
 
-    /** Copies the shared template and tags the copy, so concurrent threads never race on a name. */
+    /**
+     * Copies the shared template and tags the copy, so concurrent threads never race on a name.
+     */
     private static TransactionTemplate named(TransactionTemplate template, String name) {
         var named = new TransactionTemplate(
                 Objects.requireNonNull(template.getTransactionManager(), "transaction manager"));

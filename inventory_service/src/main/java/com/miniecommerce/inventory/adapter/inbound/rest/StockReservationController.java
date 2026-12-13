@@ -14,28 +14,28 @@ import reactor.core.publisher.Mono;
 @RestController
 @RequestMapping("/internal/v1/stock-reservations")
 public class StockReservationController {
-  private final ReserveStockService reserveStockService;
-  private final StockReservationSettlementService settlementService;
+    private final ReserveStockService reserveStockService;
+    private final StockReservationSettlementService settlementService;
 
-  public StockReservationController(
-      ReserveStockService reserveStockService,
-      StockReservationSettlementService settlementService) {
-    this.reserveStockService = reserveStockService;
-    this.settlementService = settlementService;
-  }
+    public StockReservationController(
+            ReserveStockService reserveStockService,
+            StockReservationSettlementService settlementService) {
+        this.reserveStockService = reserveStockService;
+        this.settlementService = settlementService;
+    }
 
-  @PostMapping
-  public Mono<StockReservationResponse> reserve(@RequestBody ReserveStockCommand command) {
-    return reserveStockService.reserve(command).map(StockReservationResponse::new);
-  }
+    @PostMapping
+    public Mono<StockReservationResponse> reserve(@RequestBody ReserveStockCommand command) {
+        return reserveStockService.reserve(command).map(StockReservationResponse::new);
+    }
 
-  @PostMapping("/{orderId}/commit")
-  public Mono<StockReservationResponse> commit(@PathVariable String orderId) {
-    return settlementService.commit(orderId).map(StockReservationResponse::new);
-  }
+    @PostMapping("/{orderId}/commit")
+    public Mono<StockReservationResponse> commit(@PathVariable String orderId) {
+        return settlementService.commit(orderId).map(StockReservationResponse::new);
+    }
 
-  @PostMapping("/{orderId}/release")
-  public Mono<StockReservationResponse> release(@PathVariable String orderId) {
-    return settlementService.release(orderId).map(StockReservationResponse::new);
-  }
+    @PostMapping("/{orderId}/release")
+    public Mono<StockReservationResponse> release(@PathVariable String orderId) {
+        return settlementService.release(orderId).map(StockReservationResponse::new);
+    }
 }

@@ -9,18 +9,20 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Một endpoint duy nhất cho payment và shipping; caller bắn nguyên order message vào. */
+/**
+ * Một endpoint duy nhất cho payment và shipping; caller bắn nguyên order message vào.
+ */
 @RestController
 @RequestMapping("/api/v1/partner")
 public class PartnerController {
-  private final PartnerService service;
+    private final PartnerService service;
 
-  public PartnerController(PartnerService service) {
-    this.service = service;
-  }
+    public PartnerController(PartnerService service) {
+        this.service = service;
+    }
 
-  @PostMapping
-  public PartnerResult process(@Valid @RequestBody PartnerRequest request) {
-    return service.process(request);
-  }
+    @PostMapping
+    public PartnerResult process(@Valid @RequestBody PartnerRequest request) {
+        return service.process(request);
+    }
 }

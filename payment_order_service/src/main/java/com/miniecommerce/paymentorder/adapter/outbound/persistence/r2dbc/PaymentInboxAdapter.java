@@ -9,14 +9,15 @@ import reactor.core.publisher.Mono;
 
 @Component
 public class PaymentInboxAdapter implements PaymentOrderInboxPort {
-  private final InboxReactiveRepository repository;
-  public PaymentInboxAdapter(InboxReactiveRepository repository) {
-    this.repository = repository;
-  }
+    private final InboxReactiveRepository repository;
 
-  @Transactional(propagation = Propagation.MANDATORY)
-  public Mono<Boolean> insertIfAbsent(String consumer, Long eventId) {
-    return InboxPort.validate(consumer, eventId)
-        .flatMap(id -> repository.insertIfAbsent(consumer, id));
-  }
+    public PaymentInboxAdapter(InboxReactiveRepository repository) {
+        this.repository = repository;
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Mono<Boolean> insertIfAbsent(String consumer, Long eventId) {
+        return InboxPort.validate(consumer, eventId)
+                .flatMap(id -> repository.insertIfAbsent(consumer, id));
+    }
 }

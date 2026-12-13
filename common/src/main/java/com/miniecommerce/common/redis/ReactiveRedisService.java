@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * Phiên bản reactive (non-blocking) của {@link RedisService}, dành cho các service
  * chạy full reactive stack (WebFlux + R2DBC, ví dụ inventory_service).
- *
+ * <p>
  * API này KHÔNG dành cho service Spring MVC (Tomcat/blocking): trong pipeline blocking
  * hãy dùng RedisService; trong pipeline reactive tuyệt đối không gọi .block().
  */

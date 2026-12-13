@@ -7,7 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.AccountBalanceSnapshot;
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateSourceRow;
 import com.miniecommerce.debcred.domain.enums.BalanceUpdateEntryStatus;
+
 import java.time.Instant;
+
 import org.junit.jupiter.api.Test;
 
 class BalanceUpdateEntryTest {

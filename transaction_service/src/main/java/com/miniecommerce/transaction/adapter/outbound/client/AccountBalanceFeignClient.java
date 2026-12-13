@@ -11,14 +11,14 @@ import org.springframework.web.bind.annotation.RequestHeader;
 @FeignClient(name = "transaction-account", url = "${app.account.url}")
 public interface AccountBalanceFeignClient {
 
-  @PostMapping("/internal/v1/accounts/holds")
-  AccountReply reserveFunds(
-      @RequestHeader("Idempotency-Key") String key, @RequestBody AccountCommand command);
+    @PostMapping("/internal/v1/accounts/holds")
+    AccountReply reserveFunds(
+            @RequestHeader("Idempotency-Key") String key, @RequestBody AccountCommand command);
 
-  @PostMapping("/internal/v1/accounts/holds/{holdId}/{action}")
-  AccountReply postOrReleaseReservedFunds(
-      @PathVariable("holdId") String holdId,
-      @PathVariable("action") String action,
-      @RequestHeader("Idempotency-Key") String key,
-      @RequestBody AccountCommand command);
+    @PostMapping("/internal/v1/accounts/holds/{holdId}/{action}")
+    AccountReply postOrReleaseReservedFunds(
+            @PathVariable("holdId") String holdId,
+            @PathVariable("action") String action,
+            @RequestHeader("Idempotency-Key") String key,
+            @RequestBody AccountCommand command);
 }

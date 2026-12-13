@@ -13,8 +13,10 @@ import com.miniecommerce.common.storage.FileUtil;
 import com.miniecommerce.order.app.port.outbound.persistence.BlockingOrderBatchImportRepositoryPort;
 import com.miniecommerce.order.domain.OrderBatchDraft;
 import com.miniecommerce.order.domain.enums.OrderBatchDraftStatus;
+
 import java.nio.file.Path;
 import java.util.List;
+
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobParametersBuilder;
@@ -73,7 +75,7 @@ public class SpringBatchOrderBatchImportJob {
                 .addLong("importId", importId)
                 .addString("inputFile", input.toAbsolutePath().toString())
                 .toJobParameters(), fileLifecycle.createSubmissionFailureHandler(input,
-                        () -> blockingRepository.writeUploadResult(importId, false)));
+                () -> blockingRepository.writeUploadResult(importId, false)));
     }
 
     @Bean

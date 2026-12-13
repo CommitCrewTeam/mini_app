@@ -10,17 +10,17 @@ import com.miniecommerce.partner.dto.PartnerResult;
  * chỉ là một dòng delegation, không có if/switch theo provider.
  */
 public class PartnerContext {
-  private PartnerStrategy strategy;
+    private PartnerStrategy strategy;
 
-  public PartnerContext(PartnerStrategy strategy) {
-    this.strategy = strategy;
-  }
+    public PartnerContext(PartnerStrategy strategy) {
+        this.strategy = strategy;
+    }
 
-  public void set(PartnerStrategy strategy) {
-    this.strategy = strategy;
-  }
+    public void set(PartnerStrategy strategy) {
+        this.strategy = strategy;
+    }
 
-  public PartnerResult process(PartnerRequest request) {
-    return strategy.process(request);
-  }
+    public PartnerResult process(PartnerRequest request) {
+        return strategy.process(request);
+    }
 }

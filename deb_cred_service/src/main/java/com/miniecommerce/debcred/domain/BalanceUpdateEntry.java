@@ -5,6 +5,7 @@ import com.miniecommerce.debcred.domain.BalanceUpdatePojo.AccountBalanceSnapshot
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateSourceRow;
 import com.miniecommerce.debcred.domain.enums.BalanceUpdateEntryStatus;
 import com.miniecommerce.debcred.domain.enums.Direction;
+
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
@@ -16,7 +17,9 @@ public class BalanceUpdateEntry {
             List.of(BalanceUpdateEntryStatus.VALID, BalanceUpdateEntryStatus.WARNING);
 
     private Long id;
-    /** Optimistic-lock version of the entry row itself; not the account_balance version. */
+    /**
+     * Optimistic-lock version of the entry row itself; not the account_balance version.
+     */
     private Long version;
     private Long importId;
     private long rowNumber;
@@ -30,7 +33,9 @@ public class BalanceUpdateEntry {
      * NOT a real business key.
      */
     private String fakeKey;
-    /** account_balance.version observed at upload; approval compares the live value against it. */
+    /**
+     * account_balance.version observed at upload; approval compares the live value against it.
+     */
     private Long matchVersion;
     private BalanceUpdateEntryStatus status;
     private String errorMessage;
@@ -41,9 +46,9 @@ public class BalanceUpdateEntry {
     }
 
     public BalanceUpdateEntry(Long id, Long version, Long importId, long rowNumber, Long accountId,
-            Direction direction, Long amount, String currency, String fakeKey, Long matchVersion,
-            BalanceUpdateEntryStatus status, String errorMessage, OffsetDateTime createdAt,
-            OffsetDateTime updatedAt) {
+                              Direction direction, Long amount, String currency, String fakeKey, Long matchVersion,
+                              BalanceUpdateEntryStatus status, String errorMessage, OffsetDateTime createdAt,
+                              OffsetDateTime updatedAt) {
         this.id = id;
         this.version = version;
         this.importId = importId;
@@ -60,7 +65,9 @@ public class BalanceUpdateEntry {
         this.updatedAt = updatedAt;
     }
 
-    /** Parses one CSV row into an entry; unparseable rows stay INVALID with a readable reason. */
+    /**
+     * Parses one CSV row into an entry; unparseable rows stay INVALID with a readable reason.
+     */
     public static BalanceUpdateEntry fromRow(long rowNumber, BalanceUpdateSourceRow row) {
         if (row.parseError() != null && !row.parseError().isBlank()) {
             return invalidRow(rowNumber, row.parseError());
@@ -109,7 +116,7 @@ public class BalanceUpdateEntry {
      * only need to stay non-null and collision-free.
      */
     private static String fakeKey(long rowNumber, Long accountId, Direction direction, Long amount,
-            String currency) {
+                                  String currency) {
         if (accountId == null || direction == null || amount == null || currency == null) {
             return "row-" + rowNumber;
         }
@@ -321,7 +328,9 @@ public class BalanceUpdateEntry {
         this.updatedAt = updatedAt;
     }
 
-    /** Kept for readability where a set of statuses is needed. */
+    /**
+     * Kept for readability where a set of statuses is needed.
+     */
     public static Set<BalanceUpdateEntryStatus> approvableStatusSet() {
         return Set.copyOf(APPROVABLE_STATUSES);
     }

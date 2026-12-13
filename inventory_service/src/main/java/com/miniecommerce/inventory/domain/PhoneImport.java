@@ -5,6 +5,7 @@ import com.miniecommerce.inventory.domain.PhoneImportPojo.PhoneImportCASStatuses
 import com.miniecommerce.inventory.domain.PhoneImportPojo.PhoneDraftApprovalSummary;
 import com.miniecommerce.inventory.domain.enums.ImportMode;
 import com.miniecommerce.inventory.domain.enums.PhoneImportStatus;
+
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -23,7 +24,7 @@ public class PhoneImport {
     }
 
     public PhoneImport(Long id, PhoneImportStatus status, ImportMode mode, Long version,
-            String error, OffsetDateTime createdAt, OffsetDateTime updatedAt) {
+                       String error, OffsetDateTime createdAt, OffsetDateTime updatedAt) {
         this.id = id;
         this.status = status;
         this.mode = mode;
@@ -88,13 +89,17 @@ public class PhoneImport {
                 PhoneImportStatus.APPROVE_IN_PROGRESS, PhoneImportStatus.APPROVE_SUCCEEDED, PhoneImportStatus.VALIDATE_SUCCEEDED);
     }
 
-    /** After validation, an import needs at least one draft and no INVALID drafts. */
+    /**
+     * After validation, an import needs at least one draft and no INVALID drafts.
+     */
     public static boolean isValidationValid(PhoneDraftApprovalSummary summary) {
         return summary.totalDrafts() > 0 && summary.invalidDrafts() == 0
                 && summary.totalDrafts() == summary.validDrafts() + summary.warningDrafts();
     }
 
-    /** WARNING drafts need explicit user acceptance before they are applied. */
+    /**
+     * WARNING drafts need explicit user acceptance before they are applied.
+     */
     public static boolean isRequiresWarningConfirmation(PhoneDraftApprovalSummary summary) {
         return summary.warningDrafts() > 0;
     }

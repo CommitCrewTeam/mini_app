@@ -7,10 +7,12 @@ import com.miniecommerce.debcred.adapter.outbound.persistence.jpa.mapper.Balance
 import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateImportRepositoryPort;
 import com.miniecommerce.debcred.domain.BalanceUpdateImport;
 import com.miniecommerce.debcred.domain.enums.BalanceUpdateImportStatus;
+
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
@@ -32,7 +34,7 @@ public class BalanceUpdateImportRepositoryAdapter implements BalanceUpdateImport
     private final BalanceUpdateJpaMapper mapper;
 
     public BalanceUpdateImportRepositoryAdapter(BalanceUpdateImportJpaRepository repository,
-            BalanceUpdateImportJdbcRepository jdbcRepository, BalanceUpdateJpaMapper mapper) {
+                                                BalanceUpdateImportJdbcRepository jdbcRepository, BalanceUpdateJpaMapper mapper) {
         this.repository = repository;
         this.jdbcRepository = jdbcRepository;
         this.mapper = mapper;

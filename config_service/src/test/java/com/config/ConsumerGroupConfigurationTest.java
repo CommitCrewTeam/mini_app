@@ -13,7 +13,8 @@ import static org.assertj.core.api.Assertions.assertThat;
         "spring.security.user.password=config-test-password"
 })
 class ConsumerGroupConfigurationTest {
-    @Autowired TestRestTemplate rest;
+    @Autowired
+    TestRestTemplate rest;
 
     @Test
     void servesDistinctExistingGroupsFromCentralRepository() {

@@ -1,7 +1,7 @@
 package com.miniecommerce.auth.app.port.outbound;
 
 public interface RefreshTokenGeneratorPort {
-  String generate();
+    String generate();
 
-  String hash(String rawToken);
+    String hash(String rawToken);
 }

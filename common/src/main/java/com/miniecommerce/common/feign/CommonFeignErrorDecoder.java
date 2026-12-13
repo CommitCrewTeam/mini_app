@@ -29,7 +29,8 @@ public class CommonFeignErrorDecoder implements ErrorDecoder {
         }
 
         try (InputStream body = response.body().asInputStream()) {
-            ApiResponse<?> apiResponse = objectMapper.readValue(body, new TypeReference<ApiResponse<?>>() {});
+            ApiResponse<?> apiResponse = objectMapper.readValue(body, new TypeReference<ApiResponse<?>>() {
+            });
             if (apiResponse == null) {
                 return new AppException(fallbackCode, fallbackMessage);
             }

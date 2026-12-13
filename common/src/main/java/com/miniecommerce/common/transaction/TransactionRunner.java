@@ -39,12 +39,16 @@ public interface TransactionRunner {
 
     <T> T readOnly(String name, Supplier<T> work);
 
-    /** Runs the work with any current transaction suspended. */
+    /**
+     * Runs the work with any current transaction suspended.
+     */
     <T> T outsideTransaction(Supplier<T> work);
 
     void outsideTransaction(Runnable work);
 
-    /** Runs the work with any current transaction suspended. */
+    /**
+     * Runs the work with any current transaction suspended.
+     */
     <T> T outsideTransaction(String name, Supplier<T> work);
 
     void outsideTransaction(String name, Runnable work);

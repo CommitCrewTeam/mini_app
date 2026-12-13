@@ -10,16 +10,19 @@ import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateEntryRepositoryP
 import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateImportRepositoryPort;
 import com.miniecommerce.debcred.domain.BalanceUpdateImport;
 import com.miniecommerce.debcred.domain.enums.BalanceUpdateImportStatus;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.batch.core.*;
 import org.springframework.batch.support.transaction.ResourcelessTransactionManager;
 
 class BalanceImportJobTest {
-    @TempDir Path directory;
+    @TempDir
+    Path directory;
 
     @Test
     void rejectedValidationSubmissionMarksFailureWithoutLoadingHeader() throws Exception {
@@ -85,7 +88,7 @@ class BalanceImportJobTest {
     }
 
     private BalanceImportJob job(BalanceUpdateImportRepositoryPort imports,
-            BalanceUpdateEntryRepositoryPort entries) {
+                                 BalanceUpdateEntryRepositoryPort entries) {
         return new BalanceImportJob(mock(BatchJobSubmitter.class), mock(Job.class),
                 imports, entries, new SpringTransactionRunner(new ResourcelessTransactionManager()),
                 new FileUtil(directory.toString()));

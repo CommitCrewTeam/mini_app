@@ -7,16 +7,19 @@ import com.miniecommerce.common.batch.SpringBatchSupport.BatchFileLifecycle;
 import com.miniecommerce.common.batch.BatchJobSubmitter;
 import com.miniecommerce.common.exception.AppException;
 import com.miniecommerce.common.storage.FileUtil;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.batch.core.*;
 import org.springframework.batch.core.launch.JobLauncher;
 
 class BatchFileLifecycleTest {
-    @TempDir Path directory;
+    @TempDir
+    Path directory;
 
     @Test
     void acceptedJobKeepsFileUntilCompletion() throws Exception {
@@ -55,10 +58,12 @@ class BatchFileLifecycleTest {
 
         var error = assertThrows(AppException.class,
                 () -> new BatchJobSubmitter(launcher).submitJob(job, parameters,
-                        lifecycle.createSubmissionFailureHandler(file, () -> { throw databaseError; })));
+                        lifecycle.createSubmissionFailureHandler(file, () -> {
+                            throw databaseError;
+                        })));
 
         assertFalse(Files.exists(file));
-        assertArrayEquals(new Throwable[] { databaseError }, error.getCause().getSuppressed());
+        assertArrayEquals(new Throwable[]{databaseError}, error.getCause().getSuppressed());
     }
 
     @Test
@@ -70,7 +75,9 @@ class BatchFileLifecycleTest {
         var databaseError = new IllegalStateException("Database unavailable");
 
         assertSame(databaseError, assertThrows(IllegalStateException.class,
-                () -> lifecycle.saveJobResultAndDeleteInputFile(execution, () -> { throw databaseError; })));
+                () -> lifecycle.saveJobResultAndDeleteInputFile(execution, () -> {
+                    throw databaseError;
+                })));
         assertFalse(Files.exists(file));
     }
 

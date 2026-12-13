@@ -19,7 +19,9 @@ import org.springframework.jdbc.datasource.embedded.EmbeddedDatabase;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
 
-/** Ephemeral Batch bookkeeping, isolated from the application's PostgreSQL datasource. */
+/**
+ * Ephemeral Batch bookkeeping, isolated from the application's PostgreSQL datasource.
+ */
 @Configuration
 @Import(FileUtil.class)
 public class BatchConfiguration {
@@ -46,7 +48,7 @@ public class BatchConfiguration {
 
     @Bean
     BatchJobSubmitter balanceImportSubmitter(JobRepository repository,
-            @Qualifier("balanceImportExecutor") ThreadPoolTaskExecutor executor) throws Exception {
+                                             @Qualifier("balanceImportExecutor") ThreadPoolTaskExecutor executor) throws Exception {
         var launcher = new TaskExecutorJobLauncher();
         launcher.setJobRepository(repository);
         launcher.setTaskExecutor(executor);

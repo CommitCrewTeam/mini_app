@@ -48,7 +48,7 @@ public class CreateShipmentCommandListener {
             inbox.insertIfAbsent(CONSUMER_NAME, command.orderId())
                     .flatMap(first -> first
                             ? Mono.fromCallable(() -> shipmentCommandService.createShipment(
-                                    command.orderId(), command.customerId(), command.shippingMethodCode()))
+                            command.orderId(), command.customerId(), command.shippingMethodCode()))
                             : Mono.empty())
                     .doOnNext(result -> log.info("Created shipment shipmentId={} for orderId={} shippingSagaState={}",
                             result.shipmentId(), command.orderId(), result.shippingSagaState()))

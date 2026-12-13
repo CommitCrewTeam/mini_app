@@ -5,15 +5,15 @@ import com.miniecommerce.paymentworker.domain.PaymentAttemptRecord;
 import reactor.core.publisher.*;
 
 public interface PaymentAttemptRepositoryPort {
-  Mono<Boolean> transition(String id, PaymentStatus expected, long expectedVersion, PaymentStatus next, String hold, String txn);
+    Mono<Boolean> transition(String id, PaymentStatus expected, long expectedVersion, PaymentStatus next, String hold, String txn);
 
-  Mono<Void> markForRetry(String id);
+    Mono<Void> markForRetry(String id);
 
 
-  Mono<PaymentAttemptRecord> createIfAbsent(PaymentCommand command, PaymentStatus initial);
+    Mono<PaymentAttemptRecord> createIfAbsent(PaymentCommand command, PaymentStatus initial);
 
-  Mono<PaymentAttemptRecord> findByOrderId(String id);
+    Mono<PaymentAttemptRecord> findByOrderId(String id);
 
-  Flux<PaymentAttemptRecord> findUnfinishedPaymentAttempts();
+    Flux<PaymentAttemptRecord> findUnfinishedPaymentAttempts();
 
 }

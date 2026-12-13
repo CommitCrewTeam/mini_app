@@ -5,9 +5,12 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.miniecommerce.common.exception.AppException;
 import com.miniecommerce.common.exception.ErrorCode;
+
 import java.util.List;
 
-/** Parses the JSON string stored in the {@code filters} request key. */
+/**
+ * Parses the JSON string stored in the {@code filters} request key.
+ */
 public abstract class AbstractQueryParser implements QueryParser {
 
     private static final int MAX_FILTERS = 50;
@@ -27,11 +30,14 @@ public abstract class AbstractQueryParser implements QueryParser {
         return filters.stream().map(this::normalizeFilter).toList();
     }
 
-    /** Reads JSON and performs structural validation common to all query parsers. */
+    /**
+     * Reads JSON and performs structural validation common to all query parsers.
+     */
     private List<Filter> readJson(String json) {
         List<Filter> filters;
         try {
-            filters = objectMapper.readValue(json, new TypeReference<List<Filter>>() { });
+            filters = objectMapper.readValue(json, new TypeReference<List<Filter>>() {
+            });
         } catch (JsonProcessingException ex) {
             throw invalid("Invalid filters JSON: " + ex.getOriginalMessage());
         }
@@ -47,11 +53,18 @@ public abstract class AbstractQueryParser implements QueryParser {
         return filters;
     }
 
-    /** Service-specific validation after common structural validation. */
-    protected void validateFilter(Filter filter) { }
+    /**
+     * Service-specific validation after common structural validation.
+     */
+    protected void validateFilter(Filter filter) {
+    }
 
-    /** Service-specific normalization after validation. */
-    protected Filter normalizeFilter(Filter filter) { return filter; }
+    /**
+     * Service-specific normalization after validation.
+     */
+    protected Filter normalizeFilter(Filter filter) {
+        return filter;
+    }
 
     protected static AppException invalid(String message) {
         return new AppException(ErrorCode.BAD_REQUEST, message);

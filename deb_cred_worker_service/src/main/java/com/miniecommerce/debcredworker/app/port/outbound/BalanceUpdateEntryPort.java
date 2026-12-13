@@ -1,12 +1,17 @@
 package com.miniecommerce.debcredworker.app.port.outbound;
 
 import com.miniecommerce.debcredworker.domain.event.BalanceUpdateCommand;
+
 import java.util.List;
 
-/** Access to the coordinator's entries in the shared database. */
+/**
+ * Access to the coordinator's entries in the shared database.
+ */
 public interface BalanceUpdateEntryPort {
 
-    /** Case 1 (poll): next QUEUED entries, oldest first. */
+    /**
+     * Case 1 (poll): next QUEUED entries, oldest first.
+     */
     List<BalanceUpdateCommand> pollQueued(int limit);
 
     /**

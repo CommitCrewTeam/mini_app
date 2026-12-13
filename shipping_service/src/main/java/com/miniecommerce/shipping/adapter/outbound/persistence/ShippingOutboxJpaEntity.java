@@ -7,6 +7,7 @@ import jakarta.persistence.Table;
 
 import com.miniecommerce.common.anotation.KeyTakeWay;
 import com.miniecommerce.common.anotation.KeyTakeWayType;
+
 import java.time.OffsetDateTime;
 
 @KeyTakeWay(type = KeyTakeWayType.PERSISTENCE, message = "Shipping outbox follows the same transactional outbox pattern as order. It stores shipment result replies so Kafka publish survives a shipping_service restart. Unique (order_id, event_type) prevents duplicate replies.")

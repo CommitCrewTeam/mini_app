@@ -28,52 +28,52 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableMethodSecurity
 public class SecurityConfig {
 
-  @Bean
-  SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-    http.csrf(AbstractHttpConfigurer::disable)
-        .authorizeHttpRequests(
-            auth ->
-                auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/**")
-                    .permitAll()
-                    // Demo storefront customer picker: allow reading the customer list without login.
-                    .requestMatchers(HttpMethod.GET, "/api/v1/users")
-                    .permitAll()
-                    .requestMatchers("/actuator/**")
-                    .permitAll()
-                    .requestMatchers("/internal/v1/accounts/**")
-                    .permitAll()
-                    .anyRequest()
-                    .authenticated())
-        .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-        .oauth2ResourceServer(
-            oauth2 ->
-                oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
-        .httpBasic(AbstractHttpConfigurer::disable)
-        .formLogin(AbstractHttpConfigurer::disable);
-    return http.build();
-  }
+    @Bean
+    SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        http.csrf(AbstractHttpConfigurer::disable)
+                .authorizeHttpRequests(
+                        auth ->
+                                auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/**")
+                                        .permitAll()
+                                        // Demo storefront customer picker: allow reading the customer list without login.
+                                        .requestMatchers(HttpMethod.GET, "/api/v1/users")
+                                        .permitAll()
+                                        .requestMatchers("/actuator/**")
+                                        .permitAll()
+                                        .requestMatchers("/internal/v1/accounts/**")
+                                        .permitAll()
+                                        .anyRequest()
+                                        .authenticated())
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .oauth2ResourceServer(
+                        oauth2 ->
+                                oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .formLogin(AbstractHttpConfigurer::disable);
+        return http.build();
+    }
 
-  @Bean
-  Converter<Jwt, AbstractAuthenticationToken> jwtAuthenticationConverter() {
-    JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
-    converter.setJwtGrantedAuthoritiesConverter(this::extractAuthorities);
-    return converter;
-  }
+    @Bean
+    Converter<Jwt, AbstractAuthenticationToken> jwtAuthenticationConverter() {
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(this::extractAuthorities);
+        return converter;
+    }
 
-  private Collection<GrantedAuthority> extractAuthorities(Jwt jwt) {
-    return Stream.of("roles", "permissions")
-        .flatMap(claim -> claimValues(jwt, claim).stream())
-        .map(SimpleGrantedAuthority::new)
-        .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
-  }
+    private Collection<GrantedAuthority> extractAuthorities(Jwt jwt) {
+        return Stream.of("roles", "permissions")
+                .flatMap(claim -> claimValues(jwt, claim).stream())
+                .map(SimpleGrantedAuthority::new)
+                .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+    }
 
-  private List<String> claimValues(Jwt jwt, String claim) {
-    List<String> values = jwt.getClaimAsStringList(claim);
-    return values == null ? List.of() : values;
-  }
+    private List<String> claimValues(Jwt jwt, String claim) {
+        List<String> values = jwt.getClaimAsStringList(claim);
+        return values == null ? List.of() : values;
+    }
 
-  @Bean
-  PasswordEncoder passwordEncoder() {
-    return new BCryptPasswordEncoder();
-  }
+    @Bean
+    PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
 }

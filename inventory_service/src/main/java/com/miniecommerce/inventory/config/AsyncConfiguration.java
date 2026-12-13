@@ -18,7 +18,9 @@ public class AsyncConfiguration {
         return virtualThreads("phone-approve-", 5);
     }
 
-    /** Virtual thread rẻ, nhưng connection DB thì không: luôn đặt trần số worker. */
+    /**
+     * Virtual thread rẻ, nhưng connection DB thì không: luôn đặt trần số worker.
+     */
     private static SimpleAsyncTaskExecutor virtualThreads(String prefix, int limit) {
         var executor = new SimpleAsyncTaskExecutor(prefix);
         executor.setVirtualThreads(true);

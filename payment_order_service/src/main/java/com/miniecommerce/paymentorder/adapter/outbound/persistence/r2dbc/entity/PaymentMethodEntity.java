@@ -17,8 +17,10 @@ import org.springframework.data.relational.core.mapping.Table;
 @Builder
 public class PaymentMethodEntity {
 
-  @Id private Long id;
-  private String code;
-  private String name;
-  @Column("is_active") private boolean active;
+    @Id
+    private Long id;
+    private String code;
+    private String name;
+    @Column("is_active")
+    private boolean active;
 }

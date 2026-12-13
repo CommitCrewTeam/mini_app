@@ -3,10 +3,12 @@ package com.miniecommerce.debcred.adapter.outbound.client;
 import com.miniecommerce.debcred.adapter.outbound.client.dto.AccountBalanceViewDto;
 import com.miniecommerce.debcred.app.port.outbound.AccountBalanceQueryPort;
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.AccountBalanceSnapshot;
+
 import java.util.Collection;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+
 import org.springframework.stereotype.Component;
 
 @Component

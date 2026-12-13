@@ -3,9 +3,12 @@ package com.miniecommerce.common.query;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+
 import java.util.List;
 
-/** One filter expression sent by the client. */
+/**
+ * One filter expression sent by the client.
+ */
 public record Filter(
         @NotBlank String field,
         @NotNull Op operator,

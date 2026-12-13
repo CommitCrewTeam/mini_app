@@ -8,10 +8,12 @@ import com.miniecommerce.common.batch.BatchJobSubmitter;
 import com.miniecommerce.order.app.port.outbound.persistence.BlockingOrderBatchImportRepositoryPort;
 import com.miniecommerce.order.domain.OrderBatchDraft;
 import com.miniecommerce.order.domain.enums.OrderBatchDraftStatus;
+
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.UUID;
+
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobParametersBuilder;
@@ -56,14 +58,16 @@ public class ApproveOrderBatchImportJob {
 
     public JobExecution submit(Long importId) {
         return submitter.submitJob(approvalJob, new JobParametersBuilder()
-                .addLong(IMPORT_ID, importId)
-                // Unique attempt lets a failed approval be submitted again with the same import.
-                .addString("attempt", UUID.randomUUID().toString())
-                .toJobParameters(),
+                        .addLong(IMPORT_ID, importId)
+                        // Unique attempt lets a failed approval be submitted again with the same import.
+                        .addString("attempt", UUID.randomUUID().toString())
+                        .toJobParameters(),
                 () -> blockingRepository.writeApproveResult(importId, false));
     }
 
-    /** Batch wiring kept separate from the approval operation in this file. */
+    /**
+     * Batch wiring kept separate from the approval operation in this file.
+     */
     @Configuration(proxyBeanMethods = false)
     public static class ApprovalConfiguration {
 
@@ -133,7 +137,7 @@ public class ApproveOrderBatchImportJob {
         private Iterator<OrderBatchDraft> page = List.<OrderBatchDraft>of().iterator();
 
         private PagedRecordReader(BlockingOrderBatchImportRepositoryPort blockingRepository,
-                Long importId, int pageSize) {
+                                  Long importId, int pageSize) {
             this.blockingRepository = blockingRepository;
             this.importId = importId;
             this.pageSize = pageSize;

@@ -11,10 +11,12 @@ import com.miniecommerce.inventory.domain.PhoneDraft;
 import com.miniecommerce.inventory.domain.PhoneImport;
 import com.miniecommerce.inventory.domain.PhoneImportPojo.PhoneImportApprovalContext;
 import com.miniecommerce.inventory.domain.enums.ImportMode;
+
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobParametersBuilder;
@@ -40,7 +42,7 @@ public class ApproveImportJob {
     private static final String IMPORT_ID = "importId";
     private static final int APPROVAL_CHUNK_SIZE = 500;
 
-    private enum Gate { APPROVABLE, VALIDATION_INVALID, WARNINGS_UNCONFIRMED }
+    private enum Gate {APPROVABLE, VALIDATION_INVALID, WARNINGS_UNCONFIRMED}
 
     private final BatchJobSubmitter submitter;
     private final Job approvalJob;
@@ -58,16 +60,18 @@ public class ApproveImportJob {
     public JobExecution submit(PhoneImportApprovalContext context) {
         Long importId = context.importId();
         return submitter.submitJob(approvalJob, new JobParametersBuilder()
-                .addLong(IMPORT_ID, importId)
-                .addString("mode", context.mode().name())
-                .addString("warningSkip", Boolean.toString(context.warningSkip()))
-                .addString("attempt", UUID.randomUUID().toString())
-                .toJobParameters(),
+                        .addLong(IMPORT_ID, importId)
+                        .addString("mode", context.mode().name())
+                        .addString("warningSkip", Boolean.toString(context.warningSkip()))
+                        .addString("attempt", UUID.randomUUID().toString())
+                        .toJobParameters(),
                 () -> phoneImportRepository.writeStatusResult(importId, false,
                         PhoneImport.approvalResultStatuses(), "system exception"));
     }
 
-    /** Batch wiring kept separate from the approval operations in this file. */
+    /**
+     * Batch wiring kept separate from the approval operations in this file.
+     */
     @Configuration(proxyBeanMethods = false)
     public static class ApprovalConfiguration {
         @Bean
@@ -113,9 +117,9 @@ public class ApproveImportJob {
 
         @Bean(PhoneImportUtils.APPROVE_STEP)
         public Step phoneApprovalStep(JobRepository repository,
-                @Qualifier("jpaTransactionManager") PlatformTransactionManager transactionManager,
-                @Qualifier("phoneApprovalReader") ItemReader<PhoneDraft> reader,
-                @Qualifier("phoneApprovalWriter") ItemWriter<PhoneDraft> writer) {
+                                      @Qualifier("jpaTransactionManager") PlatformTransactionManager transactionManager,
+                                      @Qualifier("phoneApprovalReader") ItemReader<PhoneDraft> reader,
+                                      @Qualifier("phoneApprovalWriter") ItemWriter<PhoneDraft> writer) {
             return new StepBuilder(PhoneImportUtils.APPROVE_STEP, repository)
                     .<PhoneDraft, PhoneDraft>chunk(APPROVAL_CHUNK_SIZE, transactionManager)
                     .reader(reader)
@@ -140,7 +144,7 @@ public class ApproveImportJob {
         }
 
         private void finishApproval(JobExecution execution,
-                BlockingPhoneImportRepositoryPort phoneImportRepository) {
+                                    BlockingPhoneImportRepositoryPort phoneImportRepository) {
             Long id = execution.getJobParameters().getLong(IMPORT_ID);
             String exitCode = execution.getExitStatus().getExitCode();
             if (Gate.WARNINGS_UNCONFIRMED.name().equals(exitCode)) {
@@ -158,10 +162,10 @@ public class ApproveImportJob {
 
         @Bean(PhoneImportUtils.APPROVE_JOB)
         public Job phoneApproveJob(JobRepository repository,
-                @Qualifier(PhoneImportUtils.VALIDATE_STEP) Step validateStep,
-                @Qualifier(PhoneImportUtils.APPROVE_STEP) Step approvalStep,
-                BlockingPhoneDraftRepositoryPort phoneDraftRepository,
-                BlockingPhoneImportRepositoryPort phoneImportRepository) {
+                                   @Qualifier(PhoneImportUtils.VALIDATE_STEP) Step validateStep,
+                                   @Qualifier(PhoneImportUtils.APPROVE_STEP) Step approvalStep,
+                                   BlockingPhoneDraftRepositoryPort phoneDraftRepository,
+                                   BlockingPhoneImportRepositoryPort phoneImportRepository) {
             JobExecutionDecider gate = approvalGate(phoneDraftRepository);
             return new JobBuilder(PhoneImportUtils.APPROVE_JOB, repository)
                     .preventRestart()
@@ -175,6 +179,7 @@ public class ApproveImportJob {
                     .build();
         }
     }
+
     private static final class PagedDraftReader implements ItemReader<PhoneDraft> {
         private final BlockingPhoneDraftRepositoryPort phoneDraftRepository;
         private final Long importId;

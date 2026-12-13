@@ -3,7 +3,8 @@ package com.miniecommerce.inventory.app.command;
 import com.miniecommerce.common.exception.AppException;
 import com.miniecommerce.common.exception.ErrorCode;
 
-public record ApprovePhoneImportCommand(Long importId, boolean warningSkip) {
+public record ApprovePhoneImportCommand(Long importId,
+        boolean warningSkip) {
 
     public ApprovePhoneImportCommand {
         if (importId == null || importId < 1) {

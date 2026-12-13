@@ -7,7 +7,9 @@ import com.miniecommerce.inventory.adapter.outbound.persistence.r2dbc.entity.Pho
 import com.miniecommerce.inventory.adapter.outbound.persistence.r2dbc.mapper.PhonePersistenceMapper;
 import com.miniecommerce.inventory.app.port.outbound.phone.PhoneRepositoryPort;
 import com.miniecommerce.inventory.domain.Phone;
+
 import java.util.List;
+
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Repository;
@@ -48,7 +50,6 @@ public class PhoneRepositoryAdapter implements PhoneRepositoryPort {
         return repository.findAll()
                 .map(mapper::toDomain);
     }
-
 
 
     @Override

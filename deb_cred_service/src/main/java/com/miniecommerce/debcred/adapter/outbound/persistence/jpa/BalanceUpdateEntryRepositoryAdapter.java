@@ -5,12 +5,14 @@ import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateEntryRepositoryP
 import com.miniecommerce.debcred.domain.BalanceUpdateEntry;
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateApprovalSummary;
 import com.miniecommerce.debcred.domain.enums.BalanceUpdateEntryStatus;
+
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
@@ -29,7 +31,7 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
     private final BalanceUpdateJpaMapper mapper;
 
     public BalanceUpdateEntryRepositoryAdapter(BalanceUpdateEntryJpaRepository repository,
-            BalanceUpdateJpaMapper mapper) {
+                                               BalanceUpdateJpaMapper mapper) {
         this.repository = repository;
         this.mapper = mapper;
     }
@@ -100,7 +102,9 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
                 .toList();
     }
 
-    /** One transaction per chunk; the affected-row count identifies individual version conflicts. */
+    /**
+     * One transaction per chunk; the affected-row count identifies individual version conflicts.
+     */
     private List<BalanceUpdateEntry> updateEntriesIfVersionMatches(
             List<? extends BalanceUpdateEntry> rows, List<String> expectedStatuses) {
         List<BalanceUpdateEntry> saved = new ArrayList<>();

@@ -7,7 +7,8 @@ public class ShippingInboxId implements Serializable {
     public String consumer;
     public Long eventId;
 
-    public ShippingInboxId() {}
+    public ShippingInboxId() {
+    }
 
     public ShippingInboxId(String consumer, Long eventId) {
         this.consumer = consumer;

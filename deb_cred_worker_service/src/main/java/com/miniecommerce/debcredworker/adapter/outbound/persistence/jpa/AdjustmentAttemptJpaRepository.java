@@ -1,7 +1,9 @@
 package com.miniecommerce.debcredworker.adapter.outbound.persistence.jpa;
 
 import com.miniecommerce.debcredworker.adapter.outbound.persistence.jpa.entity.AdjustmentAttemptJpaEntity;
+
 import java.util.List;
+
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -20,12 +22,12 @@ public interface AdjustmentAttemptJpaRepository
             ON CONFLICT (entry_id) DO NOTHING
             """, nativeQuery = true)
     int insertIfAbsent(@Param("entryId") Long entryId,
-            @Param("messageId") String messageId,
-            @Param("importId") Long importId,
-            @Param("accountId") Long accountId,
-            @Param("direction") String direction,
-            @Param("amount") long amount,
-            @Param("currency") String currency);
+                       @Param("messageId") String messageId,
+                       @Param("importId") Long importId,
+                       @Param("accountId") Long accountId,
+                       @Param("direction") String direction,
+                       @Param("amount") long amount,
+                       @Param("currency") String currency);
 
     @Modifying
     @Query(value = """
@@ -38,9 +40,9 @@ public interface AdjustmentAttemptJpaRepository
             WHERE entry_id = :entryId
             """, nativeQuery = true)
     int updateOutcome(@Param("entryId") Long entryId,
-            @Param("status") String status,
-            @Param("failureCode") String failureCode,
-            @Param("balanceAfter") Long balanceAfter);
+                      @Param("status") String status,
+                      @Param("failureCode") String failureCode,
+                      @Param("balanceAfter") Long balanceAfter);
 
     List<AdjustmentAttemptJpaEntity> findByImportIdOrderByEntryIdAsc(Long importId, Pageable pageable);
 

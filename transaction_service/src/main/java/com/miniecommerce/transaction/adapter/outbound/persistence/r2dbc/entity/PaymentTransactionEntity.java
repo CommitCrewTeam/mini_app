@@ -5,12 +5,13 @@ import org.springframework.data.relational.core.mapping.Table;
 
 @Table("payment_transaction")
 public record PaymentTransactionEntity(
-    @Id String id,
-    Long sourceAccount,
-    Long settlementAccount,
-    long amount,
-    String currency,
-    String status,
-    String holdId,
-    String ledgerTxnId,
-    String[] sagaStepFail) {}
+        @Id String id,
+        Long sourceAccount,
+        Long settlementAccount,
+        long amount,
+        String currency,
+        String status,
+        String holdId,
+        String ledgerTxnId,
+        String[] sagaStepFail) {
+}

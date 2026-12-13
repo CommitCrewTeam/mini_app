@@ -19,29 +19,41 @@ import com.miniecommerce.common.domain.SagaStepFail;
 @Retention(RetentionPolicy.RUNTIME)
 @Repeatable(SagaFailInjection.Container.class)
 public @interface SagaFailInjection {
-  SagaStepFail step();
+    SagaStepFail step();
 
-  /** Exact reply topic, with Spring property placeholders supported. */
-  String topic();
+    /**
+     * Exact reply topic, with Spring property placeholders supported.
+     */
+    String topic();
 
-  /** Event type the rule targets; only checked when the record carries an event_type header. */
-  String eventType();
+    /**
+     * Event type the rule targets; only checked when the record carries an event_type header.
+     */
+    String eventType();
 
-  /** Existing fields in the reply data to set to failureStatus. */
-  String[] failureFields() default {"paymentWorkerSagaState"};
+    /**
+     * Existing fields in the reply data to set to failureStatus.
+     */
+    String[] failureFields() default {"paymentWorkerSagaState"};
 
-  String failureStatus() default "FAILED";
+    String failureStatus() default "FAILED";
 
-  /** MESSAGE_ERROR sends an async error reply; TIMEOUT withholds the reply. */
-  SagaFailMode mode() default SagaFailMode.MESSAGE_ERROR;
+    /**
+     * MESSAGE_ERROR sends an async error reply; TIMEOUT withholds the reply.
+     */
+    SagaFailMode mode() default SagaFailMode.MESSAGE_ERROR;
 
-  /** Optional context included in logs/errors. */
-  String detail() default "";
+    /**
+     * Optional context included in logs/errors.
+     */
+    String detail() default "";
 
-  /** Container required by Java for repeatable annotations. */
-  @Target({ElementType.TYPE, ElementType.METHOD})
-  @Retention(RetentionPolicy.RUNTIME)
-  @interface Container {
-    SagaFailInjection[] value();
-  }
+    /**
+     * Container required by Java for repeatable annotations.
+     */
+    @Target({ElementType.TYPE, ElementType.METHOD})
+    @Retention(RetentionPolicy.RUNTIME)
+    @interface Container {
+        SagaFailInjection[] value();
+    }
 }

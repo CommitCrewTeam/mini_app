@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 import java.time.Duration;
+
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
@@ -41,13 +42,13 @@ public class PreviewOrderApplicationService implements PreviewOrderUseCase {
 
     @Override
     @FlowStep(
-      flow = "preview_order",
-      id = "order.preview",
-      next = {
-          @FlowNext(step = "inventory.preview_items", via = FlowTransport.HTTP, when = "Concurrent lookup"),
-          @FlowNext(step = "shipping.active_methods", via = FlowTransport.HTTP, when = "Concurrent lookup"),
-          @FlowNext(step = "payment_order.active_methods", via = FlowTransport.HTTP, when = "Concurrent lookup")
-      })
+            flow = "preview_order",
+            id = "order.preview",
+            next = {
+                    @FlowNext(step = "inventory.preview_items", via = FlowTransport.HTTP, when = "Concurrent lookup"),
+                    @FlowNext(step = "shipping.active_methods", via = FlowTransport.HTTP, when = "Concurrent lookup"),
+                    @FlowNext(step = "payment_order.active_methods", via = FlowTransport.HTTP, when = "Concurrent lookup")
+            })
     public Mono<OrderPreview> preview(PreviewOrderCommand command) {
         var ids = command.items().stream().map(PreviewOrderCommand.Item::productId).toList();
         return Mono.zip(loadInventory(ids),
@@ -61,41 +62,41 @@ public class PreviewOrderApplicationService implements PreviewOrderUseCase {
     private Mono<List<InventoryItem>> loadInventory(List<String> ids) {
         if (ids.isEmpty()) return Mono.just(List.of());
         return Mono.fromCallable(() -> inventoryClient.getPhones(String.join(",", ids)))
-            .subscribeOn(Schedulers.boundedElastic())
-            .timeout(Duration.ofSeconds(5))
-            .map(response -> {
-                Map<String, PhoneDto> phones = new HashMap<>();
-                if (response.getData() != null) {
-                    response.getData().forEach(phone -> phones.put(phone.id().toString(), phone));
-                }
-                return ids.stream().map(id -> {
-                    var phone = phones.get(id);
-                    return new InventoryItem(id, phone == null ? null : phone.name(),
-                        phone == null ? null : phone.detail(), phone != null && phone.active(),
-                        phone == null ? 0 : phone.stock());
-                }).toList();
-            });
+                .subscribeOn(Schedulers.boundedElastic())
+                .timeout(Duration.ofSeconds(5))
+                .map(response -> {
+                    Map<String, PhoneDto> phones = new HashMap<>();
+                    if (response.getData() != null) {
+                        response.getData().forEach(phone -> phones.put(phone.id().toString(), phone));
+                    }
+                    return ids.stream().map(id -> {
+                        var phone = phones.get(id);
+                        return new InventoryItem(id, phone == null ? null : phone.name(),
+                                phone == null ? null : phone.detail(), phone != null && phone.active(),
+                                phone == null ? 0 : phone.stock());
+                    }).toList();
+                });
     }
 
     private Mono<List<ShippingOption>> loadShippingOptions() {
         return Mono.fromCallable(shippingClient::findActive)
-            .subscribeOn(Schedulers.boundedElastic())
-            .timeout(Duration.ofSeconds(5))
-            .map(response -> response.getData() == null ? List.of() : response.getData().stream()
-                .filter(ShippingMethodDto::active)
-                .map(dto -> new ShippingOption(dto.code(), dto.name(),
-                    dto.baseFee() == null ? 0L : dto.baseFee().longValue()))
-                .toList());
+                .subscribeOn(Schedulers.boundedElastic())
+                .timeout(Duration.ofSeconds(5))
+                .map(response -> response.getData() == null ? List.of() : response.getData().stream()
+                        .filter(ShippingMethodDto::active)
+                        .map(dto -> new ShippingOption(dto.code(), dto.name(),
+                                dto.baseFee() == null ? 0L : dto.baseFee().longValue()))
+                        .toList());
     }
 
     private Mono<List<PaymentOption>> loadPaymentOptions() {
         return Mono.fromCallable(paymentClient::findActive)
-            .subscribeOn(Schedulers.boundedElastic())
-            .timeout(Duration.ofSeconds(5))
-            .map(response -> response.getData() == null ? List.of() : response.getData().stream()
-                .filter(PaymentMethodDto::active)
-                .map(dto -> new PaymentOption(dto.code(), dto.name()))
-                .toList());
+                .subscribeOn(Schedulers.boundedElastic())
+                .timeout(Duration.ofSeconds(5))
+                .map(response -> response.getData() == null ? List.of() : response.getData().stream()
+                        .filter(PaymentMethodDto::active)
+                        .map(dto -> new PaymentOption(dto.code(), dto.name()))
+                        .toList());
     }
 
     private List<PreviewItem> buildItems(List<PreviewOrderCommand.Item> requestedItems, List<InventoryItem> inventoryItems) {

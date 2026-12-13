@@ -19,27 +19,27 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class RefreshTokenPersistenceAdapter implements RefreshTokenRepositoryPort {
 
-  private final RefreshTokenJpaRepository repository;
-  private final RefreshTokenEntityMapper mapper;
+    private final RefreshTokenJpaRepository repository;
+    private final RefreshTokenEntityMapper mapper;
 
-  @Override
-  public RefreshToken save(RefreshToken refreshToken) {
-    try {
-      RefreshTokenEntity saved = repository.save(mapper.toEntity(refreshToken));
-      return mapper.toDomain(saved);
-    } catch (DataIntegrityViolationException ex) {
-      throw new AppException(ErrorCode.CONFLICT, "Refresh token already exists");
+    @Override
+    public RefreshToken save(RefreshToken refreshToken) {
+        try {
+            RefreshTokenEntity saved = repository.save(mapper.toEntity(refreshToken));
+            return mapper.toDomain(saved);
+        } catch (DataIntegrityViolationException ex) {
+            throw new AppException(ErrorCode.CONFLICT, "Refresh token already exists");
+        }
     }
-  }
 
-  @Override
-  public Optional<RefreshToken> findByTokenHash(String tokenHash) {
-    return repository.findByTokenHash(tokenHash).map(mapper::toDomain);
-  }
+    @Override
+    public Optional<RefreshToken> findByTokenHash(String tokenHash) {
+        return repository.findByTokenHash(tokenHash).map(mapper::toDomain);
+    }
 
-  @Override
-  @Transactional
-  public int removeByTokenHash(String tokenHash) {
-    return repository.deleteByTokenHash(tokenHash);
-  }
+    @Override
+    @Transactional
+    public int removeByTokenHash(String tokenHash) {
+        return repository.deleteByTokenHash(tokenHash);
+    }
 }

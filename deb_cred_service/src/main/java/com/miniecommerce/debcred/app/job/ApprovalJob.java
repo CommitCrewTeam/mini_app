@@ -5,5 +5,6 @@ import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateApprovalR
 
 public interface ApprovalJob {
     String supportedMode();
+
     BalanceUpdateApprovalResult approve(ApproveBalanceUpdateCommand command);
 }

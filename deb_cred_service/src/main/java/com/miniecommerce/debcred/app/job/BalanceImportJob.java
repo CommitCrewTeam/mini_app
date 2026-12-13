@@ -17,8 +17,10 @@ import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateImportRepository
 import com.miniecommerce.debcred.domain.BalanceUpdateEntry;
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateSourceRow;
 import com.miniecommerce.debcred.domain.enums.BalanceUpdateImportStatus;
+
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobParametersBuilder;
@@ -40,25 +42,31 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.stereotype.Component;
 
-/** CSV import pipeline: read and save entries, then run the shared validation step. */
+/**
+ * CSV import pipeline: read and save entries, then run the shared validation step.
+ */
 @Component
 public class BalanceImportJob {
 
     private final BatchJobSubmitter batchJobSubmitter;
-    /** Created by {@link #buildImportThenValidationPipeline}. */
+    /**
+     * Created by {@link #buildImportThenValidationPipeline}.
+     */
     private final Job importPipeline;
     private final BalanceUpdateImportRepositoryPort balanceUpdateImportRepository;
     private final BalanceUpdateEntryRepositoryPort balanceUpdateEntryRepository;
     private final TransactionRunner transactionRunner;
     private final BatchFileLifecycle fileLifecycle;
     private final DelimitedLineTokenizer csvTokenizer = new DelimitedLineTokenizer();
-    /** Spring Batch must not own a database transaction; boundaries live in TransactionRunner. */
+    /**
+     * Spring Batch must not own a database transaction; boundaries live in TransactionRunner.
+     */
     private final ResourcelessTransactionManager stepTransactions = new ResourcelessTransactionManager();
 
     public BalanceImportJob(@Qualifier("balanceImportSubmitter") BatchJobSubmitter batchJobSubmitter,
-            @Lazy @Qualifier(IMPORT_JOB) Job importPipeline,
-            BalanceUpdateImportRepositoryPort balanceUpdateImportRepository,
-            BalanceUpdateEntryRepositoryPort balanceUpdateEntryRepository, TransactionRunner transactionRunner, FileUtil files) {
+                            @Lazy @Qualifier(IMPORT_JOB) Job importPipeline,
+                            BalanceUpdateImportRepositoryPort balanceUpdateImportRepository,
+                            BalanceUpdateEntryRepositoryPort balanceUpdateEntryRepository, TransactionRunner transactionRunner, FileUtil files) {
         this.batchJobSubmitter = batchJobSubmitter;
         this.importPipeline = importPipeline;
         this.balanceUpdateImportRepository = balanceUpdateImportRepository;
@@ -68,12 +76,14 @@ public class BalanceImportJob {
         csvTokenizer.setNames("account_id", "direction", "amount", "currency");
     }
 
-    /** Submission transfers ownership of the staged file to the background job. */
+    /**
+     * Submission transfers ownership of the staged file to the background job.
+     */
     public JobExecution submitImport(Long importId, Path inputFile) {
         return batchJobSubmitter.submitJob(importPipeline, new JobParametersBuilder()
-                .addLong("importId", importId)
-                .addString("inputFile", inputFile.toAbsolutePath().toString())
-                .toJobParameters(),
+                        .addLong("importId", importId)
+                        .addString("inputFile", inputFile.toAbsolutePath().toString())
+                        .toJobParameters(),
                 fileLifecycle.createSubmissionFailureHandler(inputFile,
                         () -> transactionRunner.required("debcred:import:mark-upload-failed",
                                 () -> balanceUpdateImportRepository.findById(importId).ifPresent(header -> {
@@ -87,26 +97,26 @@ public class BalanceImportJob {
     void finishImportPipeline(JobExecution execution) {
         fileLifecycle.saveJobResultAndDeleteInputFile(execution,
                 () -> transactionRunner.required("debcred:import:finish", () -> {
-            var params = execution.getJobParameters();
-            var importId = params.getLong("importId");
-            var completed = JobLifeCycle.isJobCompleted(execution);
-            var uploadStepCompleted = StepLifeCycle.isStepCompleted(execution, IMPORT_STEP);
-            var error = JobLifeCycle.getJobFailureMessage(execution);
-            balanceUpdateImportRepository.findById(importId).ifPresent(header -> {
-                boolean validationPhase = uploadStepCompleted
-                        || header.getStatus() == BalanceUpdateImportStatus.VALIDATE_IN_PROGRESS;
-                var summary = balanceUpdateEntryRepository.summarizeStatuses(importId);
-                header.applyUploadResult(summary.totalEntries(), summary.validEntries(),
-                        summary.warningEntries(), summary.invalidEntries(), null);
-                if (!completed) {
-                    if (validationPhase) header.markValidationFailed(error);
-                    else header.markUploadFailed(error);
-                } else if (summary.pendingEntries() > 0) {
-                    header.markValidationFailed("Some rows remain pending; validation is incomplete");
-                }
-                balanceUpdateImportRepository.save(header);
-            });
-        }));
+                    var params = execution.getJobParameters();
+                    var importId = params.getLong("importId");
+                    var completed = JobLifeCycle.isJobCompleted(execution);
+                    var uploadStepCompleted = StepLifeCycle.isStepCompleted(execution, IMPORT_STEP);
+                    var error = JobLifeCycle.getJobFailureMessage(execution);
+                    balanceUpdateImportRepository.findById(importId).ifPresent(header -> {
+                        boolean validationPhase = uploadStepCompleted
+                                || header.getStatus() == BalanceUpdateImportStatus.VALIDATE_IN_PROGRESS;
+                        var summary = balanceUpdateEntryRepository.summarizeStatuses(importId);
+                        header.applyUploadResult(summary.totalEntries(), summary.validEntries(),
+                                summary.warningEntries(), summary.invalidEntries(), null);
+                        if (!completed) {
+                            if (validationPhase) header.markValidationFailed(error);
+                            else header.markUploadFailed(error);
+                        } else if (summary.pendingEntries() > 0) {
+                            header.markValidationFailed("Some rows remain pending; validation is incomplete");
+                        }
+                        balanceUpdateImportRepository.save(header);
+                    });
+                }));
     }
 
     /**
@@ -115,8 +125,8 @@ public class BalanceImportJob {
      */
     @Bean(IMPORT_JOB)
     public Job buildImportThenValidationPipeline(JobRepository batchJobRepository,
-            @Qualifier(IMPORT_STEP) Step importEntriesStep,
-            @Qualifier(VALIDATION_STEP) Step validateEntriesStep) {
+                                                 @Qualifier(IMPORT_STEP) Step importEntriesStep,
+                                                 @Qualifier(VALIDATION_STEP) Step validateEntriesStep) {
         return new JobBuilder(IMPORT_JOB, batchJobRepository).preventRestart()
                 .listener(JobLifeCycle.afterJobFactory(this::finishImportPipeline))
                 .start(importEntriesStep).next(validateEntriesStep).build();
@@ -175,14 +185,16 @@ public class BalanceImportJob {
                 () -> balanceUpdateEntryRepository.saveImportedEntries(importId, chunk.getItems()));
     }
 
-    /** Reads via {@link #readImportCsvRows}, maps via {@link #convertCsvRowToImportEntry},
-     * then persists via {@link #saveImportedEntryChunk}. */
+    /**
+     * Reads via {@link #readImportCsvRows}, maps via {@link #convertCsvRowToImportEntry},
+     * then persists via {@link #saveImportedEntryChunk}.
+     */
     @Bean(IMPORT_STEP)
     public Step buildImportEntriesStep(JobRepository batchJobRepository,
-            @Qualifier("readImportCsvRows") FlatFileItemReader<BalanceUpdateSourceRow> importCsvReader,
-            @Qualifier("convertCsvRowToImportEntry") ItemProcessor<BalanceUpdateSourceRow, BalanceUpdateEntry> csvRowProcessor,
-            @Qualifier("saveImportedEntryChunk") ItemWriter<BalanceUpdateEntry> importedEntryWriter,
-            @Value("${app.import.batch-size:10}") int size) {
+                                       @Qualifier("readImportCsvRows") FlatFileItemReader<BalanceUpdateSourceRow> importCsvReader,
+                                       @Qualifier("convertCsvRowToImportEntry") ItemProcessor<BalanceUpdateSourceRow, BalanceUpdateEntry> csvRowProcessor,
+                                       @Qualifier("saveImportedEntryChunk") ItemWriter<BalanceUpdateEntry> importedEntryWriter,
+                                       @Value("${app.import.batch-size:10}") int size) {
         return new StepBuilder(IMPORT_STEP, batchJobRepository)
                 .<BalanceUpdateSourceRow, BalanceUpdateEntry>chunk(size, stepTransactions)
                 .reader(importCsvReader).processor(csvRowProcessor).writer(importedEntryWriter)

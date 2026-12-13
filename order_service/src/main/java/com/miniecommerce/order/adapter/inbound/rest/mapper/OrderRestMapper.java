@@ -16,7 +16,9 @@ import java.util.List;
 @Component
 public class OrderRestMapper {
 
-    /** {@code idempotencyKey} is the optional Idempotency-Key header of the POST. */
+    /**
+     * {@code idempotencyKey} is the optional Idempotency-Key header of the POST.
+     */
     public CreateOrderCommand toCommand(OrderRequest request, String idempotencyKey) {
         List<CreateOrderCommand.Item> items = request.items().stream()
                 .map(item -> new CreateOrderCommand.Item(item.productId(), item.quantity(), item.unitPrice()))

@@ -2,6 +2,7 @@ package com.miniecommerce.auth.adapter.outbound.persistence.jpa.entity.ledger;
 
 import com.miniecommerce.common.anotation.KeyTakeWay;
 import com.miniecommerce.common.anotation.KeyTakeWayType;
+
 import java.time.Instant;
 
 import jakarta.persistence.Column;
@@ -26,26 +27,26 @@ import lombok.Setter;
 @Builder
 public class AccountInboxEntity {
 
-  @Id
-  @Column(name = "message_id", nullable = false, length = 64)
-  private String messageId;
+    @Id
+    @Column(name = "message_id", nullable = false, length = 64)
+    private String messageId;
 
-  @Column(name = "operation_key", nullable = false, unique = true, length = 100)
-  private String operationKey;
+    @Column(name = "operation_key", nullable = false, unique = true, length = 100)
+    private String operationKey;
 
-  @Column(name = "fingerprint", nullable = false, columnDefinition = "text")
-  private String fingerprint;
+    @Column(name = "fingerprint", nullable = false, columnDefinition = "text")
+    private String fingerprint;
 
-  @Column(name = "response", columnDefinition = "text")
-  private String response;
+    @Column(name = "response", columnDefinition = "text")
+    private String response;
 
-  @Column(name = "processed_at", nullable = false)
-  private Instant processedAt;
+    @Column(name = "processed_at", nullable = false)
+    private Instant processedAt;
 
-  @PrePersist
-  void touch() {
-    if (processedAt == null) {
-      processedAt = Instant.now();
+    @PrePersist
+    void touch() {
+        if (processedAt == null) {
+            processedAt = Instant.now();
+        }
     }
-  }
 }

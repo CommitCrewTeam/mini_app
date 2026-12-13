@@ -7,8 +7,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class StockReservationPersistenceMapper {
 
-  public StockReservation toDomain(StockReservationEntity entity) {
-    return new StockReservation(
-        entity.orderId(), entity.messageId(), entity.fingerprint(), entity.status());
-  }
+    public StockReservation toDomain(StockReservationEntity entity) {
+        return new StockReservation(
+                entity.orderId(), entity.messageId(), entity.fingerprint(), entity.status());
+    }
 }

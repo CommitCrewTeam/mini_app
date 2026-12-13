@@ -22,7 +22,7 @@ public class OrderBatchImportController {
     private final UploadTempFileStagerReactor stager;
 
     public OrderBatchImportController(OrderBatchImportUseCase orderBatchImportUseCase,
-            UploadTempFileStagerReactor stager) {
+                                      UploadTempFileStagerReactor stager) {
         this.orderBatchImportUseCase = orderBatchImportUseCase;
         this.stager = stager;
     }

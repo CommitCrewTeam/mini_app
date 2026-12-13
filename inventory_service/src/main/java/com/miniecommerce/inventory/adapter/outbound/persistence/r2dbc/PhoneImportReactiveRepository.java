@@ -3,6 +3,7 @@ package com.miniecommerce.inventory.adapter.outbound.persistence.r2dbc;
 import com.miniecommerce.inventory.domain.PhoneImportPojo.PhoneImportStat;
 
 import com.miniecommerce.inventory.adapter.outbound.persistence.r2dbc.entity.PhoneImportEntity;
+
 import java.util.Collection;
 
 import org.springframework.data.r2dbc.repository.Modifying;
@@ -34,8 +35,8 @@ public interface PhoneImportReactiveRepository
             WHERE id = :id AND status IN (:statuses)
             """)
     Mono<Integer> writeStatusIfStatusIn(@Param("id") Long id,
-            @Param("statuses") Collection<String> statuses,
-            @Param("nextStatus") String nextStatus);
+                                        @Param("statuses") Collection<String> statuses,
+                                        @Param("nextStatus") String nextStatus);
 
 
 }

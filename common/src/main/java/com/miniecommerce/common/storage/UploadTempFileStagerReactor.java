@@ -1,8 +1,10 @@
 package com.miniecommerce.common.storage;
 
 import com.miniecommerce.common.hexagonal.adapter.Pojo.StagedFile;
+
 import java.nio.file.Path;
 import java.util.function.Function;
+
 import org.springframework.http.codec.multipart.FilePart;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -39,7 +41,7 @@ public class UploadTempFileStagerReactor {
     private Mono<StagedFile> toStaged(FilePart file, Path tmp) {
         return file.transferTo(tmp)
                 .then(Mono.fromCallable(() -> fileUtil.size(tmp))
-                          .subscribeOn(Schedulers.boundedElastic()))
+                        .subscribeOn(Schedulers.boundedElastic()))
                 .map(size -> new StagedFile(file.filename(), size, tmp));
     }
 

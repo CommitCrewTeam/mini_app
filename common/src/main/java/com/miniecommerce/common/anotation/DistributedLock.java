@@ -10,7 +10,10 @@ import java.util.concurrent.TimeUnit;
 @Retention(RetentionPolicy.RUNTIME)
 public @interface DistributedLock {
     String key() default "";
+
     long waitTime() default 5;
+
     long leaseTime() default 10;
+
     TimeUnit timeUnit() default TimeUnit.SECONDS;
 }

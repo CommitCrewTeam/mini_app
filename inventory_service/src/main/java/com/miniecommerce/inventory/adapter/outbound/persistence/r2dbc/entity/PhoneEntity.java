@@ -51,8 +51,20 @@ public class PhoneEntity {
     public void setStock(int stock) {
         this.stock = stock;
     }
-    public String getKey() { return key; }
-    public void setKey(String key) { this.key = key; }
-    public Long getVersion() { return version; }
-    public void setVersion(Long version) { this.version = version; }
+
+    public String getKey() {
+        return key;
+    }
+
+    public void setKey(String key) {
+        this.key = key;
+    }
+
+    public Long getVersion() {
+        return version;
+    }
+
+    public void setVersion(Long version) {
+        this.version = version;
+    }
 }

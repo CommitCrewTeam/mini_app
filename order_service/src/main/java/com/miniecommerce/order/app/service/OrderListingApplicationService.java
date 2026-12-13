@@ -10,7 +10,9 @@ import com.miniecommerce.order.domain.OrderPojo.OrderPage;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
-/** Serves the paginated, filtered order list used by the order screen. */
+/**
+ * Serves the paginated, filtered order list used by the order screen.
+ */
 @Service
 public class OrderListingApplicationService implements ListOrdersUseCase {
 

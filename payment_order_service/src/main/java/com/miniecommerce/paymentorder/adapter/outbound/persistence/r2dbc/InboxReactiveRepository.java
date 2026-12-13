@@ -8,11 +8,11 @@ import org.springframework.data.repository.query.Param;
 import reactor.core.publisher.Mono;
 
 public interface InboxReactiveRepository extends Repository<InboxEntity, Long> {
-  @Modifying
-  @Query("""
-      INSERT INTO inbox (consumer, event_id) VALUES (:consumer, :eventId)
-      ON CONFLICT (consumer, event_id) DO NOTHING
-      """)
-  Mono<Boolean> insertIfAbsent(@Param("consumer") String consumer, @Param("eventId") Long eventId);
+    @Modifying
+    @Query("""
+            INSERT INTO inbox (consumer, event_id) VALUES (:consumer, :eventId)
+            ON CONFLICT (consumer, event_id) DO NOTHING
+            """)
+    Mono<Boolean> insertIfAbsent(@Param("consumer") String consumer, @Param("eventId") Long eventId);
 
 }

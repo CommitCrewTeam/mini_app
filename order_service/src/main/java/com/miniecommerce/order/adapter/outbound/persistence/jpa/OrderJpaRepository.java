@@ -9,7 +9,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 public interface OrderJpaRepository extends JpaRepository<OrderJpaEntity, Long> {
 
-    /** CAS advance used after inventory RESERVED a batch order. */
+    /**
+     * CAS advance used after inventory RESERVED a batch order.
+     */
     @Modifying
     @Transactional
     @Query("""
