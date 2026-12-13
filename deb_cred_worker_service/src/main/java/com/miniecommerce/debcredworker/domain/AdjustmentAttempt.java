@@ -3,9 +3,12 @@ package com.miniecommerce.debcredworker.domain;
 import com.miniecommerce.debcredworker.domain.DebCredWorkerPojo.AdjustmentAttemptView;
 import com.miniecommerce.debcredworker.domain.enums.AdjustmentStatus;
 import com.miniecommerce.debcredworker.domain.enums.Direction;
+
 import java.time.OffsetDateTime;
 
-/** Local record of what happened to one coordinated entry. */
+/**
+ * Local record of what happened to one coordinated entry.
+ */
 public class AdjustmentAttempt {
 
     private Long entryId;
@@ -26,8 +29,8 @@ public class AdjustmentAttempt {
     }
 
     public AdjustmentAttempt(Long entryId, Long version, String messageId, Long importId, Long accountId,
-            Direction direction, Long amount, String currency, AdjustmentStatus status, String failureCode,
-            Long balanceAfter, OffsetDateTime createdAt, OffsetDateTime updatedAt) {
+                             Direction direction, Long amount, String currency, AdjustmentStatus status, String failureCode,
+                             Long balanceAfter, OffsetDateTime createdAt, OffsetDateTime updatedAt) {
         this.entryId = entryId;
         this.version = version;
         this.messageId = messageId;
@@ -43,7 +46,9 @@ public class AdjustmentAttempt {
         this.updatedAt = updatedAt;
     }
 
-    /** Only APPLIED and REJECTED are final; FAILED rows are overwritten by a retry. */
+    /**
+     * Only APPLIED and REJECTED are final; FAILED rows are overwritten by a retry.
+     */
     public boolean isTerminal() {
         return status != null && status.isTerminal();
     }

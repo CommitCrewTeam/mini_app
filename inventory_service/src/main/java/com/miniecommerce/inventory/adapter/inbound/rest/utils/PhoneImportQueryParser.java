@@ -3,11 +3,15 @@ package com.miniecommerce.inventory.adapter.inbound.rest.utils;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.miniecommerce.common.query.AbstractQueryParser;
 import com.miniecommerce.common.query.Filter;
+
 import java.util.Locale;
 import java.util.Set;
+
 import org.springframework.stereotype.Component;
 
-/** Parses and validates phone-import filters coming from the REST adapter. */
+/**
+ * Parses and validates phone-import filters coming from the REST adapter.
+ */
 @Component
 public class PhoneImportQueryParser extends AbstractQueryParser {
 

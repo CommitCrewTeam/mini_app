@@ -17,7 +17,9 @@ import com.miniecommerce.inventory.domain.PhoneImport;
 import com.miniecommerce.inventory.domain.PhoneImportPojo.PhoneDraftApprovalSummary;
 import com.miniecommerce.inventory.domain.PhoneImportPojo.PhoneImportApprovalContext;
 import com.miniecommerce.inventory.domain.enums.ImportMode;
+
 import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -68,7 +70,7 @@ class ApproveImportJobTest {
             "2, 2, 0, 0, false, APPROVABLE"
     })
     void gateUsesOneOutcomeName(long total, long valid, long warnings, long invalid,
-            boolean warningSkip, String expected) {
+                                boolean warningSkip, String expected) {
         var drafts = mock(BlockingPhoneDraftRepositoryPort.class);
         when(drafts.summarizeForApproval(10L)).thenReturn(new PhoneDraftApprovalSummary(total, valid, warnings, invalid));
         JobExecutionDecider gate = ReflectionTestUtils.invokeMethod(

@@ -1,7 +1,9 @@
 package com.miniecommerce.debcredworker.adapter.outbound.persistence.jpa;
 
 import com.miniecommerce.debcredworker.adapter.outbound.persistence.jpa.entity.BalanceUpdateEntryJpaEntity;
+
 import java.util.List;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -27,6 +29,6 @@ public interface BalanceUpdateEntryJpaRepository
             WHERE id = :entryId AND status = 'QUEUED'
             """, nativeQuery = true)
     int markOutcome(@Param("entryId") Long entryId,
-            @Param("status") String status,
-            @Param("errorMessage") String errorMessage);
+                    @Param("status") String status,
+                    @Param("errorMessage") String errorMessage);
 }

@@ -6,6 +6,7 @@ import com.miniecommerce.common.anotation.KeyTakeWay;
 import com.miniecommerce.common.anotation.KeyTakeWayType;
 import com.miniecommerce.common.domain.SagaStepFail;
 import com.miniecommerce.paymentorder.domain.PaymentOrderPojo.PaymentStatus;
+
 import java.util.List;
 
 /**
@@ -16,23 +17,26 @@ import java.util.List;
  * and never another service's state. The order saga branches on this field only.
  */
 public record PaymentOrderResolved(
-    Long orderId,
-    @KeyTakeWay(type = KeyTakeWayType.DOMAIN,
-        message = "payment_order's own terminal state (SUCCEEDED or FAILED); the only field the order saga branches on.")
-    PaymentStatus paymentOrderSagaState,
-    @KeyTakeWay(type = KeyTakeWayType.DOMAIN,
-        message = "Hold id from the transaction service; null when the payment never reached a hold.")
-    String ledgerHoldId,
-    @KeyTakeWay(type = KeyTakeWayType.DOMAIN,
-        message = "Ledger posting id; null when the payment was reversed or failed.")
-    String ledgerTxnId,
-    @JsonProperty("saga_step_fail") @JsonAlias("sagaStepFail") List<SagaStepFail> sagaStepFail) {
-  public PaymentOrderResolved { sagaStepFail = SagaStepFail.normalize(sagaStepFail); }
-  public PaymentOrderResolved(
-    Long orderId,
-    PaymentStatus paymentOrderSagaState,
-    String ledgerHoldId,
-    String ledgerTxnId) {
-    this(orderId, paymentOrderSagaState, ledgerHoldId, ledgerTxnId, List.of());
-  }
+        Long orderId,
+        @KeyTakeWay(type = KeyTakeWayType.DOMAIN,
+                message = "payment_order's own terminal state (SUCCEEDED or FAILED); the only field the order saga branches on.")
+        PaymentStatus paymentOrderSagaState,
+        @KeyTakeWay(type = KeyTakeWayType.DOMAIN,
+                message = "Hold id from the transaction service; null when the payment never reached a hold.")
+        String ledgerHoldId,
+        @KeyTakeWay(type = KeyTakeWayType.DOMAIN,
+                message = "Ledger posting id; null when the payment was reversed or failed.")
+        String ledgerTxnId,
+        @JsonProperty("saga_step_fail") @JsonAlias("sagaStepFail") List<SagaStepFail> sagaStepFail) {
+    public PaymentOrderResolved {
+        sagaStepFail = SagaStepFail.normalize(sagaStepFail);
+    }
+
+    public PaymentOrderResolved(
+            Long orderId,
+            PaymentStatus paymentOrderSagaState,
+            String ledgerHoldId,
+            String ledgerTxnId) {
+        this(orderId, paymentOrderSagaState, ledgerHoldId, ledgerTxnId, List.of());
+    }
 }

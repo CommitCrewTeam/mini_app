@@ -11,31 +11,31 @@ import reactor.core.publisher.Mono;
 @RestController
 @RequestMapping("/internal/v1/transactions")
 public class PaymentTransactionController {
-  private final PaymentTransactionUseCase service;
+    private final PaymentTransactionUseCase service;
 
-  public PaymentTransactionController(PaymentTransactionUseCase service) {
-    this.service = service;
-  }
+    public PaymentTransactionController(PaymentTransactionUseCase service) {
+        this.service = service;
+    }
 
-  @PostMapping
-  public Mono<PaymentView> createTransaction(@Valid @RequestBody PaymentCommand command) {
-    return service.createTransaction(command);
-  }
+    @PostMapping
+    public Mono<PaymentView> createTransaction(@Valid @RequestBody PaymentCommand command) {
+        return service.createTransaction(command);
+    }
 
-  @PostMapping("/{id}/post")
-  public Mono<PaymentView> requestPosting(@PathVariable String id) {
-    return service.requestPosting(id);
-  }
+    @PostMapping("/{id}/post")
+    public Mono<PaymentView> requestPosting(@PathVariable String id) {
+        return service.requestPosting(id);
+    }
 
-  @PostMapping("/{id}/release")
-  public Mono<PaymentView> requestRelease(@PathVariable String id) {
-    return service.requestRelease(id);
-  }
+    @PostMapping("/{id}/release")
+    public Mono<PaymentView> requestRelease(@PathVariable String id) {
+        return service.requestRelease(id);
+    }
 
-  @GetMapping("/{id}")
-  public Mono<PaymentView> findByOrderId(@PathVariable String id) {
-    return service
-        .findByOrderId(id)
-        .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND)));
-  }
+    @GetMapping("/{id}")
+    public Mono<PaymentView> findByOrderId(@PathVariable String id) {
+        return service
+                .findByOrderId(id)
+                .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND)));
+    }
 }

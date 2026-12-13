@@ -19,23 +19,23 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/internal/v1/accounts/adjustments")
 public class AccountAdjustmentController {
-  private final AccountBalanceService service;
+    private final AccountBalanceService service;
 
-  public AccountAdjustmentController(AccountBalanceService service) {
-    this.service = service;
-  }
+    public AccountAdjustmentController(AccountBalanceService service) {
+        this.service = service;
+    }
 
-  @PostMapping
-  public AccountAdjustmentReply adjust(
-      @RequestHeader("Idempotency-Key") String key, @RequestBody AccountAdjustmentCommand command) {
-    if (command.operationKey() == null || !key.equals(command.operationKey())) {
-      throw new ResponseStatusException(
-          HttpStatus.BAD_REQUEST, "Idempotency-Key must match operationKey");
+    @PostMapping
+    public AccountAdjustmentReply adjust(
+            @RequestHeader("Idempotency-Key") String key, @RequestBody AccountAdjustmentCommand command) {
+        if (command.operationKey() == null || !key.equals(command.operationKey())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Idempotency-Key must match operationKey");
+        }
+        try {
+            return service.executeAdjustment(command);
+        } catch (IllegalArgumentException error) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error.getMessage(), error);
+        }
     }
-    try {
-      return service.executeAdjustment(command);
-    } catch (IllegalArgumentException error) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error.getMessage(), error);
-    }
-  }
 }

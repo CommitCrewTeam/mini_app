@@ -19,50 +19,50 @@ import reactor.core.publisher.Mono;
 
 @Component
 public class CreatePaymentCommandListener {
-  private final ObjectMapper mapper;
-  private final Validator validator;
-  private final PaymentOrderUseCase payments;
-  private final PaymentOrderInboxPort inbox;
-  private final TransactionalOperator transactions;
-  private final PaymentOrderOutboxRepositoryPort outbox;
-  private final String workerCommandTopic;
+    private final ObjectMapper mapper;
+    private final Validator validator;
+    private final PaymentOrderUseCase payments;
+    private final PaymentOrderInboxPort inbox;
+    private final TransactionalOperator transactions;
+    private final PaymentOrderOutboxRepositoryPort outbox;
+    private final String workerCommandTopic;
 
-  public CreatePaymentCommandListener(
-      ObjectMapper mapper, Validator validator, PaymentOrderUseCase payments,
-      PaymentOrderInboxPort inbox, TransactionalOperator transactions,
-      PaymentOrderOutboxRepositoryPort outbox,
-      @Value("${app.kafka.topics.worker-command:payment_order.execute_order.command.payment_worker}")
-          String workerCommandTopic) {
-    this.mapper = mapper;
-    this.validator = validator;
-    this.payments = payments;
-    this.inbox = inbox;
-    this.transactions = transactions;
-    this.outbox = outbox;
-    this.workerCommandTopic = workerCommandTopic;
-  }
-
-  @KafkaListener(
-      topics = "${app.kafka.topics.create-payment-command:order.create_payment.command.payment_order}",
-      groupId = "${spring.kafka.consumer.group-id}")
-  @FlowStep(
-      flow = "place_order",
-      id = "order.create_payment.command.payment_order",
-      next = @FlowNext(step = "payment_order.create", via = FlowTransport.LOCAL))
-  public void handle(String payload) throws Exception {
-    PaymentCommand command = mapper.readValue(payload, PaymentCommand.class);
-    var violations = validator.validate(command);
-    if (!violations.isEmpty()) {
-      throw new ConstraintViolationException(violations);
+    public CreatePaymentCommandListener(
+            ObjectMapper mapper, Validator validator, PaymentOrderUseCase payments,
+            PaymentOrderInboxPort inbox, TransactionalOperator transactions,
+            PaymentOrderOutboxRepositoryPort outbox,
+            @Value("${app.kafka.topics.worker-command:payment_order.execute_order.command.payment_worker}")
+            String workerCommandTopic) {
+        this.mapper = mapper;
+        this.validator = validator;
+        this.payments = payments;
+        this.inbox = inbox;
+        this.transactions = transactions;
+        this.outbox = outbox;
+        this.workerCommandTopic = workerCommandTopic;
     }
-    // Dedupe by business key (orderId). Message envelope id is for tracing only.
-    inbox.insertIfAbsent("payment-order.create-payment", command.orderId())
-        .flatMap(inserted -> inserted
-            ? payments.createPaymentOrder(command)
-                .then(outbox.append(PaymentOrderOutboxMessage.of(mapper, command.orderId(),
-                    workerCommandTopic, "ExecutePaymentCommand", command)))
-            : Mono.<Void>empty())
-        .as(transactions::transactional)
-        .block();
-  }
+
+    @KafkaListener(
+            topics = "${app.kafka.topics.create-payment-command:order.create_payment.command.payment_order}",
+            groupId = "${spring.kafka.consumer.group-id}")
+    @FlowStep(
+            flow = "place_order",
+            id = "order.create_payment.command.payment_order",
+            next = @FlowNext(step = "payment_order.create", via = FlowTransport.LOCAL))
+    public void handle(String payload) throws Exception {
+        PaymentCommand command = mapper.readValue(payload, PaymentCommand.class);
+        var violations = validator.validate(command);
+        if (!violations.isEmpty()) {
+            throw new ConstraintViolationException(violations);
+        }
+        // Dedupe by business key (orderId). Message envelope id is for tracing only.
+        inbox.insertIfAbsent("payment-order.create-payment", command.orderId())
+                .flatMap(inserted -> inserted
+                        ? payments.createPaymentOrder(command)
+                        .then(outbox.append(PaymentOrderOutboxMessage.of(mapper, command.orderId(),
+                                workerCommandTopic, "ExecutePaymentCommand", command)))
+                        : Mono.<Void>empty())
+                .as(transactions::transactional)
+                .block();
+    }
 }

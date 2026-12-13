@@ -18,26 +18,26 @@ import reactor.core.publisher.Mono;
 @RestController
 @RequestMapping("/internal/v1/payment-attempts")
 public class PaymentPartnerCallbackController {
-  private final PaymentWorkerUseCase service;
+    private final PaymentWorkerUseCase service;
 
-  public PaymentPartnerCallbackController(PaymentWorkerUseCase service) {
-    this.service = service;
-  }
-
-  @PostMapping("/{orderId}/partner-callback")
-  @ResponseStatus(HttpStatus.NO_CONTENT)
-  @FlowStep(
-      flow = "place_order",
-      id = "payment_worker.partner_webhook",
-      next = {
-          @FlowNext(step = "payment_worker.process", via = FlowTransport.LOCAL,
-              when = "Apply the partner result to the saga")
-      })
-  public Mono<Void> partnerCallback(
-      @PathVariable String orderId, @Valid @RequestBody PartnerCallbackRequest request) {
-    if (!orderId.equals(request.orderId())) {
-      return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "orderId mismatch"));
+    public PaymentPartnerCallbackController(PaymentWorkerUseCase service) {
+        this.service = service;
     }
-    return service.applyPartnerCallback(orderId, request.operation(), request.result());
-  }
+
+    @PostMapping("/{orderId}/partner-callback")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @FlowStep(
+            flow = "place_order",
+            id = "payment_worker.partner_webhook",
+            next = {
+                    @FlowNext(step = "payment_worker.process", via = FlowTransport.LOCAL,
+                            when = "Apply the partner result to the saga")
+            })
+    public Mono<Void> partnerCallback(
+            @PathVariable String orderId, @Valid @RequestBody PartnerCallbackRequest request) {
+        if (!orderId.equals(request.orderId())) {
+            return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "orderId mismatch"));
+        }
+        return service.applyPartnerCallback(orderId, request.operation(), request.result());
+    }
 }

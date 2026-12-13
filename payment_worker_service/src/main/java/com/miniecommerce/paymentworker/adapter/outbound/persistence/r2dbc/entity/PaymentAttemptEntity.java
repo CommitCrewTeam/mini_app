@@ -8,7 +8,9 @@ import lombok.Setter;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Table;
 
-/** One payment attempt; the id is the order id, so it doubles as the idempotency key. */
+/**
+ * One payment attempt; the id is the order id, so it doubles as the idempotency key.
+ */
 @Table("payment_attempt")
 @Getter
 @Setter
@@ -17,13 +19,14 @@ import org.springframework.data.relational.core.mapping.Table;
 @Builder
 public class PaymentAttemptEntity {
 
-  @Id private String id;
-  private Long sourceAccount;
-  private long amount;
-  private String currency;
-  private String status;
-  private String holdId;
-  private String ledgerTxnId;
-  private long version;
-  private String[] sagaStepFail;
+    @Id
+    private String id;
+    private Long sourceAccount;
+    private long amount;
+    private String currency;
+    private String status;
+    private String holdId;
+    private String ledgerTxnId;
+    private long version;
+    private String[] sagaStepFail;
 }

@@ -13,23 +13,23 @@ import reactor.core.publisher.Mono;
 
 @Component
 public class OrderOutboxAdapter implements PublishOrderEventPort {
-  private final OrderOutboxRepositoryPort outbox;
-  private final ObjectMapper mapper;
-  private final String orderTopic;
+    private final OrderOutboxRepositoryPort outbox;
+    private final ObjectMapper mapper;
+    private final String orderTopic;
 
-  public OrderOutboxAdapter(
-      OrderOutboxRepositoryPort outbox,
-      ObjectMapper mapper,
-      @Value("${app.kafka.topics.order-placed}") String orderTopic) {
-    this.outbox = outbox;
-    this.mapper = mapper;
-    this.orderTopic = orderTopic;
-  }
+    public OrderOutboxAdapter(
+            OrderOutboxRepositoryPort outbox,
+            ObjectMapper mapper,
+            @Value("${app.kafka.topics.order-placed}") String orderTopic) {
+        this.outbox = outbox;
+        this.mapper = mapper;
+        this.orderTopic = orderTopic;
+    }
 
-  @Override
-  @Transactional(propagation = Propagation.MANDATORY)
-  public Mono<Void> publishOrderCreated(OrderPlaced event) {
-    return outbox.append(OrderOutboxMessage.of(mapper, event.eventId(), event.orderId().toString(),
-        orderTopic, "OrderPlaced", event));
-  }
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Mono<Void> publishOrderCreated(OrderPlaced event) {
+        return outbox.append(OrderOutboxMessage.of(mapper, event.eventId(), event.orderId().toString(),
+                orderTopic, "OrderPlaced", event));
+    }
 }

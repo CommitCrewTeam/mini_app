@@ -42,13 +42,13 @@ public class PhoneImportApplicationService implements PhoneImportUseCase {
     private final PhoneDraftRepositoryPort drafts;
 
     public PhoneImportApplicationService(SpringBatchPhoneImportJob importJob,
-            ApproveImportJob approveJob,
-            PhoneImportValidationJob validationJob,
-            PhoneImportRepositoryPort phoneImportRepository,
-            PhoneImportListMapper phoneImportListMapper,
-            FileUtil fileUtil,
-            BlockingTasks blockingTasks,
-            PhoneDraftRepositoryPort drafts) {
+                                         ApproveImportJob approveJob,
+                                         PhoneImportValidationJob validationJob,
+                                         PhoneImportRepositoryPort phoneImportRepository,
+                                         PhoneImportListMapper phoneImportListMapper,
+                                         FileUtil fileUtil,
+                                         BlockingTasks blockingTasks,
+                                         PhoneDraftRepositoryPort drafts) {
         this.drafts = drafts;
         this.importJob = importJob;
         this.approveJob = approveJob;

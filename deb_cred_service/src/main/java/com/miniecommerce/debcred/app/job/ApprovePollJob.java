@@ -12,14 +12,16 @@ public class ApprovePollJob implements ApprovalJob {
     private final int batchSize;
 
     public ApprovePollJob(ApprovalJobSupport support,
-            @Value("${app.approval.batch-size:200}") int batchSize) {
+                          @Value("${app.approval.batch-size:200}") int batchSize) {
         if (batchSize < 1 || batchSize > 200) throw new IllegalArgumentException("Approval batch size must be 1..200");
         this.support = support;
         this.batchSize = batchSize;
     }
 
     @Override
-    public String supportedMode() { return "poll"; }
+    public String supportedMode() {
+        return "poll";
+    }
 
     @Override
     public BalanceUpdateApprovalResult approve(ApproveBalanceUpdateCommand command) {

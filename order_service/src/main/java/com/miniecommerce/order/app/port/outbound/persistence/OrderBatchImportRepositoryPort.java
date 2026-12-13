@@ -3,7 +3,9 @@ package com.miniecommerce.order.app.port.outbound.persistence;
 import com.miniecommerce.order.domain.OrderBatchDraft;
 import com.miniecommerce.order.domain.OrderBatchImport;
 import com.miniecommerce.order.domain.enums.OrderBatchImportStatus;
+
 import java.util.List;
+
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -17,7 +19,7 @@ public interface OrderBatchImportRepositoryPort {
     Mono<Long> count();
 
     Mono<Boolean> writeStatusIfStatusIn(Long id, List<OrderBatchImportStatus> allowedStatuses,
-            OrderBatchImportStatus nextStatus);
+                                        OrderBatchImportStatus nextStatus);
 
     Flux<OrderBatchDraft> findDraftsByBatchId(Long batchId, int page, int size);
 

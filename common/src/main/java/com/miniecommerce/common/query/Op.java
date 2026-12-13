@@ -1,9 +1,12 @@
 package com.miniecommerce.common.query;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+
 import java.util.Locale;
 
-/** Generic filter operators shared by every service. */
+/**
+ * Generic filter operators shared by every service.
+ */
 public enum Op {
 
     EQ, NE, GT, GTE, LT, LTE,

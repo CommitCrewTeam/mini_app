@@ -67,8 +67,8 @@ public class SpringBatchPhoneImportJob {
                 .addString("mode", phoneImport.getMode().name())
                 .addString("inputFile", input.toAbsolutePath().toString())
                 .toJobParameters(), fileLifecycle.createSubmissionFailureHandler(input,
-                        () -> phoneImportRepository.writeStatusResult(phoneImport.getId(), false,
-                                PhoneImport.uploadResultStatuses(), null)));
+                () -> phoneImportRepository.writeStatusResult(phoneImport.getId(), false,
+                        PhoneImport.uploadResultStatuses(), null)));
     }
 
     @Bean

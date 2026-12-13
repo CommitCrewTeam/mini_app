@@ -32,7 +32,9 @@ public class Phone {
         this.stock = stock;
     }
 
-    /** Imported phones are active by default. */
+    /**
+     * Imported phones are active by default.
+     */
     public static Phone fromImport(String key, Map<String, Object> detail, int quantity) {
         Phone phone = new Phone(null, key, detail, true, quantity);
         phone.validate();
@@ -76,12 +78,16 @@ public class Phone {
         return snapshot;
     }
 
-    /** Replace only the imported details. */
+    /**
+     * Replace only the imported details.
+     */
     public void updateFromImport(Map<String, Object> detail) {
         this.detail = detail;
     }
 
-    /** Add stock without changing the phone's other information. */
+    /**
+     * Add stock without changing the phone's other information.
+     */
     public void restock(int quantity) {
         requireNonNegativeQuantity(quantity);
         this.stock = Math.addExact(this.stock, quantity);

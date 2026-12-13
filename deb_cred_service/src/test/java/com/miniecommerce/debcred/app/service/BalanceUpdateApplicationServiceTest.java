@@ -3,6 +3,7 @@ package com.miniecommerce.debcred.app.service;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
+
 import com.miniecommerce.common.storage.FileUtil;
 import com.miniecommerce.debcred.app.command.ApproveBalanceUpdateCommand;
 import com.miniecommerce.debcred.app.command.ImportBalanceUpdatesCommand;
@@ -13,20 +14,30 @@ import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateEntryRepositoryP
 import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateImportRepositoryPort;
 import com.miniecommerce.debcred.domain.BalanceUpdateImport;
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateApprovalResult;
+
 import java.nio.file.Path;
 import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
-/** Service routing only; approval processing is owned by the selected job. */
+/**
+ * Service routing only; approval processing is owned by the selected job.
+ */
 class BalanceUpdateApplicationServiceTest {
     @Test
-    void routesPollApprovalToPollJob() { verifyMode("poll", false); }
+    void routesPollApprovalToPollJob() {
+        verifyMode("poll", false);
+    }
 
     @Test
-    void routesKafkaApprovalToKafkaJob() { verifyMode("kafka", false); }
+    void routesKafkaApprovalToKafkaJob() {
+        verifyMode("kafka", false);
+    }
 
     @Test
-    void forwardsWarningConfirmationToSelectedJob() { verifyMode("poll", true); }
+    void forwardsWarningConfirmationToSelectedJob() {
+        verifyMode("poll", true);
+    }
 
     @Test
     void deletesStagedFileWhenImportCannotBeSubmitted() {

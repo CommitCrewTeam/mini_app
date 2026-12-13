@@ -17,6 +17,8 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 public @interface FlowStep {
     String flow();
+
     String id();
+
     FlowNext[] next() default {};
 }

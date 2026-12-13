@@ -3,7 +3,9 @@ package com.miniecommerce.common.transaction.profiling;
 import jakarta.persistence.EntityManager;
 import org.hibernate.Session;
 
-/** PostgreSQL profiling helpers for an existing Hibernate/JPA transaction. */
+/**
+ * PostgreSQL profiling helpers for an existing Hibernate/JPA transaction.
+ */
 public final class TransactionProfilingSupport {
 
     private TransactionProfilingSupport() {

@@ -21,12 +21,16 @@ public final class KeyGenerator {
     private KeyGenerator() {
     }
 
-    /** Generates a key from content produced by the callback. */
+    /**
+     * Generates a key from content produced by the callback.
+     */
     public static String generate(Supplier<String> content) {
         return digest(content.get());
     }
 
-    /** Generates a key from a source value and the callback that extracts its content. */
+    /**
+     * Generates a key from a source value and the callback that extracts its content.
+     */
     public static <T> String generate(T source, Function<T, String> content) {
         return digest(content.apply(source));
     }

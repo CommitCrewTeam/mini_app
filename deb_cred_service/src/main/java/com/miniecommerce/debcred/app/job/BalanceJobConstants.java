@@ -1,6 +1,8 @@
 package com.miniecommerce.debcred.app.job;
 
-/** Stable Spring Batch job and step names shared by both pipelines. */
+/**
+ * Stable Spring Batch job and step names shared by both pipelines.
+ */
 public final class BalanceJobConstants {
     public static final String IMPORT_STEP = "importBalanceEntriesStep";
     public static final String IMPORT_JOB = "balanceImport";

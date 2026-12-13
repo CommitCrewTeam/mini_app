@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.miniecommerce.common.anotation.KeyTakeWay;
 import com.miniecommerce.common.anotation.KeyTakeWayType;
 import com.miniecommerce.common.domain.SagaStepFail;
+
 import java.util.List;
 
 /**
@@ -14,24 +15,24 @@ import java.util.List;
  * prefix ({@code shippingSagaState}), never a bare {@code status}.
  */
 public record ShipmentResolved(
-    Long orderId,
-    Long shipmentId,
-    @KeyTakeWay(type = KeyTakeWayType.DOMAIN,
-        message = "shipping's own terminal state (CREATED or FAILED); the only field the order saga branches on.")
-    String shippingSagaState,
-    String trackingNumber,
-    String shippingMethodCode,
-    @JsonProperty("saga_step_fail") @JsonAlias("sagaStepFail") List<SagaStepFail> sagaStepFail) {
+        Long orderId,
+        Long shipmentId,
+        @KeyTakeWay(type = KeyTakeWayType.DOMAIN,
+                message = "shipping's own terminal state (CREATED or FAILED); the only field the order saga branches on.")
+        String shippingSagaState,
+        String trackingNumber,
+        String shippingMethodCode,
+        @JsonProperty("saga_step_fail") @JsonAlias("sagaStepFail") List<SagaStepFail> sagaStepFail) {
 
-  public static final String CREATED = "CREATED";
-  public static final String FAILED = "FAILED";
+    public static final String CREATED = "CREATED";
+    public static final String FAILED = "FAILED";
 
-  public ShipmentResolved {
-    sagaStepFail = SagaStepFail.normalize(sagaStepFail);
-  }
+    public ShipmentResolved {
+        sagaStepFail = SagaStepFail.normalize(sagaStepFail);
+    }
 
-  public ShipmentResolved(
-      Long orderId, Long shipmentId, String shippingSagaState, String trackingNumber, String shippingMethodCode) {
-    this(orderId, shipmentId, shippingSagaState, trackingNumber, shippingMethodCode, List.of());
-  }
+    public ShipmentResolved(
+            Long orderId, Long shipmentId, String shippingSagaState, String trackingNumber, String shippingMethodCode) {
+        this(orderId, shipmentId, shippingSagaState, trackingNumber, shippingMethodCode, List.of());
+    }
 }

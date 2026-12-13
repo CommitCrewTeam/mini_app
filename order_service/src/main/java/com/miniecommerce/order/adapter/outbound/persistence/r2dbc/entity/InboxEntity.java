@@ -17,9 +17,9 @@ import org.springframework.data.relational.core.mapping.Table;
 @AllArgsConstructor
 public class InboxEntity {
 
-  @KeyTakeWay(type = KeyTakeWayType.PERSISTENCE, message = "Consumer name, part of the inbox primary key.")
-  private String consumer;
+    @KeyTakeWay(type = KeyTakeWayType.PERSISTENCE, message = "Consumer name, part of the inbox primary key.")
+    private String consumer;
 
-  @KeyTakeWay(type = KeyTakeWayType.PERSISTENCE, message = "Event id from Kafka header message_id, part of the inbox primary key.")
-  private Long eventId;
+    @KeyTakeWay(type = KeyTakeWayType.PERSISTENCE, message = "Event id from Kafka header message_id, part of the inbox primary key.")
+    private Long eventId;
 }

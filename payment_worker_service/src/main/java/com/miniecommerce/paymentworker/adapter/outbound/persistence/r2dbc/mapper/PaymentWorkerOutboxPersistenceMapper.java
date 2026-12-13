@@ -9,6 +9,6 @@ import org.mapstruct.Mapping;
 @Mapper(componentModel = "spring", injectionStrategy = InjectionStrategy.CONSTRUCTOR)
 public interface PaymentWorkerOutboxPersistenceMapper {
 
-  @Mapping(target = "paymentWorkerSagaVersion", ignore = true)
-  PaymentWorkerOutboxMessage toDomain(PaymentWorkerOutboxEntity entity);
+    @Mapping(target = "paymentWorkerSagaVersion", ignore = true)
+    PaymentWorkerOutboxMessage toDomain(PaymentWorkerOutboxEntity entity);
 }

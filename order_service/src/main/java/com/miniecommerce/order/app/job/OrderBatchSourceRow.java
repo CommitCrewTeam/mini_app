@@ -10,7 +10,9 @@ public record OrderBatchSourceRow(
         String sagaStepFail,
         String errorMessage) {
 
-    /** A blank physical line in the CSV; it is not an order row. */
+    /**
+     * A blank physical line in the CSV; it is not an order row.
+     */
     public boolean isBlank() {
         return errorMessage == null
                 && accountId == null

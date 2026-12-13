@@ -11,8 +11,10 @@ import com.miniecommerce.debcred.domain.BalanceUpdateEntry;
 import com.miniecommerce.debcred.domain.BalanceUpdateImport;
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateApprovalSummary;
 import com.miniecommerce.debcred.domain.enums.BalanceUpdateEntryStatus;
+
 import java.util.ArrayList;
 import java.util.List;
+
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.batch.core.BatchStatus;
@@ -40,7 +42,7 @@ class ApprovalPipelineTest {
             launcher.setJobRepository(repository);
             launcher.afterPropertiesSet();
             var entries = mock(BalanceUpdateEntryRepositoryPort.class);
-            when(entries.summarizeStatuses(1L)).thenReturn(new BalanceUpdateApprovalSummary(1, 1, 0, 0, 0));
+            when(entries.summarizeStatuses(1L)).thenReturn(new BalanceUpdateApprovalSummary(1, 1, 0, 0, 0, 0));
             var transactionManager = new DataSourceTransactionManager(database);
             var support = spy(new ApprovalJobSupport(mock(AccountBalanceQueryPort.class),
                     mock(BalanceUpdateImportRepositoryPort.class), entries,

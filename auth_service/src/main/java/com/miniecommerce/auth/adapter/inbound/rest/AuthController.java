@@ -25,32 +25,32 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AuthController {
 
-  private final RegisterUseCase registerUseCase;
-  private final LoginUseCase loginUseCase;
-  private final AuthRestMapper mapper;
-  private final RefreshTokenUseCase refreshTokenUseCase;
+    private final RegisterUseCase registerUseCase;
+    private final LoginUseCase loginUseCase;
+    private final AuthRestMapper mapper;
+    private final RefreshTokenUseCase refreshTokenUseCase;
 
-  @PostMapping("/register")
-  public ResponseEntity<ApiResponse<RegisterResponse>> register(
-      @Valid @RequestBody RegisterRequest request) {
-    Auth auth = registerUseCase.register(mapper.toRegisterCommand(request));
-    return ResponseEntity.status(HttpStatus.CREATED)
-        .body(ApiResponse.success(mapper.toRegisterResponse(auth), "Register successfully"));
-  }
+    @PostMapping("/register")
+    public ResponseEntity<ApiResponse<RegisterResponse>> register(
+            @Valid @RequestBody RegisterRequest request) {
+        Auth auth = registerUseCase.register(mapper.toRegisterCommand(request));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success(mapper.toRegisterResponse(auth), "Register successfully"));
+    }
 
-  @PostMapping("/login")
-  public ResponseEntity<ApiResponse<LoginResponse>> login(
-      @Valid @RequestBody LoginRequest request) {
-    LoginResult result = loginUseCase.login(mapper.toLoginCommand(request));
-    return ResponseEntity.ok(
-        ApiResponse.success(mapper.toLoginResponse(result), "Login successfully"));
-  }
+    @PostMapping("/login")
+    public ResponseEntity<ApiResponse<LoginResponse>> login(
+            @Valid @RequestBody LoginRequest request) {
+        LoginResult result = loginUseCase.login(mapper.toLoginCommand(request));
+        return ResponseEntity.ok(
+                ApiResponse.success(mapper.toLoginResponse(result), "Login successfully"));
+    }
 
-  @PostMapping("/refresh")
-  public ResponseEntity<ApiResponse<LoginResponse>> refresh(
-      @Valid @RequestBody RefreshTokenRequest request) {
-    LoginResult result = refreshTokenUseCase.refresh(mapper.toRefreshTokenCommand(request));
-    return ResponseEntity.ok(
-        ApiResponse.success(mapper.toLoginResponse(result), "Refresh successfully"));
-  }
+    @PostMapping("/refresh")
+    public ResponseEntity<ApiResponse<LoginResponse>> refresh(
+            @Valid @RequestBody RefreshTokenRequest request) {
+        LoginResult result = refreshTokenUseCase.refresh(mapper.toRefreshTokenCommand(request));
+        return ResponseEntity.ok(
+                ApiResponse.success(mapper.toLoginResponse(result), "Refresh successfully"));
+    }
 }

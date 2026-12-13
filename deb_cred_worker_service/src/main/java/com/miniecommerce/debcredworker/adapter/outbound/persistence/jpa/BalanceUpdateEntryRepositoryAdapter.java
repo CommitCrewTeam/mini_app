@@ -3,7 +3,9 @@ package com.miniecommerce.debcredworker.adapter.outbound.persistence.jpa;
 import com.miniecommerce.debcredworker.adapter.outbound.persistence.jpa.entity.BalanceUpdateEntryJpaEntity;
 import com.miniecommerce.debcredworker.app.port.outbound.BalanceUpdateEntryPort;
 import com.miniecommerce.debcredworker.domain.event.BalanceUpdateCommand;
+
 import java.util.List;
+
 import org.springframework.stereotype.Repository;
 
 @Repository

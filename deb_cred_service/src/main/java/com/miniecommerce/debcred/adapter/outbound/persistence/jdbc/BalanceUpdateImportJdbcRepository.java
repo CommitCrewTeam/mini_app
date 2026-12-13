@@ -20,6 +20,14 @@ public class BalanceUpdateImportJdbcRepository {
                 """, id, version);
     }
 
+    public int finishValidationIfVersionMatches(Long id, Long version, String status, String error) {
+        return jdbcTemplate.update("""
+                UPDATE balance_update_import
+                SET status = ?, error = ?, version = version + 1, updated_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND version = ? AND status = 'VALIDATE_IN_PROGRESS'
+                """, status, error, id, version);
+    }
+
     public int claimImportForValidation(Long id) {
         return jdbcTemplate.update("""
                 UPDATE balance_update_import

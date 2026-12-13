@@ -5,10 +5,12 @@ import com.miniecommerce.common.exception.ErrorCode;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
+
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+
 import org.springframework.data.jpa.domain.Specification;
 
 /**
@@ -34,7 +36,7 @@ public final class JpaFilterSpecification {
         };
     }
 
-    @SuppressWarnings({ "unchecked", "rawtypes" })
+    @SuppressWarnings({"unchecked", "rawtypes"})
     private static Predicate predicate(CriteriaBuilder cb, Path<Object> path, Filter filter, Class<?> type) {
         return switch (filter.operator()) {
             case EQ -> cb.equal(path, value(filter.value(), type));

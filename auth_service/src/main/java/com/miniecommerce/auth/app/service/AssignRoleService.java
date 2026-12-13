@@ -12,10 +12,10 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AssignRoleService implements AssignRoleUseCase {
 
-  private final RoleAssignmentRepositoryPort roleAssignmentRepository;
+    private final RoleAssignmentRepositoryPort roleAssignmentRepository;
 
-  @Override
-  public void assign(AssignRoleCommand command) {
-    roleAssignmentRepository.assignRole(command.userId(), command.roleCode());
-  }
+    @Override
+    public void assign(AssignRoleCommand command) {
+        roleAssignmentRepository.assignRole(command.userId(), command.roleCode());
+    }
 }

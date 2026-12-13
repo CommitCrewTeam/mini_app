@@ -1,11 +1,13 @@
 package com.miniecommerce.order.domain;
 
 import com.miniecommerce.order.domain.enums.OrderBatchImportStatus;
+
 import java.time.OffsetDateTime;
 import java.util.List;
 
 public final class OrderBatchPojo {
-    private OrderBatchPojo() {}
+    private OrderBatchPojo() {
+    }
 
     public record OrderBatchImportDetail(
             OrderBatchImport header,
@@ -33,13 +35,16 @@ public final class OrderBatchPojo {
             int totalPages) {
 
         public static OrderBatchImportPage of(List<OrderBatchImportListItem> content, int page,
-                int size, long totalElements) {
+                                              int size, long totalElements) {
             int totalPages = (int) Math.ceil((double) totalElements / size);
             return new OrderBatchImportPage(content, page, size, totalElements, totalPages);
         }
     }
 
-    /** Number of PENDING orders of an import that were accepted for a manual execute run. */
-    public record OrderBatchExecuteResult(Long importId, int pendingOrders) {
+    /**
+     * Number of PENDING orders of an import that were accepted for a manual execute run.
+     */
+    public record OrderBatchExecuteResult(Long importId,
+            int pendingOrders) {
     }
 }

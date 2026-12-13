@@ -1,14 +1,20 @@
 package com.miniecommerce.order.domain;
 
 import com.miniecommerce.common.domain.SagaStepFail;
+
 import java.time.LocalDateTime;
 import java.util.List;
 
-/** Read models for the order list screen. */
+/**
+ * Read models for the order list screen.
+ */
 public final class OrderPojo {
-    private OrderPojo() {}
+    private OrderPojo() {
+    }
 
-    /** One row of the order list, including its (single or batch) items. */
+    /**
+     * One row of the order list, including its (single or batch) items.
+     */
     public record OrderListItem(
             Long id,
             Long customerId,
@@ -23,7 +29,9 @@ public final class OrderPojo {
             List<SagaStepFail> sagaStepFail) {
     }
 
-    public record Item(String productId, int quantity, long unitPrice) {
+    public record Item(String productId,
+            int quantity,
+            long unitPrice) {
     }
 
     public record OrderPage(
@@ -34,7 +42,7 @@ public final class OrderPojo {
             int totalPages) {
 
         public static OrderPage of(List<OrderListItem> content, int page, int size,
-                long totalElements) {
+                                   long totalElements) {
             int totalPages = (int) Math.ceil((double) totalElements / size);
             return new OrderPage(content, page, size, totalElements, totalPages);
         }

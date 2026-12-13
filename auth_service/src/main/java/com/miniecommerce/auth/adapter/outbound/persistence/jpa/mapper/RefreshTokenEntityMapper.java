@@ -12,7 +12,7 @@ import org.mapstruct.Mapper;
 @Mapper(componentModel = "spring", injectionStrategy = InjectionStrategy.CONSTRUCTOR)
 public interface RefreshTokenEntityMapper {
 
-  RefreshToken toDomain(RefreshTokenEntity entity);
+    RefreshToken toDomain(RefreshTokenEntity entity);
 
-  RefreshTokenEntity toEntity(RefreshToken refreshToken);
+    RefreshTokenEntity toEntity(RefreshToken refreshToken);
 }

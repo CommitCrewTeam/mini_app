@@ -6,13 +6,13 @@ import java.util.Optional;
 import com.miniecommerce.auth.domain.Auth;
 
 public interface AuthRepositoryPort {
-  boolean existsByUsername(String username);
+    boolean existsByUsername(String username);
 
-  Optional<Auth> findByUsername(String username);
+    Optional<Auth> findByUsername(String username);
 
-  Auth save(Auth auth);
+    Auth save(Auth auth);
 
-  Optional<Auth> findById(Long id);
+    Optional<Auth> findById(Long id);
 
-  List<Auth> findAll();
+    List<Auth> findAll();
 }

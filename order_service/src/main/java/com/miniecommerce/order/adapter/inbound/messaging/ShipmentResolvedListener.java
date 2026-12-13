@@ -19,44 +19,44 @@ import reactor.core.publisher.Mono;
 @Component
 public class ShipmentResolvedListener {
 
-  private final ObjectMapper mapper;
-  private final OrderInboxPort inbox;
-  private final OrderShipmentTrackingService shipments;
-  private final TransactionalOperator transactions;
+    private final ObjectMapper mapper;
+    private final OrderInboxPort inbox;
+    private final OrderShipmentTrackingService shipments;
+    private final TransactionalOperator transactions;
 
-  public ShipmentResolvedListener(
-      ObjectMapper mapper,
-      OrderInboxPort inbox,
-      OrderShipmentTrackingService shipments,
-      TransactionalOperator transactions) {
-    this.mapper = mapper;
-    this.inbox = inbox;
-    this.shipments = shipments;
-    this.transactions = transactions;
-  }
-
-  @KafkaListener(
-      topics = "${app.kafka.topics.shipment-result:shipping.shipment_result.reply.order}",
-      groupId = "${spring.kafka.consumer.group-id}")
-  @FlowStep(
-      flow = "place_order",
-      id = "shipping.shipment_result.reply.order",
-      next = @FlowNext(step = "order.apply_shipment_result", via = FlowTransport.LOCAL))
-  public void handle(String payload) throws Exception {
-    ShipmentResolved result = mapper.readValue(payload, ShipmentResolved.class);
-    validate(result);
-
-    inbox.insertIfAbsent("order.shipment_result", result.orderId())
-        .flatMap(inserted -> !inserted ? Mono.empty() : shipments.applyShipmentResult(result))
-        .as(transactions::transactional)
-        .block();
-  }
-
-  private void validate(ShipmentResolved result) {
-    if (result.orderId() == null
-        || (!ShipmentResolved.CREATED.equals(result.shippingSagaState())
-            && !ShipmentResolved.FAILED.equals(result.shippingSagaState()))) {
-      throw new IllegalArgumentException("Invalid ShipmentResolved event");
+    public ShipmentResolvedListener(
+            ObjectMapper mapper,
+            OrderInboxPort inbox,
+            OrderShipmentTrackingService shipments,
+            TransactionalOperator transactions) {
+        this.mapper = mapper;
+        this.inbox = inbox;
+        this.shipments = shipments;
+        this.transactions = transactions;
     }
-  }
+
+    @KafkaListener(
+            topics = "${app.kafka.topics.shipment-result:shipping.shipment_result.reply.order}",
+            groupId = "${spring.kafka.consumer.group-id}")
+    @FlowStep(
+            flow = "place_order",
+            id = "shipping.shipment_result.reply.order",
+            next = @FlowNext(step = "order.apply_shipment_result", via = FlowTransport.LOCAL))
+    public void handle(String payload) throws Exception {
+        ShipmentResolved result = mapper.readValue(payload, ShipmentResolved.class);
+        validate(result);
+
+        inbox.insertIfAbsent("order.shipment_result", result.orderId())
+                .flatMap(inserted -> !inserted ? Mono.empty() : shipments.applyShipmentResult(result))
+                .as(transactions::transactional)
+                .block();
+    }
+
+    private void validate(ShipmentResolved result) {
+        if (result.orderId() == null
+                || (!ShipmentResolved.CREATED.equals(result.shippingSagaState())
+                && !ShipmentResolved.FAILED.equals(result.shippingSagaState()))) {
+            throw new IllegalArgumentException("Invalid ShipmentResolved event");
+        }
+    }
 }

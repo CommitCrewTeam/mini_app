@@ -11,22 +11,22 @@ import reactor.core.publisher.Mono;
 @RestController
 @RequestMapping("/internal/v1/payment-orders")
 public class PaymentOrderController {
-  private final PaymentOrderUseCase service;
+    private final PaymentOrderUseCase service;
 
-  public PaymentOrderController(PaymentOrderUseCase service) {
-    this.service = service;
-  }
+    public PaymentOrderController(PaymentOrderUseCase service) {
+        this.service = service;
+    }
 
-  @PostMapping
-  @ResponseStatus(HttpStatus.ACCEPTED)
-  public Mono<PaymentView> createPaymentOrder(@Valid @RequestBody PaymentCommand command) {
-    return service.createPaymentOrder(command);
-  }
+    @PostMapping
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public Mono<PaymentView> createPaymentOrder(@Valid @RequestBody PaymentCommand command) {
+        return service.createPaymentOrder(command);
+    }
 
-  @GetMapping("/{id}")
-  public Mono<PaymentView> findByOrderId(@PathVariable Long id) {
-    return service
-        .findByOrderId(id)
-        .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND)));
-  }
+    @GetMapping("/{id}")
+    public Mono<PaymentView> findByOrderId(@PathVariable Long id) {
+        return service
+                .findByOrderId(id)
+                .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND)));
+    }
 }

@@ -5,13 +5,17 @@ package com.miniecommerce.auth.domain;
  * One atomic authorization capability. The code is intended for policy checks, for example
  * ORDER_READ.
  */
-public record Permission(Long id, String code, String name, String description, boolean active) {
+public record Permission(Long id,
+        String code,
+        String name,
+        String description,
+        boolean active) {
 
-  public Permission activate() {
-    return new Permission(id, code, name, description, true);
-  }
+    public Permission activate() {
+        return new Permission(id, code, name, description, true);
+    }
 
-  public Permission deactivate() {
-    return new Permission(id, code, name, description, false);
-  }
+    public Permission deactivate() {
+        return new Permission(id, code, name, description, false);
+    }
 }

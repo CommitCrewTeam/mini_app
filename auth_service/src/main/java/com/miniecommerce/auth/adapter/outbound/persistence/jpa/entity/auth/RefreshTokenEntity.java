@@ -20,8 +20,8 @@ import lombok.ToString;
 
 @Entity
 @Table(
-    name = "refresh_tokens",
-    uniqueConstraints =
+        name = "refresh_tokens",
+        uniqueConstraints =
         @UniqueConstraint(name = "uk_refresh_tokens_token_hash", columnNames = "token_hash"))
 @Getter
 @Setter
@@ -32,22 +32,22 @@ import lombok.ToString;
 @ToString(onlyExplicitlyIncluded = true)
 public class RefreshTokenEntity {
 
-  @Id
-  @GeneratedValue(strategy = GenerationType.IDENTITY)
-  @EqualsAndHashCode.Include
-  @ToString.Include
-  @Column(name = "id", nullable = false, updatable = false)
-  private Long id;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @EqualsAndHashCode.Include
+    @ToString.Include
+    @Column(name = "id", nullable = false, updatable = false)
+    private Long id;
 
-  @ToString.Include
-  @Column(name = "account_id", nullable = false)
-  private Long accountId;
+    @ToString.Include
+    @Column(name = "account_id", nullable = false)
+    private Long accountId;
 
-  // Never include the token hash in toString()/logs.
-  @Column(name = "token_hash", nullable = false, length = 64)
-  private String tokenHash;
+    // Never include the token hash in toString()/logs.
+    @Column(name = "token_hash", nullable = false, length = 64)
+    private String tokenHash;
 
-  @ToString.Include
-  @Column(name = "expires_at", nullable = false)
-  private Instant expiresAt;
+    @ToString.Include
+    @Column(name = "expires_at", nullable = false)
+    private Instant expiresAt;
 }

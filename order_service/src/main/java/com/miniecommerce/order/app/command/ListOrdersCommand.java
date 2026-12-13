@@ -3,10 +3,15 @@ package com.miniecommerce.order.app.command;
 import com.miniecommerce.common.exception.AppException;
 import com.miniecommerce.common.exception.ErrorCode;
 import com.miniecommerce.common.query.Filter;
+
 import java.util.List;
 
-/** Input model for listing orders, built and validated by the controller. */
-public record ListOrdersCommand(List<Filter> filters, int page, int size) {
+/**
+ * Input model for listing orders, built and validated by the controller.
+ */
+public record ListOrdersCommand(List<Filter> filters,
+        int page,
+        int size) {
 
     public static final int MAX_PAGE_SIZE = 100;
 

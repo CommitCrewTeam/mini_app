@@ -15,7 +15,7 @@ public record BalanceUpdateCommand(
         int schemaVersion) {
 
     public static BalanceUpdateCommand of(Long importId, Long entryId, Long accountId, String direction,
-            long amount, String currency) {
+                                          long amount, String currency) {
         return new BalanceUpdateCommand(importId + ":" + entryId, importId, entryId, accountId, direction,
                 amount, currency, 1);
     }

@@ -4,13 +4,15 @@ import com.miniecommerce.partner.domain.PartnerType;
 import com.miniecommerce.partner.dto.PartnerRequest;
 import com.miniecommerce.partner.dto.PartnerResult;
 
-/** Strategy contract: one {@code process} method, chosen at runtime by partner code. */
+/**
+ * Strategy contract: one {@code process} method, chosen at runtime by partner code.
+ */
 public interface PartnerStrategy {
-  String code();
+    String code();
 
-  String displayName();
+    String displayName();
 
-  PartnerType type();
+    PartnerType type();
 
-  PartnerResult process(PartnerRequest request);
+    PartnerResult process(PartnerRequest request);
 }

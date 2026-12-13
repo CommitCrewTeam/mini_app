@@ -5,5 +5,5 @@ import com.miniecommerce.transaction.domain.PaymentTransactionPojo.AccountReply;
 import reactor.core.publisher.Mono;
 
 public interface AccountBalancePort {
-  Mono<AccountReply> executeBalanceCommand(AccountCommand command);
+    Mono<AccountReply> executeBalanceCommand(AccountCommand command);
 }

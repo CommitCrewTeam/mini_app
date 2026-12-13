@@ -14,24 +14,24 @@ import reactor.core.publisher.Mono;
 
 @Component
 public class ShipmentCommandAdapter implements PublishShipmentCommandPort {
-  private final OrderOutboxRepositoryPort outbox;
-  private final ObjectMapper mapper;
-  private final String topic;
+    private final OrderOutboxRepositoryPort outbox;
+    private final ObjectMapper mapper;
+    private final String topic;
 
-  public ShipmentCommandAdapter(
-      OrderOutboxRepositoryPort outbox,
-      ObjectMapper mapper,
-      @Value("${app.kafka.topics.create-shipment-command:order.create_shipment.command.shipping}")
-          String topic) {
-    this.outbox = outbox;
-    this.mapper = mapper;
-    this.topic = topic;
-  }
+    public ShipmentCommandAdapter(
+            OrderOutboxRepositoryPort outbox,
+            ObjectMapper mapper,
+            @Value("${app.kafka.topics.create-shipment-command:order.create_shipment.command.shipping}")
+            String topic) {
+        this.outbox = outbox;
+        this.mapper = mapper;
+        this.topic = topic;
+    }
 
-  @Override
-  @Transactional(propagation = Propagation.MANDATORY)
-  public Mono<Void> publish(ShipmentCommand command) {
-    return outbox.append(OrderOutboxMessage.of(mapper, OrderFlowKeys.shipmentCommand(command.orderId()),
-        command.orderId().toString(), topic, "CreateShipmentCommand", command));
-  }
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Mono<Void> publish(ShipmentCommand command) {
+        return outbox.append(OrderOutboxMessage.of(mapper, OrderFlowKeys.shipmentCommand(command.orderId()),
+                command.orderId().toString(), topic, "CreateShipmentCommand", command));
+    }
 }

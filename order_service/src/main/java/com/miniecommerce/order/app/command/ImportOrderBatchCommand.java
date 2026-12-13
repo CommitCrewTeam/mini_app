@@ -2,6 +2,7 @@ package com.miniecommerce.order.app.command;
 
 import com.miniecommerce.common.exception.AppException;
 import com.miniecommerce.common.exception.ErrorCode;
+
 import java.nio.file.Path;
 import java.util.Locale;
 
@@ -9,7 +10,9 @@ import java.util.Locale;
  * Upload data handed from web adapter to use case.
  * File is a temp CSV path; original name is kept for display.
  */
-public record ImportOrderBatchCommand(String originalFilename, long size, Path file) {
+public record ImportOrderBatchCommand(String originalFilename,
+        long size,
+        Path file) {
 
     public static final long MAX_SIZE = 20 * 1024 * 1024;
 

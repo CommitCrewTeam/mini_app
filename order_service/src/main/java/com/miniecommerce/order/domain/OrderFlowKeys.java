@@ -42,22 +42,30 @@ public final class OrderFlowKeys {
     private OrderFlowKeys() {
     }
 
-    /** Message id of the synchronous stock-reservation call; stable across retries. */
+    /**
+     * Message id of the synchronous stock-reservation call; stable across retries.
+     */
     public static String stockReservation(Long orderId) {
         return FLOW + ":" + orderId + ":reserve";
     }
 
-    /** Outbox row id of the payment command; one payment command per order. */
+    /**
+     * Outbox row id of the payment command; one payment command per order.
+     */
     public static String paymentCommand(Long orderId) {
         return FLOW + ":" + orderId + ":payment";
     }
 
-    /** Event id of the order-placed notification event; one event per order. */
+    /**
+     * Event id of the order-placed notification event; one event per order.
+     */
     public static String orderPlacedEvent(Long orderId) {
         return FLOW + ":" + orderId + ":order-placed";
     }
 
-    /** Outbox row id of the create-shipment command; one shipment command per paid order. */
+    /**
+     * Outbox row id of the create-shipment command; one shipment command per paid order.
+     */
     public static String shipmentCommand(Long orderId) {
         return FLOW + ":" + orderId + ":shipment";
     }

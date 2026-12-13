@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Configuration;
+
 import javax.sql.DataSource;
 
 @AutoConfiguration
@@ -22,8 +23,9 @@ public class TransactionRunnerAutoConfiguration {
     @ConditionalOnMissingBean
     @ConditionalOnSingleCandidate(PlatformTransactionManager.class)
     TransactionRunner transactionRunner(PlatformTransactionManager transactionManager,
-            ObjectProvider<TransactionNameBinder> binders) {
-        return new SpringTransactionRunner(transactionManager, binders.getIfAvailable(() -> name -> {}));
+                                        ObjectProvider<TransactionNameBinder> binders) {
+        return new SpringTransactionRunner(transactionManager, binders.getIfAvailable(() -> name -> {
+        }));
     }
 
     @Configuration(proxyBeanMethods = false)

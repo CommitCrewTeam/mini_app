@@ -4,7 +4,9 @@ import com.miniecommerce.inventory.adapter.outbound.persistence.jpa.entity.Phone
 import com.miniecommerce.inventory.adapter.outbound.persistence.jpa.mapper.PhoneJpaMapper;
 import com.miniecommerce.common.exception.AppException;
 import jakarta.persistence.EntityManagerFactory;
+
 import java.util.List;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -57,12 +59,17 @@ class AtomicRestockIT {
         }
 
         @Bean
-        PhoneJpaMapper mapper() { return mock(PhoneJpaMapper.class); }
+        PhoneJpaMapper mapper() {
+            return mock(PhoneJpaMapper.class);
+        }
     }
 
-    @Autowired BlockingPhoneDraftRepositoryAdapter drafts;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired JpaTransactionManager transactionManager;
+    @Autowired
+    BlockingPhoneDraftRepositoryAdapter drafts;
+    @Autowired
+    JdbcTemplate jdbc;
+    @Autowired
+    JpaTransactionManager transactionManager;
 
     @BeforeEach
     void seed() {

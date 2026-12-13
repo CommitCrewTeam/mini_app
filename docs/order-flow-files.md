@@ -1,9 +1,11 @@
 # Order Flow — File-Level Map (place_order)
 
-> Mục đích: mô tả **luồng order flow theo file** (file nào gọi/xử lý file nào, dữ liệu đi qua đâu) để AI/dev khác đọc nhanh codebase.
-> 
-> Phạm vi: `order_service` là trung tâm (`place_order`), có các điểm chạm HTTP/Kafka tới `inventory_service`, `payment_order_service`, `shipping_service`.
-> 
+> Mục đích: mô tả **luồng order flow theo file** (file nào gọi/xử lý file nào, dữ liệu đi qua đâu) để AI/dev khác đọc
+> nhanh codebase.
+>
+> Phạm vi: `order_service` là trung tâm (`place_order`), có các điểm chạm HTTP/Kafka tới `inventory_service`,
+`payment_order_service`, `shipping_service`.
+>
 > Lưu ý: đây là **flowchart theo file/step**, **không phải sequence diagram theo service lifeline**.
 
 ## 1) Luồng chính: tạo order -> reserve stock -> payment -> shipment
@@ -61,34 +63,42 @@ flowchart LR
 
 ## 3) File nào chịu trách nhiệm gì (theo flow)
 
-| File | Vai trò trong flow |
-|---|---|
-| `order_service/.../adapter/inbound/rest/OrderController.java` | Entrypoint HTTP (`placeOrder`, `previewOrder`, `search`, `executeSingleAfterCreation`, `getOrder`). |
-| `order_service/.../adapter/inbound/rest/mapper/OrderRestMapper.java` | Map request -> command/response. |
-| `order_service/.../app/service/PlaceOrderApplicationService.java` | Orchestrate tạo order: validate, idempotency key, lưu order + outbox `OrderPlaced`, gọi reserve stock, quyết định nhánh tiếp theo. |
-| `order_service/.../app/service/OrderPaymentTrackingService.java` | Tạo payment command sau reserve; xử lý payment result; settle stock với inventory; fail-open/cancel. |
-| `order_service/.../app/service/OrderShipmentTrackingService.java` | Áp shipment result vào trạng thái order. |
-| `order_service/.../adapter/outbound/client/InventoryClient.java` | HTTP call sang inventory (reserve/commit/release stock). |
-| `order_service/.../adapter/outbound/client/PaymentOrderClient.java` | HTTP call tra cứu payment order (dùng bởi `findPaymentByOrderId`). |
-| `order_service/.../adapter/outbound/messaging/OrderOutboxAdapter.java` | Ghi outbox event `OrderPlaced`. |
-| `order_service/.../adapter/outbound/messaging/PaymentCommandAdapter.java` | Ghi outbox command `CreatePaymentOrderCommand` (topic `order.create_payment.command.payment_order`). |
-| `order_service/.../adapter/outbound/messaging/ShipmentCommandAdapter.java` | Ghi outbox command `CreateShipmentCommand` (topic `order.create_shipment.command.shipping`). |
-| `order_service/.../adapter/inbound/messaging/PaymentOrderResolvedListener.java` | Consume payment reply (`payment_order.payment_result.reply.order`), dedup inbox, apply result trong tx, rồi settle stock. |
-| `order_service/.../adapter/inbound/messaging/ShipmentResolvedListener.java` | Consume shipment reply (`shipping.shipment_result.reply.order`), dedup inbox, apply result trong tx. |
-| `order_service/.../app/port/outbound/persistence/*` + `.../adapter/outbound/persistence/r2dbc/*` | Lưu order/inbox/outbox và update trạng thái có điều kiện (`update*IfIn` / `updatePaymentResultIfIn` / `updateShipmentResultIfIn`). |
-| `order_service/.../domain/*` (`OrderAggregateRoot`, `OrderFlowKeys`, `OrderStatus`, event/command POJO) | Rule dữ liệu/trạng thái và key idempotent cho flow. |
+| File                                                                                                    | Vai trò trong flow                                                                                                                 |
+|---------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
+| `order_service/.../adapter/inbound/rest/OrderController.java`                                           | Entrypoint HTTP (`placeOrder`, `previewOrder`, `search`, `executeSingleAfterCreation`, `getOrder`).                                |
+| `order_service/.../adapter/inbound/rest/mapper/OrderRestMapper.java`                                    | Map request -> command/response.                                                                                                   |
+| `order_service/.../app/service/PlaceOrderApplicationService.java`                                       | Orchestrate tạo order: validate, idempotency key, lưu order + outbox `OrderPlaced`, gọi reserve stock, quyết định nhánh tiếp theo. |
+| `order_service/.../app/service/OrderPaymentTrackingService.java`                                        | Tạo payment command sau reserve; xử lý payment result; settle stock với inventory; fail-open/cancel.                               |
+| `order_service/.../app/service/OrderShipmentTrackingService.java`                                       | Áp shipment result vào trạng thái order.                                                                                           |
+| `order_service/.../adapter/outbound/client/InventoryClient.java`                                        | HTTP call sang inventory (reserve/commit/release stock).                                                                           |
+| `order_service/.../adapter/outbound/client/PaymentOrderClient.java`                                     | HTTP call tra cứu payment order (dùng bởi `findPaymentByOrderId`).                                                                 |
+| `order_service/.../adapter/outbound/messaging/OrderOutboxAdapter.java`                                  | Ghi outbox event `OrderPlaced`.                                                                                                    |
+| `order_service/.../adapter/outbound/messaging/PaymentCommandAdapter.java`                               | Ghi outbox command `CreatePaymentOrderCommand` (topic `order.create_payment.command.payment_order`).                               |
+| `order_service/.../adapter/outbound/messaging/ShipmentCommandAdapter.java`                              | Ghi outbox command `CreateShipmentCommand` (topic `order.create_shipment.command.shipping`).                                       |
+| `order_service/.../adapter/inbound/messaging/PaymentOrderResolvedListener.java`                         | Consume payment reply (`payment_order.payment_result.reply.order`), dedup inbox, apply result trong tx, rồi settle stock.          |
+| `order_service/.../adapter/inbound/messaging/ShipmentResolvedListener.java`                             | Consume shipment reply (`shipping.shipment_result.reply.order`), dedup inbox, apply result trong tx.                               |
+| `order_service/.../app/port/outbound/persistence/*` + `.../adapter/outbound/persistence/r2dbc/*`        | Lưu order/inbox/outbox và update trạng thái có điều kiện (`update*IfIn` / `updatePaymentResultIfIn` / `updateShipmentResultIfIn`). |
+| `order_service/.../domain/*` (`OrderAggregateRoot`, `OrderFlowKeys`, `OrderStatus`, event/command POJO) | Rule dữ liệu/trạng thái và key idempotent cho flow.                                                                                |
 
 ## 4) Điểm chạm ngoài order_service (để trace end-to-end)
 
 - Reserve stock: `InventoryClient` (HTTP) -> `inventory_service`.
-- Payment command: `PaymentCommandAdapter` (outbox/Kafka) -> `payment_order_service` xử lý -> reply `PaymentOrderResolved` về `PaymentOrderResolvedListener`.
-- Shipment command: `ShipmentCommandAdapter` (outbox/Kafka, chỉ khi payment `SUCCEEDED`) -> `shipping_service` xử lý -> reply `ShipmentResolved` về `ShipmentResolvedListener`.
+- Payment command: `PaymentCommandAdapter` (outbox/Kafka) -> `payment_order_service` xử lý -> reply
+  `PaymentOrderResolved` về `PaymentOrderResolvedListener`.
+- Shipment command: `ShipmentCommandAdapter` (outbox/Kafka, chỉ khi payment `SUCCEEDED`) -> `shipping_service` xử lý ->
+  reply `ShipmentResolved` về `ShipmentResolvedListener`.
 
 ## 5) Ghi chú bất biến / hành vi quan trọng (đúng theo code hiện tại)
 
 - **Idempotency tạo order**: cùng `Idempotency-Key` + cùng payload => trả lại order cũ; khác payload => `409 CONFLICT`.
-- **Ranh giới transaction**: `placeOrder()` lưu `orders + order_items + outbox(OrderPlaced)` trong transaction; **sau commit** mới gọi inventory reserve (không giữ DB tx lúc gọi HTTP).
-- **Guard chống duplicate payment command**: `createPaymentAfterStockReservation()` chỉ publish command khi chuyển `PENDING -> PAYMENT_PROCESSING` thành công (`updateStatusIfIn`).
-- **Payment result**: listener validate + dedup inbox (`order.payment_result`, key theo `orderId`), apply result trong transaction; `settleStockReservation()` chạy sau commit và là idempotent (retry an toàn). Shipment command chỉ ghi khi payment `SUCCEEDED` và update trạng thái thực sự xảy ra (`> 0`).
-- **Shipment result**: dedup inbox (`order.shipment_result`, key theo `orderId`), rồi áp trạng thái trong transaction (`CREATED -> SHIPPED`, `FAILED -> giữ PAYMENT_PROCESSED + ghi lỗi`).
-- **Lỗi giữa chừng**: reserve/payment-command lỗi có thể đi qua `failOpenOrder()` để đóng order đang mở (`PENDING`/`PAYMENT_PROCESSING`) thành `CANCELLED` (kèm error).
+- **Ranh giới transaction**: `placeOrder()` lưu `orders + order_items + outbox(OrderPlaced)` trong transaction; **sau
+  commit** mới gọi inventory reserve (không giữ DB tx lúc gọi HTTP).
+- **Guard chống duplicate payment command**: `createPaymentAfterStockReservation()` chỉ publish command khi chuyển
+  `PENDING -> PAYMENT_PROCESSING` thành công (`updateStatusIfIn`).
+- **Payment result**: listener validate + dedup inbox (`order.payment_result`, key theo `orderId`), apply result trong
+  transaction; `settleStockReservation()` chạy sau commit và là idempotent (retry an toàn). Shipment command chỉ ghi khi
+  payment `SUCCEEDED` và update trạng thái thực sự xảy ra (`> 0`).
+- **Shipment result**: dedup inbox (`order.shipment_result`, key theo `orderId`), rồi áp trạng thái trong transaction (
+  `CREATED -> SHIPPED`, `FAILED -> giữ PAYMENT_PROCESSED + ghi lỗi`).
+- **Lỗi giữa chừng**: reserve/payment-command lỗi có thể đi qua `failOpenOrder()` để đóng order đang mở (`PENDING`/
+  `PAYMENT_PROCESSING`) thành `CANCELLED` (kèm error).

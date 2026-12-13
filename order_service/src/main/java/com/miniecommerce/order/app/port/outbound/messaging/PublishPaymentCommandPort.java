@@ -4,5 +4,5 @@ import com.miniecommerce.order.domain.OrderFlowPojo.PaymentCommand;
 import reactor.core.publisher.Mono;
 
 public interface PublishPaymentCommandPort {
-  Mono<Void> publish(PaymentCommand command);
+    Mono<Void> publish(PaymentCommand command);
 }

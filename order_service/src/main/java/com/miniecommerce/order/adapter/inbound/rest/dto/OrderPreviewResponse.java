@@ -22,9 +22,12 @@ public record OrderPreviewResponse(
             boolean available) {
     }
 
-    public record ShippingOptionResponse(String code, String name, long baseFee) {
+    public record ShippingOptionResponse(String code,
+            String name,
+            long baseFee) {
     }
 
-    public record PaymentOptionResponse(String code, String name) {
+    public record PaymentOptionResponse(String code,
+            String name) {
     }
 }

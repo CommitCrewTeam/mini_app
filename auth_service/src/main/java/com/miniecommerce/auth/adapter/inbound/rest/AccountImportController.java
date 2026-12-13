@@ -30,39 +30,39 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AccountImportController {
 
-  private final BatchJobSubmitter accountBatchJobSubmitter;
-  private final Job accountImportJob;
-  private final FileUtil fileUtil;
+    private final BatchJobSubmitter accountBatchJobSubmitter;
+    private final Job accountImportJob;
+    private final FileUtil fileUtil;
 
-  @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-  @ResponseStatus(HttpStatus.ACCEPTED)
-  public ApiResponse<Long> importAccounts(@RequestParam("file") MultipartFile file) {
-    Path input = fileUtil.allocate("accounts-", suffixOf(file.getOriginalFilename()));
-    try {
-      file.transferTo(input);
-      JobExecution execution =
-          accountBatchJobSubmitter.submitJob(
-              accountImportJob,
-              new JobParametersBuilder()
-                  .addString("inputFile", input.toAbsolutePath().toString())
-                  .addString("runId", UUID.randomUUID().toString())
-                  .toJobParameters(),
-              () -> fileUtil.deleteQuietly(input));
-      return ApiResponse.success(execution.getId(), "Account import submitted");
-    } catch (AppException error) {
-      fileUtil.deleteQuietly(input);
-      throw error;
-    } catch (IOException | RuntimeException error) {
-      fileUtil.deleteQuietly(input);
-      throw new AppException(ErrorCode.INTERNAL_ERROR, "Cannot import accounts", error);
+    @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public ApiResponse<Long> importAccounts(@RequestParam("file") MultipartFile file) {
+        Path input = fileUtil.allocate("accounts-", suffixOf(file.getOriginalFilename()));
+        try {
+            file.transferTo(input);
+            JobExecution execution =
+                    accountBatchJobSubmitter.submitJob(
+                            accountImportJob,
+                            new JobParametersBuilder()
+                                    .addString("inputFile", input.toAbsolutePath().toString())
+                                    .addString("runId", UUID.randomUUID().toString())
+                                    .toJobParameters(),
+                            () -> fileUtil.deleteQuietly(input));
+            return ApiResponse.success(execution.getId(), "Account import submitted");
+        } catch (AppException error) {
+            fileUtil.deleteQuietly(input);
+            throw error;
+        } catch (IOException | RuntimeException error) {
+            fileUtil.deleteQuietly(input);
+            throw new AppException(ErrorCode.INTERNAL_ERROR, "Cannot import accounts", error);
+        }
     }
-  }
 
-  private static String suffixOf(String filename) {
-    if (filename == null) {
-      return ".xlsx";
+    private static String suffixOf(String filename) {
+        if (filename == null) {
+            return ".xlsx";
+        }
+        String lower = filename.toLowerCase(Locale.ROOT);
+        return lower.endsWith(".csv") ? ".csv" : ".xlsx";
     }
-    String lower = filename.toLowerCase(Locale.ROOT);
-    return lower.endsWith(".csv") ? ".csv" : ".xlsx";
-  }
 }

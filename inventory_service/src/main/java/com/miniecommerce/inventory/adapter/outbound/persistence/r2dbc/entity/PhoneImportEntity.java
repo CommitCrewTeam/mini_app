@@ -1,7 +1,9 @@
 package com.miniecommerce.inventory.adapter.outbound.persistence.r2dbc.entity;
 
 import com.miniecommerce.inventory.domain.enums.ImportMode;
+
 import java.time.OffsetDateTime;
+
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;

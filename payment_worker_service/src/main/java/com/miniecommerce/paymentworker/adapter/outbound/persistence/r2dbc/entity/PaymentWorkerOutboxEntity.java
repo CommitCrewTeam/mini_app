@@ -9,7 +9,9 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
-/** Outbox row waiting for the publishing job to send it to Kafka. */
+/**
+ * Outbox row waiting for the publishing job to send it to Kafka.
+ */
 @Table("payment_worker_outbox")
 @Getter
 @Setter
@@ -18,10 +20,11 @@ import org.springframework.data.relational.core.mapping.Table;
 @Builder
 public class PaymentWorkerOutboxEntity {
 
-  @Id private String id;
-  @Column("order_id")
-  private String orderId;
-  private String eventType;
-  private String topic;
-  private String payload;
+    @Id
+    private String id;
+    @Column("order_id")
+    private String orderId;
+    private String eventType;
+    private String topic;
+    private String payload;
 }

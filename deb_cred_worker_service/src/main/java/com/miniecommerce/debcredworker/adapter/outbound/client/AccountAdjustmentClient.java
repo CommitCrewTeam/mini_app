@@ -12,5 +12,5 @@ public interface AccountAdjustmentClient {
 
     @PostMapping("/internal/v1/accounts/adjustments")
     AdjustmentReplyDto adjust(@RequestHeader("Idempotency-Key") String key,
-            @RequestBody AdjustmentCommandDto command);
+                              @RequestBody AdjustmentCommandDto command);
 }

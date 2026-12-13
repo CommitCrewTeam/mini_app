@@ -2,11 +2,14 @@ package com.miniecommerce.common.transaction;
 
 import java.sql.SQLException;
 import javax.sql.DataSource;
+
 import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.jdbc.datasource.ConnectionHolder;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-/** Labels the already-bound JDBC connection; never opens a separate connection. */
+/**
+ * Labels the already-bound JDBC connection; never opens a separate connection.
+ */
 public final class PostgresTransactionNameBinder implements TransactionNameBinder {
     private static final String SQL = "SELECT set_config('application_name', ?, true)";
     private final DataSource dataSource;

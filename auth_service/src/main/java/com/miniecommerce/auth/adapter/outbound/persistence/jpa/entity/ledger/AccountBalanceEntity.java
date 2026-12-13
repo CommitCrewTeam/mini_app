@@ -2,6 +2,7 @@ package com.miniecommerce.auth.adapter.outbound.persistence.jpa.entity.ledger;
 
 import com.miniecommerce.common.anotation.KeyTakeWay;
 import com.miniecommerce.common.anotation.KeyTakeWayType;
+
 import java.time.Instant;
 
 import jakarta.persistence.Column;
@@ -38,34 +39,36 @@ import lombok.ToString;
 @ToString(onlyExplicitlyIncluded = true)
 public class AccountBalanceEntity {
 
-  @Id
-  @EqualsAndHashCode.Include
-  @ToString.Include
-  @Column(name = "account_id", nullable = false, updatable = false)
-  private Long accountId;
+    @Id
+    @EqualsAndHashCode.Include
+    @ToString.Include
+    @Column(name = "account_id", nullable = false, updatable = false)
+    private Long accountId;
 
-  @JdbcTypeCode(SqlTypes.CHAR)
-  @Column(name = "currency", nullable = false, length = 3)
-  private String currency;
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "currency", nullable = false, length = 3)
+    private String currency;
 
-  /** Booked balance in the smallest currency unit. */
-  @ToString.Include
-  @Column(name = "balance", nullable = false)
-  private long balance;
+    /**
+     * Booked balance in the smallest currency unit.
+     */
+    @ToString.Include
+    @Column(name = "balance", nullable = false)
+    private long balance;
 
-  @Column(name = "held_amount", nullable = false)
-  private long heldAmount;
+    @Column(name = "held_amount", nullable = false)
+    private long heldAmount;
 
-  @Version
-  @Column(name = "version", nullable = false)
-  private Long version;
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
 
-  @Column(name = "updated_at", nullable = false)
-  private Instant updatedAt;
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
 
-  @PrePersist
-  @PreUpdate
-  void touch() {
-    updatedAt = Instant.now();
-  }
+    @PrePersist
+    @PreUpdate
+    void touch() {
+        updatedAt = Instant.now();
+    }
 }

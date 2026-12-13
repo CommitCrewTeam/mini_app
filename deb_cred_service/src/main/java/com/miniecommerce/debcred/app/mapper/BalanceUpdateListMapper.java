@@ -15,5 +15,5 @@ public interface BalanceUpdateListMapper {
     @Mapping(target = "warningCount", source = "summary.warningEntries")
     @Mapping(target = "invalidCount", source = "summary.invalidEntries")
     BalanceUpdateListItem toListItem(BalanceUpdateImport balanceImport,
-            BalanceUpdateApprovalSummary summary);
+                                     BalanceUpdateApprovalSummary summary);
 }

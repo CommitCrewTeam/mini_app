@@ -25,49 +25,49 @@ import lombok.Setter;
 @Builder
 public class LedgerHoldEntity {
 
-  @Id
-  @Column(name = "id", nullable = false, length = 64)
-  private String id;
+    @Id
+    @Column(name = "id", nullable = false, length = 64)
+    private String id;
 
-  @Column(name = "reference_id", nullable = false, unique = true, length = 64)
-  private String referenceId;
+    @Column(name = "reference_id", nullable = false, unique = true, length = 64)
+    private String referenceId;
 
-  @Column(name = "account_id", nullable = false)
-  private Long accountId;
+    @Column(name = "account_id", nullable = false)
+    private Long accountId;
 
-  @Column(name = "settlement_account", nullable = false)
-  private Long settlementAccount;
+    @Column(name = "settlement_account", nullable = false)
+    private Long settlementAccount;
 
-  @Column(name = "amount", nullable = false)
-  private long amount;
+    @Column(name = "amount", nullable = false)
+    private long amount;
 
-  @Column(name = "currency", nullable = false, length = 3)
-  private String currency;
+    @Column(name = "currency", nullable = false, length = 3)
+    private String currency;
 
-  @Column(name = "status", nullable = false, length = 32)
-  private String status;
+    @Column(name = "status", nullable = false, length = 32)
+    private String status;
 
-  @Column(name = "ledger_txn_id")
-  private UUID ledgerTxnId;
+    @Column(name = "ledger_txn_id")
+    private UUID ledgerTxnId;
 
-  @Column(name = "failure_code", length = 100)
-  private String failureCode;
+    @Column(name = "failure_code", length = 100)
+    private String failureCode;
 
-  @Column(name = "created_at", nullable = false)
-  private Instant createdAt;
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt;
 
-  @Column(name = "updated_at", nullable = false)
-  private Instant updatedAt;
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
 
-  @PrePersist
-  void onCreate() {
-    Instant now = Instant.now();
-    if (createdAt == null) createdAt = now;
-    if (updatedAt == null) updatedAt = now;
-  }
+    @PrePersist
+    void onCreate() {
+        Instant now = Instant.now();
+        if (createdAt == null) createdAt = now;
+        if (updatedAt == null) updatedAt = now;
+    }
 
-  @PreUpdate
-  void onUpdate() {
-    updatedAt = Instant.now();
-  }
+    @PreUpdate
+    void onUpdate() {
+        updatedAt = Instant.now();
+    }
 }

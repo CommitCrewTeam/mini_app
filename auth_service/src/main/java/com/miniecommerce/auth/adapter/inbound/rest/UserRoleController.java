@@ -26,19 +26,19 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class UserRoleController {
 
-  private final AssignRoleUseCase assignRoleUseCase;
-  private final ListUsersUseCase listUsersUseCase;
+    private final AssignRoleUseCase assignRoleUseCase;
+    private final ListUsersUseCase listUsersUseCase;
 
-  // Demo storefront customer picker needs this list without signing in.
-  @GetMapping
-  public ResponseEntity<ApiResponse<List<AuthUserResult>>> listUsers() {
-    return ResponseEntity.ok(ApiResponse.success(listUsersUseCase.listUsers()));
-  }
+    // Demo storefront customer picker needs this list without signing in.
+    @GetMapping
+    public ResponseEntity<ApiResponse<List<AuthUserResult>>> listUsers() {
+        return ResponseEntity.ok(ApiResponse.success(listUsersUseCase.listUsers()));
+    }
 
-  @PostMapping("/{userId}/roles")
-  public ResponseEntity<ApiResponse<Void>> addRole(
-      @PathVariable Long userId, @Valid @RequestBody AddRoleRequest request) {
-    assignRoleUseCase.assign(new AssignRoleCommand(userId, request.roleCode()));
-    return ResponseEntity.ok(ApiResponse.success(null, "Role assigned successfully"));
-  }
+    @PostMapping("/{userId}/roles")
+    public ResponseEntity<ApiResponse<Void>> addRole(
+            @PathVariable Long userId, @Valid @RequestBody AddRoleRequest request) {
+        assignRoleUseCase.assign(new AssignRoleCommand(userId, request.roleCode()));
+        return ResponseEntity.ok(ApiResponse.success(null, "Role assigned successfully"));
+    }
 }

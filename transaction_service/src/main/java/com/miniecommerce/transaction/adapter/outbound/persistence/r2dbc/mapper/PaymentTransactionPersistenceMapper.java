@@ -10,12 +10,12 @@ import org.springframework.stereotype.Component;
 @Component
 public class PaymentTransactionPersistenceMapper {
 
-  public PaymentTransactionRecord toDomain(PaymentTransactionEntity row) {
-    return new PaymentTransactionRecord(
-        new PaymentCommand(row.id(), row.sourceAccount(), row.amount(), row.currency(), SagaStepFail.fromNames(row.sagaStepFail())),
-        PaymentStatus.valueOf(row.status()),
-        row.holdId(),
-        row.ledgerTxnId(),
-        row.settlementAccount());
-  }
+    public PaymentTransactionRecord toDomain(PaymentTransactionEntity row) {
+        return new PaymentTransactionRecord(
+                new PaymentCommand(row.id(), row.sourceAccount(), row.amount(), row.currency(), SagaStepFail.fromNames(row.sagaStepFail())),
+                PaymentStatus.valueOf(row.status()),
+                row.holdId(),
+                row.ledgerTxnId(),
+                row.settlementAccount());
+    }
 }

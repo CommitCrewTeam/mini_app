@@ -11,6 +11,7 @@ import com.miniecommerce.order.app.port.outbound.persistence.BlockingOrderBatchI
 import com.miniecommerce.order.domain.OrderBatchDraft;
 import com.miniecommerce.order.domain.enums.OrderBatchDraftStatus;
 import com.miniecommerce.order.domain.enums.OrderBatchImportStatus;
+
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -18,6 +19,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
 
@@ -81,9 +83,9 @@ public class BlockingOrderBatchImportRepositoryAdapter
 
     @Override
     @FlowStep(
-      flow = "place_order",
-      id = "order.approve_batch_chunk",
-      next = @FlowNext(step = "order.await_execute", via = FlowTransport.LOCAL, when = "Approved drafts"))
+            flow = "place_order",
+            id = "order.approve_batch_chunk",
+            next = @FlowNext(step = "order.await_execute", via = FlowTransport.LOCAL, when = "Approved drafts"))
     public void approveChunk(Long batchId, List<OrderBatchDraft> drafts) {
         if (drafts.isEmpty()) return;
 
@@ -129,6 +131,8 @@ public class BlockingOrderBatchImportRepositoryAdapter
     }
 
     private record ApprovedOrder(
-            OrderBatchDraft draft, Long orderId, long totalAmount) {
+            OrderBatchDraft draft,
+            Long orderId,
+            long totalAmount) {
     }
 }

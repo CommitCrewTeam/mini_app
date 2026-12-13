@@ -17,6 +17,6 @@ import org.springframework.data.relational.core.mapping.Table;
 @AllArgsConstructor
 public class InboxEntity {
 
-  private String consumer;
-  private Long eventId;
+    private String consumer;
+    private Long eventId;
 }

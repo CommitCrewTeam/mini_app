@@ -8,14 +8,14 @@ import reactor.core.publisher.Mono;
 @RestController
 @RequestMapping("/api/v1/orders")
 public class OrderPaymentController {
-  private final OrderPaymentTrackingService service;
+    private final OrderPaymentTrackingService service;
 
-  public OrderPaymentController(OrderPaymentTrackingService service) {
-    this.service = service;
-  }
+    public OrderPaymentController(OrderPaymentTrackingService service) {
+        this.service = service;
+    }
 
-  @GetMapping("/{id}/payment")
-  public Mono<PaymentView> findPaymentByOrderId(@PathVariable Long id) {
-    return service.findPaymentByOrderId(id);
-  }
+    @GetMapping("/{id}/payment")
+    public Mono<PaymentView> findPaymentByOrderId(@PathVariable Long id) {
+        return service.findPaymentByOrderId(id);
+    }
 }

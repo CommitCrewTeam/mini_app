@@ -6,17 +6,17 @@ import java.util.UUID;
 import com.miniecommerce.auth.domain.LedgerPojo.HoldSnapshot;
 
 public interface LedgerHoldPort {
-  int insertIfAbsent(
-      String id,
-      String referenceId,
-      Long accountId,
-      Long settlementAccount,
-      long amount,
-      String currency);
+    int insertIfAbsent(
+            String id,
+            String referenceId,
+            Long accountId,
+            Long settlementAccount,
+            long amount,
+            String currency);
 
-  Optional<HoldSnapshot> findForUpdate(String id);
+    Optional<HoldSnapshot> findForUpdate(String id);
 
-  int updateStatus(String id, String status, UUID ledgerTxnId);
+    int updateStatus(String id, String status, UUID ledgerTxnId);
 
-  int reject(String id, String status, String failureCode);
+    int reject(String id, String status, String failureCode);
 }

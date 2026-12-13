@@ -15,9 +15,13 @@ import java.lang.annotation.Target;
 @Target({ElementType.TYPE, ElementType.FIELD, ElementType.METHOD, ElementType.RECORD_COMPONENT, ElementType.PACKAGE})
 @Retention(RetentionPolicy.RUNTIME)
 public @interface KeyTakeWay {
-  /** Category of the note. */
-  KeyTakeWayType type() default KeyTakeWayType.PERSISTENCE;
+    /**
+     * Category of the note.
+     */
+    KeyTakeWayType type() default KeyTakeWayType.PERSISTENCE;
 
-  /** Human-readable note. Keep it short and concrete. */
-  String message() default "";
+    /**
+     * Human-readable note. Keep it short and concrete.
+     */
+    String message() default "";
 }

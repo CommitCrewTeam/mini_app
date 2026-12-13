@@ -16,7 +16,9 @@ public final class BatchJobSubmitter {
         this.launcher = launcher;
     }
 
-    /** Submits a job and handles submission failure. */
+    /**
+     * Submits a job and handles submission failure.
+     */
     public JobExecution submitJob(Job job, JobParameters parameters, Runnable onSubmissionFailed) {
         try {
             var execution = launcher.run(job, parameters);

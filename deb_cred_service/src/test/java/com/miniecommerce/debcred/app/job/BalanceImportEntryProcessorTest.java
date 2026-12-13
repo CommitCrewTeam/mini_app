@@ -11,7 +11,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.support.transaction.ResourcelessTransactionManager;
 
-/** Every non-blank CSV row must reach the writer; a blank line stops the run. */
+/**
+ * Every non-blank CSV row must reach the writer; a blank line stops the run.
+ */
 class BalanceImportEntryProcessorTest {
 
     private final BalanceImportJob job = new BalanceImportJob(

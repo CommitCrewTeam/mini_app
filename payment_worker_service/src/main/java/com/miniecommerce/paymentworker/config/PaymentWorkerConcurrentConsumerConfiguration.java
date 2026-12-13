@@ -16,16 +16,16 @@ import org.springframework.kafka.core.ConsumerFactory;
  */
 @Configuration
 public class PaymentWorkerConcurrentConsumerConfiguration {
-  public static final int CONSUMER_COUNT = 3;
+    public static final int CONSUMER_COUNT = 3;
 
-  @Bean(name = "paymentWorkerConcurrentKafkaListenerContainerFactory")
-  public ConcurrentKafkaListenerContainerFactory<Object, Object>
-      paymentWorkerConcurrentKafkaListenerContainerFactory(
-          ConcurrentKafkaListenerContainerFactoryConfigurer configurer,
-          ConsumerFactory<Object, Object> consumerFactory) {
-    var factory = new ConcurrentKafkaListenerContainerFactory<>();
-    configurer.configure(factory, consumerFactory);
-    factory.setConcurrency(CONSUMER_COUNT);
-    return factory;
-  }
+    @Bean(name = "paymentWorkerConcurrentKafkaListenerContainerFactory")
+    public ConcurrentKafkaListenerContainerFactory<Object, Object>
+    paymentWorkerConcurrentKafkaListenerContainerFactory(
+            ConcurrentKafkaListenerContainerFactoryConfigurer configurer,
+            ConsumerFactory<Object, Object> consumerFactory) {
+        var factory = new ConcurrentKafkaListenerContainerFactory<>();
+        configurer.configure(factory, consumerFactory);
+        factory.setConcurrency(CONSUMER_COUNT);
+        return factory;
+    }
 }
