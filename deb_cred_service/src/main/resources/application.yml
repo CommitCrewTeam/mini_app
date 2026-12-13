@@ -39,6 +39,10 @@ app:
     batch-size: ${APPROVAL_BATCH_SIZE:200}
   import:
     batch-size: ${IMPORT_BATCH_SIZE:200}
+    # Profiling only: >0 keeps each validation DB transaction open this many seconds
+    # (SET LOCAL application_name + pg_sleep) so it can be seen in pg_stat_activity.
+    profile:
+      tx-hold-seconds: ${IMPORT_PROFILE_TX_HOLD_SECONDS:10}
   auth:
     url: ${AUTH_URL:http://localhost:6003}
   worker:

@@ -15,6 +15,7 @@ import com.miniecommerce.debcred.domain.BalanceUpdateEntry;
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.AccountBalanceSnapshot;
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateSourceRow;
 import com.miniecommerce.debcred.domain.enums.BalanceUpdateImportStatus;
+import jakarta.persistence.EntityManager;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Iterator;
@@ -23,6 +24,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import org.hibernate.Session;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobParametersBuilder;
@@ -224,8 +226,11 @@ public class BalanceImportJob {
     @StepScope
     public ItemWriter<BalanceUpdateEntry> balanceValidationWriter(
             @Value("#{jobParameters['importId']}") Long importId,
-            AccountBalanceQueryPort accounts, BalanceUpdateEntryRepositoryPort entries) {
-        return new ValidationWriter(importId, accounts, entries, transactions);
+            AccountBalanceQueryPort accounts, BalanceUpdateEntryRepositoryPort entries,
+            EntityManager entityManager,
+            @Value("${app.import.profile.tx-hold-seconds:10}") int txHoldSeconds) {
+        return new ValidationWriter(importId, accounts, entries, transactions,
+                entityManager, txHoldSeconds);
     }
 
     @Bean(VALIDATION_STEP)
@@ -278,13 +283,18 @@ public class BalanceImportJob {
         private final AccountBalanceQueryPort accounts;
         private final BalanceUpdateEntryRepositoryPort entries;
         private final TransactionRunner transactions;
+        private final EntityManager entityManager;
+        private final int txHoldSeconds;
 
         ValidationWriter(Long importId, AccountBalanceQueryPort accounts,
-                BalanceUpdateEntryRepositoryPort entries, TransactionRunner transactions) {
+                BalanceUpdateEntryRepositoryPort entries, TransactionRunner transactions,
+                EntityManager entityManager, int txHoldSeconds) {
             this.importId = importId;
             this.accounts = accounts;
             this.entries = entries;
             this.transactions = transactions;
+            this.entityManager = entityManager;
+            this.txHoldSeconds = txHoldSeconds;
         }
 
         @Override
@@ -306,6 +316,26 @@ public class BalanceImportJob {
                             entry.getAccountId() == null ? null : snapshots.get(entry.getAccountId()));
                 }
                 entries.saveImportValidationResults(rows);
+                holdTransactionOpenForProfiling();
+            });
+        }
+
+        /**
+         * Profiling-only hook (disabled by default). Keeps the JPA transaction open and visible in
+         * {@code pg_stat_activity} after the writes, so row locks and transaction age can be inspected.
+         * {@code SET LOCAL application_name} names the transaction in Postgres; {@code pg_sleep} keeps
+         * it in the {@code active} state instead of {@code idle in transaction}.
+         */
+        private void holdTransactionOpenForProfiling() {
+            if (txHoldSeconds <= 0) {
+                return;
+            }
+            entityManager.unwrap(Session.class).doWork(connection -> {
+                try (var statement = connection.createStatement()) {
+                    statement.execute(
+                            "SET LOCAL application_name = 'debcred:balance-import:validate'");
+                    statement.execute("SELECT pg_sleep(" + txHoldSeconds + ")");
+                }
             });
         }
     }
