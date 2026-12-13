@@ -9,10 +9,6 @@ public class BalanceUpdateImport {
     private Long id;
     private String uploadFileName;
     private BalanceUpdateImportStatus status;
-    private long totalCount;
-    private long validCount;
-    private long warningCount;
-    private long invalidCount;
     private String error;
     private Long version;
     private OffsetDateTime createdAt;
@@ -22,15 +18,10 @@ public class BalanceUpdateImport {
     }
 
     public BalanceUpdateImport(Long id, String uploadFileName, BalanceUpdateImportStatus status,
-            long totalCount, long validCount, long warningCount, long invalidCount, String error,
-            Long version, OffsetDateTime createdAt, OffsetDateTime updatedAt) {
+            String error, Long version, OffsetDateTime createdAt, OffsetDateTime updatedAt) {
         this.id = id;
         this.uploadFileName = uploadFileName;
         this.status = status;
-        this.totalCount = totalCount;
-        this.validCount = validCount;
-        this.warningCount = warningCount;
-        this.invalidCount = invalidCount;
         this.error = error;
         this.version = version;
         this.createdAt = createdAt;
@@ -40,7 +31,7 @@ public class BalanceUpdateImport {
     public static BalanceUpdateImport uploading(String uploadFileName) {
         OffsetDateTime now = OffsetDateTime.now();
         return new BalanceUpdateImport(null, uploadFileName, BalanceUpdateImportStatus.UPLOAD_IN_PROGRESS,
-                0, 0, 0, 0, null, null, now, now);
+                null, null, now, now);
     }
 
     /** After upload validation an import needs at least one entry and no INVALID entries. */
@@ -54,16 +45,9 @@ public class BalanceUpdateImport {
         return summary.warningEntries() > 0;
     }
 
-    /**
-     * Applies the upload outcome. Counts are stored on the header so the list/stat views stay
-     * stable even after entries become QUEUED during approval.
-     */
+    /** Applies the upload outcome; count views always read the entry table instead. */
     public void applyUploadResult(long totalCount, long validCount, long warningCount, long invalidCount,
             String error) {
-        this.totalCount = totalCount;
-        this.validCount = validCount;
-        this.warningCount = warningCount;
-        this.invalidCount = invalidCount;
         this.error = error;
         this.status = isValidationValid(totalCount, validCount, warningCount, invalidCount)
                 ? BalanceUpdateImportStatus.VALIDATE_SUCCEEDED
@@ -122,38 +106,6 @@ public class BalanceUpdateImport {
 
     public void setStatus(BalanceUpdateImportStatus status) {
         this.status = status;
-    }
-
-    public long getTotalCount() {
-        return totalCount;
-    }
-
-    public void setTotalCount(long totalCount) {
-        this.totalCount = totalCount;
-    }
-
-    public long getValidCount() {
-        return validCount;
-    }
-
-    public void setValidCount(long validCount) {
-        this.validCount = validCount;
-    }
-
-    public long getWarningCount() {
-        return warningCount;
-    }
-
-    public void setWarningCount(long warningCount) {
-        this.warningCount = warningCount;
-    }
-
-    public long getInvalidCount() {
-        return invalidCount;
-    }
-
-    public void setInvalidCount(long invalidCount) {
-        this.invalidCount = invalidCount;
     }
 
     public String getError() {

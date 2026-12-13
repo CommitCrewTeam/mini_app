@@ -7,13 +7,11 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import org.springframework.transaction.annotation.Transactional;
 
 public interface AdjustmentAttemptJpaRepository
         extends JpaRepository<AdjustmentAttemptJpaEntity, Long> {
 
     @Modifying
-    @Transactional
     @Query(value = """
             INSERT INTO balance_update_attempt
                 (entry_id, message_id, import_id, account_id, direction, amount, currency, status)
@@ -30,7 +28,6 @@ public interface AdjustmentAttemptJpaRepository
             @Param("currency") String currency);
 
     @Modifying
-    @Transactional
     @Query(value = """
             UPDATE balance_update_attempt
             SET status = :status,

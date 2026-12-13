@@ -12,8 +12,6 @@ import java.util.Optional;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class BalanceUpdateImportRepositoryAdapter implements BalanceUpdateImportRepositoryPort {
@@ -22,10 +20,6 @@ public class BalanceUpdateImportRepositoryAdapter implements BalanceUpdateImport
             Map.entry("id", Long.class),
             Map.entry("uploadFileName", String.class),
             Map.entry("status", String.class),
-            Map.entry("totalCount", Long.class),
-            Map.entry("validCount", Long.class),
-            Map.entry("warningCount", Long.class),
-            Map.entry("invalidCount", Long.class),
             Map.entry("version", Long.class),
             Map.entry("error", String.class),
             Map.entry("createdAt", OffsetDateTime.class),
@@ -46,13 +40,11 @@ public class BalanceUpdateImportRepositoryAdapter implements BalanceUpdateImport
     }
 
     @Override
-    @Transactional
     public boolean claimForValidation(Long id) {
         return repository.claimImportForValidation(id) == 1;
     }
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean claimImportForApproval(BalanceUpdateImport header) {
         return repository.claimImportForApproval(header.getId(), header.getVersion()) == 1;
     }

@@ -1,7 +1,7 @@
 package com.miniecommerce.inventory.app.job;
 
+import com.miniecommerce.common.batch.SpringBatchSupport.JobLifeCycle;
 import com.miniecommerce.common.batch.BatchJobSubmitter;
-import com.miniecommerce.common.batch.SpringBatchSupport;
 import com.miniecommerce.inventory.app.port.outbound.phone.BlockingPhoneDraftRepositoryPort;
 import com.miniecommerce.inventory.app.port.outbound.phone.BlockingPhoneImportRepositoryPort;
 import com.miniecommerce.inventory.app.port.outbound.phone.BlockingPhoneRepositoryPort;
@@ -13,7 +13,6 @@ import com.miniecommerce.inventory.domain.PhoneImportPojo.PhoneImportMatch;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.batch.core.Job;
-import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobParametersBuilder;
 import org.springframework.batch.core.Step;
 import org.springframework.batch.core.configuration.annotation.StepScope;
@@ -55,11 +54,6 @@ public class PhoneImportValidationJob {
                 .toJobParameters(), () -> finishValidation(id, false)).getId();
     }
 
-    private void finishValidation(JobExecution execution) {
-        Long id = execution.getJobParameters().getLong("importId");
-        finishValidation(id, SpringBatchSupport.isJobCompleted(execution));
-    }
-
     private void finishValidation(Long id, boolean validationJobSucceeded) {
         phoneImportRepository.writeValidationResult(id, validationJobSucceeded,
                 PhoneDraft.approvableStatuses(), PhoneImport.validationResultStatuses());
@@ -69,7 +63,10 @@ public class PhoneImportValidationJob {
     public Job phoneValidateJob(JobRepository repository,
             @Qualifier(PhoneImportUtils.VALIDATE_STEP) Step validateStep) {
         return new JobBuilder(PhoneImportUtils.VALIDATE_JOB, repository).preventRestart()
-                .listener(SpringBatchSupport.afterJobFactory(this::finishValidation)).start(validateStep).build();
+                .listener(JobLifeCycle.afterJobFactory(execution -> {
+                    Long id = execution.getJobParameters().getLong("importId");
+                    finishValidation(id, JobLifeCycle.isJobCompleted(execution));
+                })).start(validateStep).build();
     }
 
     @Bean

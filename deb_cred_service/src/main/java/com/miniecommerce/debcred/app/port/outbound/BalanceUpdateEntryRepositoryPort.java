@@ -5,6 +5,7 @@ import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateApprovalS
 import com.miniecommerce.debcred.domain.enums.BalanceUpdateEntryStatus;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public interface BalanceUpdateEntryRepositoryPort {
@@ -14,7 +15,7 @@ public interface BalanceUpdateEntryRepositoryPort {
 
     List<BalanceUpdateEntry> findPage(Long importId, int page, int size);
 
-    /** Pending rows for one validation chunk; locks end with the query. */
+    /** Pending rows for one validation chunk. */
     List<BalanceUpdateEntry> findPendingValidationEntries(Long importId, int size);
 
     List<BalanceUpdateEntry> findApprovableEntries(Long importId, int size);
@@ -36,6 +37,9 @@ public interface BalanceUpdateEntryRepositoryPort {
     List<BalanceUpdateEntry> findApprovable(Long importId);
 
     BalanceUpdateApprovalSummary summarizeStatuses(Long importId);
+
+    /** Status counts for several imports in one query, keyed by import id. */
+    Map<Long, BalanceUpdateApprovalSummary> summarizeStatusesByImportIds(Collection<Long> importIds);
 
     List<BalanceUpdateEntryStatus> approvableStatuses();
 }

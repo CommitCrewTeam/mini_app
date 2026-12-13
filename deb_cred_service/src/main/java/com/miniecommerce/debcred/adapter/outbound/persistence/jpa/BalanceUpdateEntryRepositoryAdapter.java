@@ -15,8 +15,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRepositoryPort {
@@ -37,7 +35,6 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
     }
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void saveImportedEntries(Long importId, List<? extends BalanceUpdateEntry> entries) {
         if (entries.isEmpty()) {
             return;
@@ -59,19 +56,13 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
     }
 
     @Override
-    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public List<BalanceUpdateEntry> findPendingValidationEntries(Long importId, int size) {
-        return repository.findEntriesSkippingLocked(importId, size, PENDING).stream()
-                .map(mapper::toDomain)
-                .toList();
+        return findEntriesByStatus(importId, PENDING, size);
     }
 
     @Override
-    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public List<BalanceUpdateEntry> findApprovableEntries(Long importId, int size) {
-        return repository.findEntriesSkippingLocked(importId, size, APPROVABLE).stream()
-                .map(mapper::toDomain)
-                .toList();
+        return findEntriesByStatus(importId, APPROVABLE, size);
     }
 
     @Override
@@ -90,7 +81,6 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
     }
 
     @Override
-    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public Set<String> findDuplicateFakeKeys(Long importId, Collection<String> fakeKeys) {
         if (fakeKeys.isEmpty()) {
             return Set.of();
@@ -99,15 +89,20 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
     }
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void saveImportValidationResults(List<? extends BalanceUpdateEntry> entries) {
         updateEntriesIfVersionMatches(entries, PENDING);
     }
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public List<BalanceUpdateEntry> saveApprovalEntryChanges(List<BalanceUpdateEntry> entries) {
         return updateEntriesIfVersionMatches(entries, APPROVABLE);
+    }
+
+    private List<BalanceUpdateEntry> findEntriesByStatus(Long importId, List<String> statuses, int size) {
+        return repository.findByImportIdAndStatusInOrderByIdAsc(importId, statuses, PageRequest.of(0, size))
+                .stream()
+                .map(mapper::toDomain)
+                .toList();
     }
 
     /** One transaction per chunk; the affected-row count identifies individual version conflicts. */
@@ -142,17 +137,36 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
                 .collect(Collectors.toMap(
                         BalanceUpdateEntryJpaRepository.StatusCount::getStatus,
                         BalanceUpdateEntryJpaRepository.StatusCount::getCnt));
+        return summary(counts);
+    }
+
+    @Override
+    public Map<Long, BalanceUpdateApprovalSummary> summarizeStatusesByImportIds(Collection<Long> importIds) {
+        if (importIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Map<String, Long>> countsByImport = repository.summarizeStatusesByImportIds(importIds).stream()
+                .collect(Collectors.groupingBy(
+                        BalanceUpdateEntryJpaRepository.ImportStatusCount::getImportId,
+                        Collectors.toMap(
+                                BalanceUpdateEntryJpaRepository.ImportStatusCount::getStatus,
+                                BalanceUpdateEntryJpaRepository.ImportStatusCount::getCnt)));
+        return countsByImport.entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, entry -> summary(entry.getValue())));
+    }
+
+    @Override
+    public List<BalanceUpdateEntryStatus> approvableStatuses() {
+        return BalanceUpdateEntry.approvableStatuses();
+    }
+
+    private static BalanceUpdateApprovalSummary summary(Map<String, Long> counts) {
         return new BalanceUpdateApprovalSummary(
                 counts.values().stream().mapToLong(Long::longValue).sum(),
                 count(counts, BalanceUpdateEntryStatus.VALID),
                 count(counts, BalanceUpdateEntryStatus.WARNING),
                 count(counts, BalanceUpdateEntryStatus.INVALID),
                 count(counts, BalanceUpdateEntryStatus.QUEUED));
-    }
-
-    @Override
-    public List<BalanceUpdateEntryStatus> approvableStatuses() {
-        return BalanceUpdateEntry.approvableStatuses();
     }
 
     private static long count(Map<String, Long> counts, BalanceUpdateEntryStatus status) {

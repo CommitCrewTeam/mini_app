@@ -28,14 +28,8 @@ public interface BalanceUpdateEntryJpaRepository extends JpaRepository<BalanceUp
     List<String> findDuplicateFakeKeys(@Param("importId") Long importId,
             @Param("fakeKeys") Collection<String> fakeKeys);
 
-    @Query(value = """
-            SELECT * FROM balance_update_entry
-            WHERE import_id = :importId AND status IN (:statuses)
-            ORDER BY id LIMIT :size FOR UPDATE SKIP LOCKED
-            """, nativeQuery = true)
-    List<BalanceUpdateEntryJpaEntity> findEntriesSkippingLocked(
-            @Param("importId") Long importId,
-            @Param("size") int size, @Param("statuses") Collection<String> statuses);
+    List<BalanceUpdateEntryJpaEntity> findByImportIdAndStatusInOrderByIdAsc(
+            Long importId, Collection<String> statuses, Pageable pageable);
 
     /** Bulk JPQL updates must explicitly check and increment the optimistic-lock version. */
     @Modifying(clearAutomatically = true)
@@ -58,7 +52,24 @@ public interface BalanceUpdateEntryJpaRepository extends JpaRepository<BalanceUp
             """)
     List<StatusCount> summarizeStatuses(@Param("importId") Long importId);
 
+    @Query("""
+            SELECT e.importId AS importId, e.status AS status, COUNT(e) AS cnt
+            FROM BalanceUpdateEntryJpaEntity e
+            WHERE e.importId IN :importIds
+            GROUP BY e.importId, e.status
+            """)
+    List<ImportStatusCount> summarizeStatusesByImportIds(
+            @Param("importIds") Collection<Long> importIds);
+
     interface StatusCount {
+        String getStatus();
+
+        long getCnt();
+    }
+
+    interface ImportStatusCount {
+        Long getImportId();
+
         String getStatus();
 
         long getCnt();

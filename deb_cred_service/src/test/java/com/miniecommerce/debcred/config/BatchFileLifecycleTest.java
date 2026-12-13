@@ -32,12 +32,12 @@ class BatchFileLifecycleTest {
         when(launcher.run(job, parameters)).thenReturn(execution);
 
         assertSame(execution, new BatchJobSubmitter(launcher).submitJob(job, parameters,
-                lifecycle.onSubmissionFailed(file, saveFailure)));
+                lifecycle.createSubmissionFailureHandler(file, saveFailure)));
         assertTrue(Files.exists(file));
         verifyNoInteractions(saveFailure);
 
         execution.setStatus(BatchStatus.COMPLETED);
-        lifecycle.afterJob(execution, () -> assertTrue(Files.exists(file)));
+        lifecycle.saveJobResultAndDeleteInputFile(execution, () -> assertTrue(Files.exists(file)));
         assertFalse(Files.exists(file));
     }
 
@@ -55,7 +55,7 @@ class BatchFileLifecycleTest {
 
         var error = assertThrows(AppException.class,
                 () -> new BatchJobSubmitter(launcher).submitJob(job, parameters,
-                        lifecycle.onSubmissionFailed(file, () -> { throw databaseError; })));
+                        lifecycle.createSubmissionFailureHandler(file, () -> { throw databaseError; })));
 
         assertFalse(Files.exists(file));
         assertArrayEquals(new Throwable[] { databaseError }, error.getCause().getSuppressed());
@@ -70,7 +70,7 @@ class BatchFileLifecycleTest {
         var databaseError = new IllegalStateException("Database unavailable");
 
         assertSame(databaseError, assertThrows(IllegalStateException.class,
-                () -> lifecycle.afterJob(execution, () -> { throw databaseError; })));
+                () -> lifecycle.saveJobResultAndDeleteInputFile(execution, () -> { throw databaseError; })));
         assertFalse(Files.exists(file));
     }
 

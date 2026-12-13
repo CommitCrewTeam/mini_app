@@ -12,8 +12,7 @@ import org.springframework.stereotype.Component;
 public class BalanceUpdateQueryParser extends AbstractQueryParser {
 
     private static final Set<String> ALLOWED_FIELDS = Set.of(
-            "id", "status", "uploadFileName", "totalCount", "validCount", "warningCount",
-            "invalidCount", "version", "error", "createdAt", "updatedAt");
+            "id", "status", "uploadFileName", "version", "error", "createdAt", "updatedAt");
     private static final Set<String> UPPERCASE_FIELDS = Set.of("status");
 
     public BalanceUpdateQueryParser(ObjectMapper objectMapper) {

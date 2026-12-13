@@ -1,7 +1,7 @@
 package com.miniecommerce.inventory.app.job;
 
+import com.miniecommerce.common.batch.SpringBatchSupport.JobLifeCycle;
 import com.miniecommerce.common.batch.BatchJobSubmitter;
-import com.miniecommerce.common.batch.SpringBatchSupport;
 
 import com.miniecommerce.inventory.app.port.outbound.phone.BlockingPhoneDraftRepositoryPort;
 import com.miniecommerce.inventory.app.port.outbound.phone.BlockingPhoneImportRepositoryPort;
@@ -63,27 +63,8 @@ public class ApproveImportJob {
                 .addString("warningSkip", Boolean.toString(context.warningSkip()))
                 .addString("attempt", UUID.randomUUID().toString())
                 .toJobParameters(),
-                () -> writeApprovalResult(phoneImportRepository, importId, false, "system exception"));
-    }
-
-    private static void writeApprovalResult(BlockingPhoneImportRepositoryPort repository, Long id,
-            boolean succeeded, String error) {
-        repository.writeStatusResult(id, succeeded, PhoneImport.approvalResultStatuses(), error);
-    }
-
-    private static void applyBlockingChunk(BlockingPhoneDraftRepositoryPort drafts,
-            BlockingPhoneRepositoryPort phones, Long importId, ImportMode mode, boolean warningSkip,
-            List<? extends PhoneDraft> readDrafts) {
-        if (readDrafts.isEmpty()) return;
-        var phoneKeys = readDrafts.stream().map(PhoneDraft::getKey).distinct().toList();
-        Map<String, Phone> phonesByKey = mode.requiresExistingPhone()
-                ? phones.findByKeys(phoneKeys).stream().collect(java.util.stream.Collectors.toMap(Phone::getKey, p -> p))
-                : Map.of();
-        var changed = readDrafts.stream().map(draft ->
-                Phone.prepareImportChange(mode, draft, phonesByKey.get(draft.getKey()), warningSkip)).toList();
-        phones.saveChanges(changed);
-        readDrafts.forEach(PhoneDraft::markApplied);
-        drafts.saveAll(importId, readDrafts);
+                () -> phoneImportRepository.writeStatusResult(importId, false,
+                        PhoneImport.approvalResultStatuses(), "system exception"));
     }
 
     /** Batch wiring kept separate from the approval operations in this file. */
@@ -114,8 +95,19 @@ public class ApproveImportJob {
                     phoneDraftRepository.applyRestock(importId,
                             chunk.getItems().stream().map(PhoneDraft::getId).toList());
                 };
-                case CREATE, UPDATE -> chunk -> applyBlockingChunk(phoneDraftRepository, phoneRepository,
-                        importId, importMode, warningSkip, chunk.getItems());
+                case CREATE, UPDATE -> chunk -> {
+                    var readDrafts = chunk.getItems();
+                    if (readDrafts.isEmpty()) return;
+                    var phoneKeys = readDrafts.stream().map(PhoneDraft::getKey).distinct().toList();
+                    Map<String, Phone> phonesByKey = importMode.requiresExistingPhone()
+                            ? phoneRepository.findByKeys(phoneKeys).stream().collect(java.util.stream.Collectors.toMap(Phone::getKey, p -> p))
+                            : Map.of();
+                    var changed = readDrafts.stream().map(draft ->
+                            Phone.prepareImportChange(importMode, draft, phonesByKey.get(draft.getKey()), warningSkip)).toList();
+                    phoneRepository.saveChanges(changed);
+                    readDrafts.forEach(PhoneDraft::markApplied);
+                    phoneDraftRepository.saveAll(importId, readDrafts);
+                };
             };
         }
 
@@ -137,7 +129,8 @@ public class ApproveImportJob {
                 Gate outcome;
                 if (!PhoneImport.isValidationValid(summary)) {
                     outcome = Gate.VALIDATION_INVALID;
-                } else if (PhoneImport.isRequiresWarningConfirmation(summary) && !isWarningSkip(execution)) {
+                } else if (PhoneImport.isRequiresWarningConfirmation(summary) && !Boolean.parseBoolean(
+                        execution.getJobParameters().getString("warningSkip", "false"))) {
                     outcome = Gate.WARNINGS_UNCONFIRMED;
                 } else {
                     outcome = Gate.APPROVABLE;
@@ -158,13 +151,9 @@ public class ApproveImportJob {
                 phoneImportRepository.writeStatusResult(id, false,
                         PhoneImport.approvalValidationFailedStatuses(), "validate failed");
             } else {
-                phoneImportRepository.writeStatusResult(id, SpringBatchSupport.isJobCompleted(execution),
+                phoneImportRepository.writeStatusResult(id, JobLifeCycle.isJobCompleted(execution),
                         PhoneImport.approvalResultStatuses(), null);
             }
-        }
-
-        private static boolean isWarningSkip(JobExecution execution) {
-            return Boolean.parseBoolean(execution.getJobParameters().getString("warningSkip", "false"));
         }
 
         @Bean(PhoneImportUtils.APPROVE_JOB)
@@ -176,7 +165,7 @@ public class ApproveImportJob {
             JobExecutionDecider gate = approvalGate(phoneDraftRepository);
             return new JobBuilder(PhoneImportUtils.APPROVE_JOB, repository)
                     .preventRestart()
-                    .listener(SpringBatchSupport.afterJobFactory(
+                    .listener(JobLifeCycle.afterJobFactory(
                             execution -> finishApproval(execution, phoneImportRepository)))
                     .start(validateStep)
                     .next(gate).on(Gate.APPROVABLE.name()).to(approvalStep)

@@ -20,13 +20,15 @@ import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateDetail;
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdatePage;
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateStat;
 import java.util.List;
+import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class BalanceUpdateApplicationService implements BalanceUpdateUseCase {
     private static final int MAX_PAGE_SIZE = 100;
+    private static final BalanceUpdateApprovalSummary EMPTY_SUMMARY =
+            new BalanceUpdateApprovalSummary(0, 0, 0, 0, 0);
 
     private final BalanceUpdateImportRepositoryPort imports;
     private final BalanceUpdateEntryRepositoryPort entries;
@@ -54,7 +56,6 @@ public class BalanceUpdateApplicationService implements BalanceUpdateUseCase {
 
     /** Streams CSV staging and account validation through bounded Spring Batch chunks. */
     @Override
-    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public Long importFile(ImportBalanceUpdatesCommand command) {
         if (command.inputFile() == null) {
             throw new AppException(ErrorCode.BAD_REQUEST, "Require an uploaded file");
@@ -72,20 +73,15 @@ public class BalanceUpdateApplicationService implements BalanceUpdateUseCase {
     }
 
     @Override
-    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public Long validate(Long importId) {
         if (importId == null || importId <= 0) {
             throw new AppException(ErrorCode.BAD_REQUEST, "Require a positive importId");
-        }
-        if (!imports.claimForValidation(importId)) {
-            throw new AppException(ErrorCode.CONFLICT, "Import cannot be validated");
         }
         importJob.submitValidation(importId);
         return importId;
     }
 
     @Override
-    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public BalanceUpdateApprovalResult approve(ApproveBalanceUpdateCommand command) {
         return approvalJob.approve(command);
     }
@@ -116,8 +112,12 @@ public class BalanceUpdateApplicationService implements BalanceUpdateUseCase {
     public BalanceUpdatePage list(ListBalanceUpdatesCommand command) {
         requirePage(command.page(), command.size(),
                 "Require page >= 0 and size between 1 and 100");
-        var content = imports.findPage(command.filters(), command.page(), command.size()).stream()
-                .map(listMapper::toListItem)
+        var page = imports.findPage(command.filters(), command.page(), command.size());
+        Map<Long, BalanceUpdateApprovalSummary> summaries = entries.summarizeStatusesByImportIds(
+                page.stream().map(BalanceUpdateImport::getId).toList());
+        var content = page.stream()
+                .map(balanceImport -> listMapper.toListItem(balanceImport,
+                        summaries.getOrDefault(balanceImport.getId(), EMPTY_SUMMARY)))
                 .toList();
         long total = imports.count(command.filters());
         return BalanceUpdatePage.of(content, command.page(), command.size(), total);

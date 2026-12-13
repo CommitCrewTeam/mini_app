@@ -1,7 +1,9 @@
 package com.miniecommerce.order.app.job;
 
+import com.miniecommerce.common.batch.SpringBatchSupport.StepLifeCycle;
+
+import com.miniecommerce.common.batch.SpringBatchSupport.JobLifeCycle;
 import com.miniecommerce.common.batch.BatchJobSubmitter;
-import com.miniecommerce.common.batch.SpringBatchSupport;
 
 import com.miniecommerce.order.app.port.outbound.persistence.BlockingOrderBatchImportRepositoryPort;
 import com.miniecommerce.order.domain.OrderBatchDraft;
@@ -103,15 +105,6 @@ public class ApproveOrderBatchImportJob {
                     .build();
         }
 
-        private void finishApproval(JobExecution execution,
-                BlockingOrderBatchImportRepositoryPort blockingRepository) {
-            Long id = execution.getJobParameters().getLong(IMPORT_ID);
-            boolean approved = SpringBatchSupport.isJobCompleted(execution)
-                    && OrderBatchImportUtils.isStepCompleted(
-                    execution, OrderBatchImportUtils.APPROVE_STEP);
-            blockingRepository.writeApproveResult(id, approved);
-        }
-
         @Bean(OrderBatchImportUtils.APPROVE_JOB)
         public Job orderBatchApproveJob(
                 JobRepository repository,
@@ -119,7 +112,13 @@ public class ApproveOrderBatchImportJob {
                 BlockingOrderBatchImportRepositoryPort blockingRepository) {
             return new JobBuilder(OrderBatchImportUtils.APPROVE_JOB, repository)
                     .preventRestart()
-                    .listener(SpringBatchSupport.afterJobFactory(execution -> finishApproval(execution, blockingRepository)))
+                    .listener(JobLifeCycle.afterJobFactory(execution -> {
+                        Long id = execution.getJobParameters().getLong(IMPORT_ID);
+                        boolean approved = JobLifeCycle.isJobCompleted(execution)
+                                && StepLifeCycle.isStepCompleted(
+                                execution, OrderBatchImportUtils.APPROVE_STEP);
+                        blockingRepository.writeApproveResult(id, approved);
+                    }))
                     .start(approveStep)
                     .build();
         }

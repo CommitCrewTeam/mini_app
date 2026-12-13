@@ -5,7 +5,6 @@ import com.miniecommerce.common.anotation.flow.FlowNext;
 import com.miniecommerce.common.anotation.flow.FlowStep;
 import com.miniecommerce.paymentworker.app.port.outbound.persistence.PaymentAttemptRepositoryPort;
 import com.miniecommerce.paymentworker.app.service.PaymentWorkerService;
-import com.miniecommerce.paymentworker.domain.PaymentAttemptRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -39,21 +38,15 @@ public class PaymentWorkerPollingJob {
         () ->
             paymentRepository
                 .findUnfinishedPaymentAttempts()
-                .concatMap(this::processPaymentAndRetainOnFailure)
+                .concatMap(payment -> paymentService.processNextPaymentStep(payment)
+                    .onErrorResume(error -> {
+                      String orderId = payment.command().orderId();
+                      log.warn(
+                          "Payment processing failed for orderId={}; retained for the next polling run",
+                          orderId,
+                          error);
+                      return paymentRepository.markForRetry(orderId);
+                    }))
                 .then());
-  }
-
-  private Mono<Void> processPaymentAndRetainOnFailure(PaymentAttemptRecord payment) {
-    return paymentService
-        .processNextPaymentStep(payment)
-        .onErrorResume(error -> logFailureAndMarkForRetry(payment.command().orderId(), error));
-  }
-
-  private Mono<Void> logFailureAndMarkForRetry(String orderId, Throwable error) {
-    log.warn(
-        "Payment processing failed for orderId={}; retained for the next polling run",
-        orderId,
-        error);
-    return paymentRepository.markForRetry(orderId);
   }
 }
