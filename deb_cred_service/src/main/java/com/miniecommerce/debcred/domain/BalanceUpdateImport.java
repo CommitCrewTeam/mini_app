@@ -36,40 +36,19 @@ public class BalanceUpdateImport {
     }
 
     /**
-     * After upload validation an import needs at least one entry and no INVALID entries.
+     * A finished validation pass needs at least one entry, no INVALID entries,
+     * no rows left PENDING_VALIDATION, and no other leftovers.
      */
-    public static boolean isValidationValid(long totalCount, long validCount, long warningCount,
-                                            long invalidCount) {
-        return totalCount > 0 && invalidCount == 0 && totalCount == validCount + warningCount;
+    public static boolean isValidationValid(BalanceUpdateApprovalSummary summary) {
+        return summary.totalEntries() > 0
+                && summary.invalidEntries() == 0
+                && summary.pendingEntries() == 0
+                && summary.totalEntries() == summary.validEntries() + summary.warningEntries();
     }
 
     /**
      * WARNING entries need explicit user acceptance before their commands are queued.
      */
-    public static boolean isRequiresWarningConfirmation(BalanceUpdateApprovalSummary summary) {
-        return summary.warningEntries() > 0;
-    }
-
-    /**
-     * Applies the upload outcome; count views always read the entry table instead.
-     */
-    public void applyUploadResult(long totalCount, long validCount, long warningCount, long invalidCount,
-                                  String error) {
-        this.error = error;
-        this.status = isValidationValid(totalCount, validCount, warningCount, invalidCount)
-                ? BalanceUpdateImportStatus.VALIDATE_SUCCEEDED
-                : BalanceUpdateImportStatus.VALIDATE_FAILED;
-    }
-
-    public void markUploadFailed(String error) {
-        this.error = error;
-        this.status = BalanceUpdateImportStatus.UPLOAD_FAILED;
-    }
-
-    public void markValidationFailed(String error) {
-        this.error = error;
-        this.status = BalanceUpdateImportStatus.VALIDATE_FAILED;
-    }
 
     public void markApprovalStarted() {
         this.status = BalanceUpdateImportStatus.APPROVE_IN_PROGRESS;

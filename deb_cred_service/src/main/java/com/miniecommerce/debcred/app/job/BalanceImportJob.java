@@ -5,7 +5,6 @@ import static com.miniecommerce.debcred.app.job.BalanceJobConstants.IMPORT_STEP;
 import static com.miniecommerce.debcred.app.job.BalanceJobConstants.VALIDATION_STEP;
 
 import com.miniecommerce.common.batch.SpringBatchSupport.JobLifeCycle;
-import com.miniecommerce.common.batch.SpringBatchSupport.StepLifeCycle;
 import com.miniecommerce.common.batch.BatchJobSubmitter;
 import com.miniecommerce.common.batch.SpringBatchSupport.BatchFileLifecycle;
 import com.miniecommerce.common.exception.AppException;
@@ -16,7 +15,6 @@ import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateEntryRepositoryP
 import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateImportRepositoryPort;
 import com.miniecommerce.debcred.domain.BalanceUpdateEntry;
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateSourceRow;
-import com.miniecommerce.debcred.domain.enums.BalanceUpdateImportStatus;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -54,7 +52,6 @@ public class BalanceImportJob {
      */
     private final Job importPipeline;
     private final BalanceUpdateImportRepositoryPort balanceUpdateImportRepository;
-    private final BalanceUpdateEntryRepositoryPort balanceUpdateEntryRepository;
     private final TransactionRunner transactionRunner;
     private final BatchFileLifecycle fileLifecycle;
     private final DelimitedLineTokenizer csvTokenizer = new DelimitedLineTokenizer();
@@ -66,11 +63,10 @@ public class BalanceImportJob {
     public BalanceImportJob(@Qualifier("balanceImportSubmitter") BatchJobSubmitter batchJobSubmitter,
                             @Lazy @Qualifier(IMPORT_JOB) Job importPipeline,
                             BalanceUpdateImportRepositoryPort balanceUpdateImportRepository,
-                            BalanceUpdateEntryRepositoryPort balanceUpdateEntryRepository, TransactionRunner transactionRunner, FileUtil files) {
+                            TransactionRunner transactionRunner, FileUtil files) {
         this.batchJobSubmitter = batchJobSubmitter;
         this.importPipeline = importPipeline;
         this.balanceUpdateImportRepository = balanceUpdateImportRepository;
-        this.balanceUpdateEntryRepository = balanceUpdateEntryRepository;
         this.transactionRunner = transactionRunner;
         this.fileLifecycle = new BatchFileLifecycle(files);
         csvTokenizer.setNames("account_id", "direction", "amount", "currency");
@@ -85,38 +81,15 @@ public class BalanceImportJob {
                         .addString("inputFile", inputFile.toAbsolutePath().toString())
                         .toJobParameters(),
                 fileLifecycle.createSubmissionFailureHandler(inputFile,
-                        () -> transactionRunner.required("debcred:import:mark-upload-failed",
-                                () -> balanceUpdateImportRepository.findById(importId).ifPresent(header -> {
-                                    header.markUploadFailed("Cannot start import job");
-                                    balanceUpdateImportRepository.save(header);
-                                }))));
+                        () -> balanceUpdateImportRepository.markUploadFailed(importId, "Cannot start import job")));
     }
 
     // --- pipeline-end side effects -------------------------------------------------------
 
     void finishImportPipeline(JobExecution execution) {
         fileLifecycle.saveJobResultAndDeleteInputFile(execution,
-                () -> transactionRunner.required("debcred:import:finish", () -> {
-                    var params = execution.getJobParameters();
-                    var importId = params.getLong("importId");
-                    var completed = JobLifeCycle.isJobCompleted(execution);
-                    var uploadStepCompleted = StepLifeCycle.isStepCompleted(execution, IMPORT_STEP);
-                    var error = JobLifeCycle.getJobFailureMessage(execution);
-                    balanceUpdateImportRepository.findById(importId).ifPresent(header -> {
-                        boolean validationPhase = uploadStepCompleted
-                                || header.getStatus() == BalanceUpdateImportStatus.VALIDATE_IN_PROGRESS;
-                        var summary = balanceUpdateEntryRepository.summarizeStatuses(importId);
-                        header.applyUploadResult(summary.totalEntries(), summary.validEntries(),
-                                summary.warningEntries(), summary.invalidEntries(), null);
-                        if (!completed) {
-                            if (validationPhase) header.markValidationFailed(error);
-                            else header.markUploadFailed(error);
-                        } else if (summary.pendingEntries() > 0) {
-                            header.markValidationFailed("Some rows remain pending; validation is incomplete");
-                        }
-                        balanceUpdateImportRepository.save(header);
-                    });
-                }));
+                () -> balanceUpdateImportRepository.finishValidation(
+                        execution.getJobParameters().getLong("importId")));
     }
 
     /**

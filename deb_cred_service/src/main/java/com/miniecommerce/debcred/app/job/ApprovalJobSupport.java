@@ -272,8 +272,7 @@ public class ApprovalJobSupport {
                             + " entries queued; approval is incomplete";
                     context.header.setStatus(BalanceUpdateImportStatus.APPROVE_FAILED);
                     context.header.setError(context.message);
-                } else if (pending > 0 || !BalanceUpdateImport.isValidationValid(summary.totalEntries(),
-                        summary.validEntries(), summary.warningEntries(), summary.invalidEntries())) {
+                } else if (!BalanceUpdateImport.isValidationValid(summary)) {
                     context.invalid = true;
                     context.message = "Approval ended with invalid or unvalidated entries";
                     context.header.markApprovalValidationFailed(context.message);

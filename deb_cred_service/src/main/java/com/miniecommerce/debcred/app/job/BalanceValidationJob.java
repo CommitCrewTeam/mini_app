@@ -13,8 +13,6 @@ import com.miniecommerce.debcred.app.port.outbound.AccountBalanceQueryPort;
 import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateEntryRepositoryPort;
 import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateImportRepositoryPort;
 import com.miniecommerce.debcred.domain.BalanceUpdateEntry;
-import com.miniecommerce.debcred.domain.BalanceUpdateImport;
-import com.miniecommerce.debcred.domain.enums.BalanceUpdateImportStatus;
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.AccountBalanceSnapshot;
 import jakarta.persistence.EntityManager;
 
@@ -54,18 +52,16 @@ public class BalanceValidationJob {
      */
     private final Job validationPipeline;
     private final BalanceUpdateImportRepositoryPort balanceUpdateImportRepository;
-    private final BalanceUpdateEntryRepositoryPort balanceUpdateEntryRepository;
     private final TransactionRunner transactionRunner;
     private final ResourcelessTransactionManager stepTransactions = new ResourcelessTransactionManager();
 
     public BalanceValidationJob(@Qualifier("balanceImportSubmitter") BatchJobSubmitter validationSubmitter,
                                 @Lazy @Qualifier(VALIDATION_JOB) Job validationPipeline,
                                 BalanceUpdateImportRepositoryPort balanceUpdateImportRepository,
-                                BalanceUpdateEntryRepositoryPort balanceUpdateEntryRepository, TransactionRunner transactionRunner) {
+                                TransactionRunner transactionRunner) {
         this.validationSubmitter = validationSubmitter;
         this.validationPipeline = validationPipeline;
         this.balanceUpdateImportRepository = balanceUpdateImportRepository;
-        this.balanceUpdateEntryRepository = balanceUpdateEntryRepository;
         this.transactionRunner = transactionRunner;
     }
 
@@ -85,21 +81,7 @@ public class BalanceValidationJob {
     }
 
     void finishValidationJob(Long importId) {
-        balanceUpdateImportRepository.findById(importId).ifPresent(header -> {
-            var summary = balanceUpdateEntryRepository.summarizeStatuses(importId);
-            var status = BalanceUpdateImport.isValidationValid(summary.totalEntries(), summary.validEntries(),
-                    summary.warningEntries(), summary.invalidEntries())
-                    ? BalanceUpdateImportStatus.VALIDATE_SUCCEEDED : BalanceUpdateImportStatus.VALIDATE_FAILED;
-            String error = null;
-            if (summary.pendingEntries() > 0) {
-                status = BalanceUpdateImportStatus.VALIDATE_FAILED;
-                error = "Some rows remain pending; validation is incomplete";
-            }
-            if (!balanceUpdateImportRepository.finishValidationIfVersionMatches(
-                    importId, header.getVersion(), status, error)) {
-                throw new AppException(ErrorCode.CONFLICT, "Import changed before validation results could be saved");
-            }
-        });
+        balanceUpdateImportRepository.finishValidation(importId);
     }
 
     /**
