@@ -2,6 +2,7 @@ package com.miniecommerce.debcred.adapter.outbound.persistence.jpa;
 
 import com.miniecommerce.common.query.Filter;
 import com.miniecommerce.common.query.JpaFilterSpecification;
+import com.miniecommerce.debcred.adapter.outbound.persistence.jdbc.BalanceUpdateImportJdbcRepository;
 import com.miniecommerce.debcred.adapter.outbound.persistence.jpa.mapper.BalanceUpdateJpaMapper;
 import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateImportRepositoryPort;
 import com.miniecommerce.debcred.domain.BalanceUpdateImport;
@@ -26,11 +27,13 @@ public class BalanceUpdateImportRepositoryAdapter implements BalanceUpdateImport
             Map.entry("updatedAt", OffsetDateTime.class));
 
     private final BalanceUpdateImportJpaRepository repository;
+    private final BalanceUpdateImportJdbcRepository jdbcRepository;
     private final BalanceUpdateJpaMapper mapper;
 
     public BalanceUpdateImportRepositoryAdapter(BalanceUpdateImportJpaRepository repository,
-            BalanceUpdateJpaMapper mapper) {
+            BalanceUpdateImportJdbcRepository jdbcRepository, BalanceUpdateJpaMapper mapper) {
         this.repository = repository;
+        this.jdbcRepository = jdbcRepository;
         this.mapper = mapper;
     }
 
@@ -41,17 +44,17 @@ public class BalanceUpdateImportRepositoryAdapter implements BalanceUpdateImport
 
     @Override
     public boolean claimForValidation(Long id) {
-        return repository.claimImportForValidation(id) == 1;
+        return jdbcRepository.claimImportForValidation(id) == 1;
     }
 
     @Override
     public boolean markValidationFailedIfInProgress(Long id, String error) {
-        return repository.markValidationFailedIfInProgress(id, error) == 1;
+        return jdbcRepository.markValidationFailedIfInProgress(id, error) == 1;
     }
 
     @Override
     public boolean claimImportForApproval(BalanceUpdateImport header) {
-        return repository.claimImportForApproval(header.getId(), header.getVersion()) == 1;
+        return jdbcRepository.claimImportForApproval(header.getId(), header.getVersion()) == 1;
     }
 
     @Override
