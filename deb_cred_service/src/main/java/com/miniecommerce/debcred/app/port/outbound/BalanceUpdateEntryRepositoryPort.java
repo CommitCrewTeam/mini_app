@@ -33,13 +33,10 @@ public interface BalanceUpdateEntryRepositoryPort {
 
     List<BalanceUpdateEntry> saveApprovalEntryChanges(List<BalanceUpdateEntry> entries);
 
-    /** Returns VALID and WARNING entries; these are the only rows approval may queue. */
-    List<BalanceUpdateEntry> findApprovable(Long importId);
 
     BalanceUpdateApprovalSummary summarizeStatuses(Long importId);
 
     /** Status counts for several imports in one query, keyed by import id. */
     Map<Long, BalanceUpdateApprovalSummary> summarizeStatusesByImportIds(Collection<Long> importIds);
 
-    List<BalanceUpdateEntryStatus> approvableStatuses();
 }

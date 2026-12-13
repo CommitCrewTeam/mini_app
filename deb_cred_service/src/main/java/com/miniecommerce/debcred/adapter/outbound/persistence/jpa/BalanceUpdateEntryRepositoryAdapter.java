@@ -124,12 +124,6 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
         return saved;
     }
 
-    @Override
-    public List<BalanceUpdateEntry> findApprovable(Long importId) {
-        return repository.findByImportIdAndStatusInOrderByIdAsc(importId, APPROVABLE).stream()
-                .map(mapper::toDomain)
-                .toList();
-    }
 
     @Override
     public BalanceUpdateApprovalSummary summarizeStatuses(Long importId) {
@@ -155,10 +149,6 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
                 .collect(Collectors.toMap(Map.Entry::getKey, entry -> summary(entry.getValue())));
     }
 
-    @Override
-    public List<BalanceUpdateEntryStatus> approvableStatuses() {
-        return BalanceUpdateEntry.approvableStatuses();
-    }
 
     private static BalanceUpdateApprovalSummary summary(Map<String, Long> counts) {
         return new BalanceUpdateApprovalSummary(

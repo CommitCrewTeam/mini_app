@@ -1,14 +1,11 @@
 package com.miniecommerce.debcred.domain;
 
+import com.miniecommerce.common.keys.KeyGenerator;
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.AccountBalanceSnapshot;
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateSourceRow;
 import com.miniecommerce.debcred.domain.enums.BalanceUpdateEntryStatus;
 import com.miniecommerce.debcred.domain.enums.Direction;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -100,28 +97,24 @@ public class BalanceUpdateEntry {
     private static BalanceUpdateEntry invalidRow(long rowNumber, String error) {
         OffsetDateTime now = OffsetDateTime.now();
         return new BalanceUpdateEntry(null, null, null, rowNumber, null, null, null, null,
-                fakeKey(rowNumber, null, null, null, null),
-                null, BalanceUpdateEntryStatus.INVALID, error, now, now);
+                "row-" + rowNumber, null, BalanceUpdateEntryStatus.INVALID, error, now, now);
     }
 
     /**
-     * Deterministic fake key: identical parsed rows share a key so the validation job can detect
-     * duplicates in the whole file. Rows that did not parse fall back to a row-based key; they are
-     * already INVALID, so they only need to stay non-null and collision-free.
+     * Deterministic fake key built from the physical line number the reader counted plus the
+     * parsed row content. Including the line number makes every uploaded row unique, which keeps
+     * otherwise-identical rows from being reported as duplicates.
+     *
+     * <p>Rows that did not parse fall back to a row-based key; they are already INVALID, so they
+     * only need to stay non-null and collision-free.
      */
     private static String fakeKey(long rowNumber, Long accountId, Direction direction, Long amount,
             String currency) {
         if (accountId == null || direction == null || amount == null || currency == null) {
             return "row-" + rowNumber;
         }
-        String content = accountId + "|" + direction + "|" + amount + "|" + currency;
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(content.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException error) {
-            throw new IllegalStateException("SHA-256 is not available", error);
-        }
+        return KeyGenerator.generate(
+                () -> rowNumber + "|" + accountId + "|" + direction + "|" + amount + "|" + currency);
     }
 
     /**

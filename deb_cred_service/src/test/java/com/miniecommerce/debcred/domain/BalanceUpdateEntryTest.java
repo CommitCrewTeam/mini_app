@@ -13,14 +13,14 @@ import org.junit.jupiter.api.Test;
 class BalanceUpdateEntryTest {
 
     @Test
-    void identicalRowsShareTheFakeKey() {
+    void identicalContentOnDifferentLinesGetsDifferentFakeKeys() {
         var first = BalanceUpdateEntry.fromRow(2,
                 new BalanceUpdateSourceRow(2, "42", "CREDIT", "100", "USD", null, false));
         var second = BalanceUpdateEntry.fromRow(3,
                 new BalanceUpdateSourceRow(3, " 42 ", " credit ", " 100 ", "usd", null, false));
 
         assertNotNull(first.getFakeKey());
-        assertEquals(first.getFakeKey(), second.getFakeKey());
+        assertNotEquals(first.getFakeKey(), second.getFakeKey());
     }
 
     @Test
