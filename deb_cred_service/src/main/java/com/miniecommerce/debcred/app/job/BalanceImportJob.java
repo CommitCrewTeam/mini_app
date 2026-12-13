@@ -198,7 +198,7 @@ public class BalanceImportJob {
             @Qualifier("balanceCsvReader") FlatFileItemReader<BalanceUpdateSourceRow> reader,
             @Qualifier("balanceImportEntryProcessor") ItemProcessor<BalanceUpdateSourceRow, BalanceUpdateEntry> processor,
             @Qualifier("balanceImportWriter") ItemWriter<BalanceUpdateEntry> writer,
-            @Value("${app.import.batch-size:200}") int size) {
+            @Value("${app.import.batch-size:10}") int size) {
         return new StepBuilder(IMPORT_STEP, repository)
                 .<BalanceUpdateSourceRow, BalanceUpdateEntry>chunk(size, stepTransactions)
                 .reader(reader).processor(processor).writer(writer)
@@ -220,7 +220,7 @@ public class BalanceImportJob {
     @StepScope
     public ItemReader<BalanceUpdateEntry> balanceValidationReader(
             @Value("#{jobParameters['importId']}") Long importId,
-            @Value("${app.import.batch-size:200}") int size, BalanceUpdateEntryRepositoryPort entries) {
+            @Value("${app.import.batch-size:10}") int size, BalanceUpdateEntryRepositoryPort entries) {
         return new ValidationReader(entries, importId, size);
     }
 
@@ -239,7 +239,7 @@ public class BalanceImportJob {
     public Step validateBalanceImportStep(JobRepository repository,
             @Qualifier("balanceValidationReader") ItemReader<BalanceUpdateEntry> reader,
             @Qualifier("balanceValidationWriter") ItemWriter<BalanceUpdateEntry> writer,
-            BalanceUpdateEntryRepositoryPort entries, @Value("${app.import.batch-size:200}") int size) {
+            BalanceUpdateEntryRepositoryPort entries, @Value("${app.import.batch-size:10}") int size) {
         return new StepBuilder(VALIDATION_STEP, repository)
                 .<BalanceUpdateEntry, BalanceUpdateEntry>chunk(size, stepTransactions)
                 .reader(reader).writer(writer)
@@ -319,6 +319,8 @@ public class BalanceImportJob {
                 }
                 entries.saveImportValidationResults(rows);
                 holdTransactionOpenForProfiling();
+
+                System.out.println("__________DONE");
             });
         }
 
