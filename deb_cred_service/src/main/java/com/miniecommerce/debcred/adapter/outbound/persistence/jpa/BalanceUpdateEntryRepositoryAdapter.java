@@ -1,6 +1,7 @@
 package com.miniecommerce.debcred.adapter.outbound.persistence.jpa;
 
 import com.miniecommerce.common.transaction.TransactionRunner;
+import com.miniecommerce.common.transaction.profiling.TransactionProfilingSupport;
 import com.miniecommerce.debcred.adapter.outbound.persistence.jpa.mapper.BalanceUpdateJpaMapper;
 import com.miniecommerce.debcred.adapter.outbound.persistence.strategy.EntityManagerEntrySaveStrategy;
 import com.miniecommerce.debcred.adapter.outbound.persistence.strategy.EntrySaveStrategy;
@@ -41,6 +42,8 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
     private final EntrySaveStrategy<Long, BalanceUpdateEntry> jdbcSaveStrategy;
     private final EntrySaveStrategy<Long, BalanceUpdateEntry> entityManagerSaveStrategy;
     private final TransactionRunner transactionRunner;
+    private final EntityManager entityManager;
+    private final int txHoldSeconds;
     private final String saveMode;
 
     public BalanceUpdateEntryRepositoryAdapter(BalanceUpdateEntryJpaRepository repository,
@@ -48,10 +51,13 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
                                                JdbcTemplate jdbcTemplate,
                                                EntityManager entityManager,
                                                TransactionRunner transactionRunner,
-                                               @Value("${app.import.entry-save-mode:entityManager}") String saveMode) {
+                                               @Value("${app.import.entry-save-mode:entityManager}") String saveMode,
+                                               @Value("${app.import.profile.tx-hold-seconds:10}") int txHoldSeconds) {
         this.repository = repository;
         this.mapper = mapper;
         this.transactionRunner = transactionRunner;
+        this.entityManager = entityManager;
+        this.txHoldSeconds = txHoldSeconds;
         this.saveMode = saveMode;
         this.jpaSaveStrategy = new JpaEntrySaveStrategy<Long, BalanceUpdateEntry>(repository, mapper::toEntity);
         this.jdbcSaveStrategy = new JdbcEntrySaveStrategy<Long, BalanceUpdateEntry>(jdbcTemplate,
@@ -73,13 +79,22 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
     @Override
     public void saveImportedEntries(Long importId, List<? extends BalanceUpdateEntry> entries) {
         if ("jpa".equalsIgnoreCase(saveMode)) {
-            jpaSaveStrategy.save(importId, entries);
+            transactionRunner.required("debcred:import:save-entries-jpa", () -> {
+                jpaSaveStrategy.save(importId, entries);
+                TransactionProfilingSupport.holdTransactionOpenForProfiling(entityManager, txHoldSeconds);
+            });
         } else if ("entityManager".equalsIgnoreCase(saveMode)) {
-            transactionRunner.required("debcred:import:save-entries",
-                    () -> entityManagerSaveStrategy.save(importId, entries));
+            transactionRunner.required("debcred:import:save-entries-entityManager", () -> {
+                entityManagerSaveStrategy.save(importId, entries);
+                TransactionProfilingSupport.holdTransactionOpenForProfiling(entityManager, txHoldSeconds);
+            });
         } else {
-            jdbcSaveStrategy.save(importId, entries);
+            transactionRunner.required("debcred:import:save-entries-jdbc", () -> {
+                jdbcSaveStrategy.save(importId, entries);
+//                TransactionProfilingSupport.holdTransactionOpenForProfiling(entityManager, txHoldSeconds);
+            });
         }
+        System.out.println("________________DONE");
     }
 
     @Override
