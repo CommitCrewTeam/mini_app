@@ -16,6 +16,13 @@ public class BalanceUpdateEntry {
     private static final List<BalanceUpdateEntryStatus> APPROVABLE_STATUSES =
             List.of(BalanceUpdateEntryStatus.VALID, BalanceUpdateEntryStatus.WARNING);
 
+    public static final String INSERT_IMPORTED_ENTRY = """
+            INSERT INTO balance_update_entry
+                (import_id, row_number, account_id, direction, amount, currency,
+                 fake_key, match_version, status, error_message)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """;
+
     private Long id;
     /**
      * Optimistic-lock version of the entry row itself; not the account_balance version.

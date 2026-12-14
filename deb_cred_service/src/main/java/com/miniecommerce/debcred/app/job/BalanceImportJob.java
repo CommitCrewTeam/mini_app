@@ -10,7 +10,6 @@ import com.miniecommerce.common.batch.SpringBatchSupport.BatchFileLifecycle;
 import com.miniecommerce.common.exception.AppException;
 import com.miniecommerce.common.exception.ErrorCode;
 import com.miniecommerce.common.storage.FileUtil;
-import com.miniecommerce.common.transaction.TransactionRunner;
 import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateEntryRepositoryPort;
 import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateImportRepositoryPort;
 import com.miniecommerce.debcred.domain.BalanceUpdateEntry;
@@ -52,7 +51,6 @@ public class BalanceImportJob {
      */
     private final Job importPipeline;
     private final BalanceUpdateImportRepositoryPort balanceUpdateImportRepository;
-    private final TransactionRunner transactionRunner;
     private final BatchFileLifecycle fileLifecycle;
     private final DelimitedLineTokenizer csvTokenizer = new DelimitedLineTokenizer();
     /**
@@ -63,11 +61,10 @@ public class BalanceImportJob {
     public BalanceImportJob(@Qualifier("balanceImportSubmitter") BatchJobSubmitter batchJobSubmitter,
                             @Lazy @Qualifier(IMPORT_JOB) Job importPipeline,
                             BalanceUpdateImportRepositoryPort balanceUpdateImportRepository,
-                            TransactionRunner transactionRunner, FileUtil files) {
+                            FileUtil files) {
         this.batchJobSubmitter = batchJobSubmitter;
         this.importPipeline = importPipeline;
         this.balanceUpdateImportRepository = balanceUpdateImportRepository;
-        this.transactionRunner = transactionRunner;
         this.fileLifecycle = new BatchFileLifecycle(files);
         csvTokenizer.setNames("account_id", "direction", "amount", "currency");
     }
@@ -154,8 +151,7 @@ public class BalanceImportJob {
     @StepScope
     public ItemWriter<BalanceUpdateEntry> saveImportedEntryChunk(
             @Value("#{jobParameters['importId']}") Long importId, BalanceUpdateEntryRepositoryPort balanceUpdateEntryRepository) {
-        return chunk -> transactionRunner.required("debcred:import:save-entries",
-                () -> balanceUpdateEntryRepository.saveImportedEntries(importId, chunk.getItems()));
+        return chunk -> balanceUpdateEntryRepository.saveImportedEntries(importId, chunk.getItems());
     }
 
     /**
