@@ -40,7 +40,7 @@ app:
   import:
     batch-size: ${IMPORT_BATCH_SIZE:10}
     # Strategy used to persist imported entries: jdbc | jpa | entityManager
-    entry-save-mode: ${IMPORT_ENTRY_SAVE_MODE:jdbc}
+    entry-save-mode: ${IMPORT_ENTRY_SAVE_MODE:entityManager}
     # Profiling only: >0 keeps each validation DB transaction open this many seconds
     # (SET LOCAL application_name + pg_sleep) so it can be seen in pg_stat_activity.
     profile:

@@ -69,7 +69,6 @@ class BalanceImportJobTest {
 
     private BalanceImportJob job(BalanceUpdateImportRepositoryPort imports) {
         return new BalanceImportJob(mock(BatchJobSubmitter.class), mock(Job.class),
-                imports, new SpringTransactionRunner(new ResourcelessTransactionManager()),
-                new FileUtil(directory.toString()));
+                imports, new FileUtil(directory.toString()));
     }
 }

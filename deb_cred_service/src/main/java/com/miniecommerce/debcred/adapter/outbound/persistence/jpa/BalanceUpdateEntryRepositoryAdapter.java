@@ -1,11 +1,16 @@
 package com.miniecommerce.debcred.adapter.outbound.persistence.jpa;
 
+import com.miniecommerce.common.transaction.TransactionRunner;
 import com.miniecommerce.debcred.adapter.outbound.persistence.jpa.mapper.BalanceUpdateJpaMapper;
+import com.miniecommerce.debcred.adapter.outbound.persistence.strategy.EntityManagerEntrySaveStrategy;
 import com.miniecommerce.debcred.adapter.outbound.persistence.strategy.EntrySaveStrategy;
+import com.miniecommerce.debcred.adapter.outbound.persistence.strategy.JdbcEntrySaveStrategy;
+import com.miniecommerce.debcred.adapter.outbound.persistence.strategy.JpaEntrySaveStrategy;
 import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateEntryRepositoryPort;
 import com.miniecommerce.debcred.domain.BalanceUpdateEntry;
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateApprovalSummary;
 import com.miniecommerce.debcred.domain.enums.BalanceUpdateEntryStatus;
+import jakarta.persistence.EntityManager;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -16,9 +21,9 @@ import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -35,20 +40,34 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
     private final EntrySaveStrategy<Long, BalanceUpdateEntry> jpaSaveStrategy;
     private final EntrySaveStrategy<Long, BalanceUpdateEntry> jdbcSaveStrategy;
     private final EntrySaveStrategy<Long, BalanceUpdateEntry> entityManagerSaveStrategy;
+    private final TransactionRunner transactionRunner;
     private final String saveMode;
 
     public BalanceUpdateEntryRepositoryAdapter(BalanceUpdateEntryJpaRepository repository,
                                                BalanceUpdateJpaMapper mapper,
-                                               @Qualifier("jpaEntrySaveStrategy") EntrySaveStrategy<Long, BalanceUpdateEntry> jpaSaveStrategy,
-                                               @Qualifier("jdbcEntrySaveStrategy") EntrySaveStrategy<Long, BalanceUpdateEntry> jdbcSaveStrategy,
-                                               @Qualifier("entityManagerEntrySaveStrategy") EntrySaveStrategy<Long, BalanceUpdateEntry> entityManagerSaveStrategy,
+                                               JdbcTemplate jdbcTemplate,
+                                               EntityManager entityManager,
+                                               TransactionRunner transactionRunner,
                                                @Value("${app.import.entry-save-mode:entityManager}") String saveMode) {
         this.repository = repository;
         this.mapper = mapper;
-        this.jpaSaveStrategy = jpaSaveStrategy;
-        this.jdbcSaveStrategy = jdbcSaveStrategy;
-        this.entityManagerSaveStrategy = entityManagerSaveStrategy;
+        this.transactionRunner = transactionRunner;
         this.saveMode = saveMode;
+        this.jpaSaveStrategy = new JpaEntrySaveStrategy<Long, BalanceUpdateEntry>(repository, mapper::toEntity);
+        this.jdbcSaveStrategy = new JdbcEntrySaveStrategy<Long, BalanceUpdateEntry>(jdbcTemplate,
+                BalanceUpdateEntry.INSERT_IMPORTED_ENTRY, (param, entry) -> new Object[]{
+                        param,
+                        entry.getRowNumber(),
+                        entry.getAccountId(),
+                        entry.getDirection() == null ? null : entry.getDirection().name(),
+                        entry.getAmount(),
+                        entry.getCurrency(),
+                        entry.getFakeKey(),
+                        entry.getMatchVersion(),
+                        entry.getStatus() == BalanceUpdateEntryStatus.INVALID ? "INVALID" : "PENDING_VALIDATION",
+                        entry.getErrorMessage()});
+        this.entityManagerSaveStrategy =
+                new EntityManagerEntrySaveStrategy<Long, BalanceUpdateEntry>(entityManager, mapper::toEntity);
     }
 
     @Override
@@ -56,7 +75,8 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
         if ("jpa".equalsIgnoreCase(saveMode)) {
             jpaSaveStrategy.save(importId, entries);
         } else if ("entityManager".equalsIgnoreCase(saveMode)) {
-            entityManagerSaveStrategy.save(importId, entries);
+            transactionRunner.required("debcred:import:save-entries",
+                    () -> entityManagerSaveStrategy.save(importId, entries));
         } else {
             jdbcSaveStrategy.save(importId, entries);
         }
