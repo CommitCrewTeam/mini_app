@@ -18,7 +18,8 @@ services:
           -c log_min_duration_statement=0 \
           -c log_lock_waits=on \
           -c shared_preload_libraries=pg_stat_statements \
-          -c pg_stat_statements.track=all &
+          -c pg_stat_statements.track=all \
+          -c max_connections=10 &
         POSTGRES_PID=$!
 
         until pg_isready -h 127.0.0.1 -U ecommerce_user -d postgres; do
