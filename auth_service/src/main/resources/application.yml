@@ -31,6 +31,10 @@ app:
     worker-count: ${AUTH_IMPORT_WORKERS:2}
     queue-capacity: ${AUTH_IMPORT_QUEUE:10}
     shutdown-wait-seconds: 30
+  adjustment:
+    # Profiling only: >0 keeps the adjustment transaction (and its account_balance row lock)
+    # open this many seconds so it is visible in pg_stat_activity. Set 0 to disable.
+    lock-hold-seconds: ${ADJUSTMENT_LOCK_HOLD_SECONDS:1}
 
 security:
   jwt:
