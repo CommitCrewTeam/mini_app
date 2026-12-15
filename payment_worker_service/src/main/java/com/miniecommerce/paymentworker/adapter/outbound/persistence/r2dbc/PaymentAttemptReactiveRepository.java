@@ -1,5 +1,8 @@
 package com.miniecommerce.paymentworker.adapter.outbound.persistence.r2dbc;
 
+import com.miniecommerce.common.anotation.KeyTakeWay;
+import com.miniecommerce.common.anotation.KeyTakeWayType;
+
 import com.miniecommerce.paymentworker.adapter.outbound.persistence.r2dbc.entity.PaymentAttemptEntity;
 import org.springframework.data.r2dbc.repository.Modifying;
 import org.springframework.data.r2dbc.repository.Query;
@@ -18,6 +21,8 @@ public interface PaymentAttemptReactiveRepository
                 next_check_at = CURRENT_TIMESTAMP + CASE WHEN :next = 'UNKNOWN' THEN INTERVAL '30 seconds' ELSE INTERVAL '1 second' END
             WHERE id = :id AND status = :expected AND version = :expectedVersion
             """)
+    @KeyTakeWay(types = {KeyTakeWayType.SEMANTIC_LOCK, KeyTakeWayType.ATOMIC_UPDATE},
+            message = "The expected business state gates each saga transition; the version check also prevents concurrent transitions from the same snapshot.")
     Mono<Long> transition(String id, String expected, long expectedVersion, String next, String hold, String txn);
 
     @Modifying

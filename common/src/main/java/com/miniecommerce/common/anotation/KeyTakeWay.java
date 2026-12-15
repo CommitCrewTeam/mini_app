@@ -16,9 +16,14 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 public @interface KeyTakeWay {
     /**
-     * Category of the note.
+     * Single category of the note, used when {@link #types()} is empty.
      */
     KeyTakeWayType type() default KeyTakeWayType.PERSISTENCE;
+
+    /**
+     * Multiple categories of the note. When non-empty, use these instead of {@link #type()}.
+     */
+    KeyTakeWayType[] types() default {};
 
     /**
      * Human-readable note. Keep it short and concrete.

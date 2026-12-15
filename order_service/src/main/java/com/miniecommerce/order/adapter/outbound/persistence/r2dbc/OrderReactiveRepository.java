@@ -1,5 +1,8 @@
 package com.miniecommerce.order.adapter.outbound.persistence.r2dbc;
 
+import com.miniecommerce.common.anotation.KeyTakeWay;
+import com.miniecommerce.common.anotation.KeyTakeWayType;
+
 import java.util.List;
 
 import com.miniecommerce.order.adapter.outbound.persistence.r2dbc.entity.OrderEntity;
@@ -33,6 +36,8 @@ public interface OrderReactiveRepository extends Repository<OrderEntity, Long> {
             UPDATE orders SET status=:status, updated_at=CURRENT_TIMESTAMP
             WHERE id=:id AND status IN (:previousStatuses)
             """)
+    @KeyTakeWay(types = {KeyTakeWayType.SEMANTIC_LOCK, KeyTakeWayType.ATOMIC_UPDATE},
+            message = "Expected order statuses gate the transition atomically; PENDING -> PAYMENT_PROCESSING claims payment creation once.")
     Mono<Long> updateStatusIfIn(Long id, String status, List<String> previousStatuses);
 
     @Modifying
@@ -41,6 +46,8 @@ public interface OrderReactiveRepository extends Repository<OrderEntity, Long> {
                 payment_order_saga_state=:paymentOrderSagaState, updated_at=CURRENT_TIMESTAMP
             WHERE id=:id AND status IN (:previousStatuses)
             """)
+    @KeyTakeWay(types = {KeyTakeWayType.SEMANTIC_LOCK, KeyTakeWayType.ATOMIC_UPDATE},
+            message = "Only PAYMENT_PROCESSING accepts a payment result; a cancelled or already advanced order cannot be moved by a late reply.")
     Mono<Long> updatePaymentResultIfIn(Long id, String status, String error,
                                        String paymentOrderSagaState, List<String> previousStatuses);
 
@@ -50,6 +57,8 @@ public interface OrderReactiveRepository extends Repository<OrderEntity, Long> {
                 shipping_saga_state=:shippingSagaState, updated_at=CURRENT_TIMESTAMP
             WHERE id=:id AND status IN (:previousStatuses)
             """)
+    @KeyTakeWay(types = {KeyTakeWayType.SEMANTIC_LOCK, KeyTakeWayType.ATOMIC_UPDATE},
+            message = "Expected order statuses gate shipment completion so a stale reply cannot overwrite a later business state.")
     Mono<Long> updateShipmentResultIfIn(Long id, String status, String error,
                                         String shippingSagaState, List<String> previousStatuses);
 
@@ -58,6 +67,8 @@ public interface OrderReactiveRepository extends Repository<OrderEntity, Long> {
             UPDATE orders SET status=:status, error=:error, updated_at=CURRENT_TIMESTAMP
             WHERE id=:id AND status IN (:previousStatuses)
             """)
+    @KeyTakeWay(types = {KeyTakeWayType.SEMANTIC_LOCK, KeyTakeWayType.ATOMIC_UPDATE},
+            message = "Cancellation is allowed only from the supplied open states; the status predicate protects orders that have already advanced.")
     Mono<Long> updateStatusAndErrorIfIn(Long id, String status, String error, List<String> previousStatuses);
 
     @Modifying

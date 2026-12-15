@@ -1,5 +1,8 @@
 package com.miniecommerce.inventory.adapter.outbound.persistence.r2dbc;
 
+import com.miniecommerce.common.anotation.KeyTakeWay;
+import com.miniecommerce.common.anotation.KeyTakeWayType;
+
 import com.miniecommerce.inventory.adapter.outbound.persistence.r2dbc.entity.StockReservationEntity;
 import com.miniecommerce.inventory.adapter.outbound.persistence.r2dbc.entity.StockReservationItemEntity;
 import org.springframework.data.r2dbc.repository.Modifying;
@@ -49,6 +52,8 @@ public interface StockReservationReactiveRepository
                     SET status = :nextStatus
                     WHERE order_id = :orderId AND status = :expectedStatus
                     """)
+    @KeyTakeWay(types = {KeyTakeWayType.SEMANTIC_LOCK, KeyTakeWayType.ATOMIC_UPDATE},
+            message = "RESERVED can be claimed for COMMITTED or RELEASED only once; the release path restocks only when this guarded transition succeeds.")
     Mono<Long> updateStatusIf(
             @Param("orderId") String orderId,
             @Param("expectedStatus") String expectedStatus,

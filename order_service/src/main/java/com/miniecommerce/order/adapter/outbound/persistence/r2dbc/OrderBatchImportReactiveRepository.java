@@ -1,5 +1,8 @@
 package com.miniecommerce.order.adapter.outbound.persistence.r2dbc;
 
+import com.miniecommerce.common.anotation.KeyTakeWay;
+import com.miniecommerce.common.anotation.KeyTakeWayType;
+
 import com.miniecommerce.order.adapter.outbound.persistence.r2dbc.entity.OrderBatchImportEntity;
 
 import java.util.List;
@@ -25,5 +28,7 @@ public interface OrderBatchImportReactiveRepository extends ReactiveCrudReposito
             UPDATE order_batch_import SET status = :nextStatus, updated_at = CURRENT_TIMESTAMP
             WHERE id = :id AND status IN (:statuses)
             """)
+    @KeyTakeWay(types = {KeyTakeWayType.SEMANTIC_LOCK, KeyTakeWayType.ATOMIC_UPDATE},
+            message = "PENDING/APPROVE_FAILED -> APPROVE_IN_PROGRESS claims batch approval before job submission, blocking another approval while it is running.")
     Mono<Boolean> writeStatusIfStatusIn(Long id, List<String> statuses, String nextStatus);
 }
