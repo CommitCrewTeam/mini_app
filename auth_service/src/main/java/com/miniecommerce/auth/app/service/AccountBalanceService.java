@@ -1,5 +1,8 @@
 package com.miniecommerce.auth.app.service;
 
+import com.miniecommerce.common.anotation.KeyTakeWay;
+import com.miniecommerce.common.anotation.KeyTakeWayType;
+
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -48,6 +51,8 @@ public class AccountBalanceService {
 
     @Transactional
     @FlowStep(flow = "place_order", id = "auth.balance_command")
+    @KeyTakeWay(type = KeyTakeWayType.SEMANTIC_LOCK,
+            message = "HOLD requires HOLD_PENDING; POST/RELEASE require HELD. Checking the hold state under its row lock prevents conflicting settlement after POSTED or RELEASED.")
     public AccountReply executeBalanceCommand(AccountCommand command) {
         command.validate();
         int inserted = accountInbox.insertIfAbsent(command.messageId(), command.operationKey(), command.fingerprint());

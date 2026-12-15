@@ -1,5 +1,8 @@
 package com.miniecommerce.inventory.adapter.outbound.persistence.r2dbc;
 
+import com.miniecommerce.common.anotation.KeyTakeWay;
+import com.miniecommerce.common.anotation.KeyTakeWayType;
+
 import com.miniecommerce.inventory.domain.PhoneImportPojo.PhoneImportStat;
 
 import com.miniecommerce.inventory.adapter.outbound.persistence.r2dbc.entity.PhoneImportEntity;
@@ -34,6 +37,8 @@ public interface PhoneImportReactiveRepository
             SET status = :nextStatus, error = NULL, version = version + 1, updated_at = CURRENT_TIMESTAMP
             WHERE id = :id AND status IN (:statuses)
             """)
+    @KeyTakeWay(types = {KeyTakeWayType.SEMANTIC_LOCK, KeyTakeWayType.ATOMIC_UPDATE},
+            message = "Entering VALIDATE_IN_PROGRESS or APPROVE_IN_PROGRESS atomically claims the import before job submission; competing requests fail the allowed-state check.")
     Mono<Integer> writeStatusIfStatusIn(@Param("id") Long id,
                                         @Param("statuses") Collection<String> statuses,
                                         @Param("nextStatus") String nextStatus);

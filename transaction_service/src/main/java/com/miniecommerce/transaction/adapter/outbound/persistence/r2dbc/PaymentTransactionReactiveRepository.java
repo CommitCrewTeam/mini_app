@@ -1,5 +1,8 @@
 package com.miniecommerce.transaction.adapter.outbound.persistence.r2dbc;
 
+import com.miniecommerce.common.anotation.KeyTakeWay;
+import com.miniecommerce.common.anotation.KeyTakeWayType;
+
 import com.miniecommerce.transaction.adapter.outbound.persistence.r2dbc.entity.PaymentTransactionEntity;
 import org.springframework.data.r2dbc.repository.Modifying;
 import org.springframework.data.r2dbc.repository.Query;
@@ -41,6 +44,8 @@ public interface PaymentTransactionReactiveRepository
                         (:status = 'SUCCEEDED' AND status = 'POST_PENDING') OR
                         (:status = 'FAILED' AND status IN ('HOLD_PENDING', 'RELEASE_PENDING')))
                     """)
+    @KeyTakeWay(types = {KeyTakeWayType.SEMANTIC_LOCK, KeyTakeWayType.ATOMIC_UPDATE},
+            message = "A result is accepted only in its matching pending state, preventing a late HOLD/POST/RELEASE reply from overwriting another phase.")
     Mono<Long> updatePaymentState(
             @Param("id") String id,
             @Param("status") String status,
@@ -54,6 +59,8 @@ public interface PaymentTransactionReactiveRepository
                     SET status = :status, updated_at = CURRENT_TIMESTAMP
                     WHERE id = :id AND status = 'HELD'
                     """)
+    @KeyTakeWay(types = {KeyTakeWayType.SEMANTIC_LOCK, KeyTakeWayType.ATOMIC_UPDATE},
+            message = "HELD -> POST_PENDING or RELEASE_PENDING persists the settlement intent; conflicting post and release requests cannot both claim the hold.")
     Mono<Long> requestSettlement(@Param("id") String id, @Param("status") String status);
 
 }

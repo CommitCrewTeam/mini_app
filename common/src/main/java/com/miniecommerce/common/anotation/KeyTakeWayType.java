@@ -9,5 +9,7 @@ public enum KeyTakeWayType {
     FLOW,
     CONCURRENCY,
     IDEMPOTENCY,
-    READABILITY
+    READABILITY,
+    SEMANTIC_LOCK,
+    ATOMIC_UPDATE
 }

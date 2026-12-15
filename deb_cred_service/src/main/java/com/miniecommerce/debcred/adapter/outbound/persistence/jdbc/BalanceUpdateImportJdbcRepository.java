@@ -1,5 +1,8 @@
 package com.miniecommerce.debcred.adapter.outbound.persistence.jdbc;
 
+import com.miniecommerce.common.anotation.KeyTakeWay;
+import com.miniecommerce.common.anotation.KeyTakeWayType;
+
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -12,6 +15,8 @@ public class BalanceUpdateImportJdbcRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
+    @KeyTakeWay(types = {KeyTakeWayType.SEMANTIC_LOCK, KeyTakeWayType.ATOMIC_UPDATE},
+            message = "VALIDATE_SUCCEEDED -> APPROVE_IN_PROGRESS claims approval; the status and version predicates prevent concurrent approval or validation from taking the same import.")
     public int claimImportForApproval(Long id, Long version) {
         return jdbcTemplate.update("""
                 UPDATE balance_update_import
@@ -40,6 +45,8 @@ public class BalanceUpdateImportJdbcRepository {
                 """, id);
     }
 
+    @KeyTakeWay(types = {KeyTakeWayType.SEMANTIC_LOCK, KeyTakeWayType.ATOMIC_UPDATE},
+            message = "VALIDATE_IN_PROGRESS reserves the import for validation; only retryable completed states can enter, excluding validation or approval already in progress.")
     public int claimImportForValidation(Long id) {
         return jdbcTemplate.update("""
                 UPDATE balance_update_import

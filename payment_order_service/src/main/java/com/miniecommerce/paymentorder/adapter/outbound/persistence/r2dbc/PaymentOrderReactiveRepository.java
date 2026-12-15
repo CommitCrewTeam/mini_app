@@ -1,5 +1,8 @@
 package com.miniecommerce.paymentorder.adapter.outbound.persistence.r2dbc;
 
+import com.miniecommerce.common.anotation.KeyTakeWay;
+import com.miniecommerce.common.anotation.KeyTakeWayType;
+
 import com.miniecommerce.paymentorder.adapter.outbound.persistence.r2dbc.entity.PaymentOrderEntity;
 import org.springframework.data.r2dbc.repository.*;
 import org.springframework.data.repository.Repository;
@@ -19,6 +22,8 @@ public interface PaymentOrderReactiveRepository extends Repository<PaymentOrderE
               AND status IN ('PENDING','PROCESSING')
               AND :newStatus IN ('PROCESSING','SUCCEEDED','FAILED')
             """)
+    @KeyTakeWay(types = {KeyTakeWayType.SEMANTIC_LOCK, KeyTakeWayType.ATOMIC_UPDATE},
+            message = "Only open PENDING/PROCESSING payments accept worker progress; terminal states stay closed, while the version guard rejects older replies.")
     Mono<Long> applyWorkerStatus(Long id, long paymentWorkerSagaVersion,
                                  String paymentWorkerSagaState, String newStatus, String hold, String txn);
 
