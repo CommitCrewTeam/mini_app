@@ -24,6 +24,9 @@ import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountReply;
 import com.miniecommerce.auth.domain.LedgerPojo.BalanceSnapshot;
 import com.miniecommerce.auth.domain.LedgerPojo.HoldSnapshot;
 import com.miniecommerce.common.anotation.flow.FlowStep;
+import com.miniecommerce.common.transaction.profiling.TransactionProfilingSupport;
+import jakarta.persistence.EntityManager;
+import org.springframework.beans.factory.annotation.Value;
 
 @Service
 public class AccountBalanceService {
@@ -33,6 +36,8 @@ public class AccountBalanceService {
     private final AccountBalancePort accountBalances;
     private final AccountJournalService journal;
     private final ObjectMapper mapper;
+    private final EntityManager entityManager;
+    private final int lockHoldSeconds;
 
     public AccountBalanceService(
             AccountInboxPort accountInbox,
@@ -40,13 +45,17 @@ public class AccountBalanceService {
             LedgerOperationPort ledgerOperations,
             AccountBalancePort accountBalances,
             ObjectMapper mapper,
-            AccountJournalService journal) {
+            AccountJournalService journal,
+            EntityManager entityManager,
+            @Value("${app.adjustment.lock-hold-seconds:1}") int lockHoldSeconds) {
         this.accountInbox = accountInbox;
         this.ledgerHolds = ledgerHolds;
         this.ledgerOperations = ledgerOperations;
         this.accountBalances = accountBalances;
         this.journal = journal;
         this.mapper = mapper;
+        this.entityManager = entityManager;
+        this.lockHoldSeconds = lockHoldSeconds;
     }
 
     @Transactional
@@ -147,7 +156,10 @@ public class AccountBalanceService {
     @Transactional
     public AccountAdjustmentReply executeAdjustment(AccountAdjustmentCommand command) {
         command.validate();
-        return applyAdjustment(command, UUID.randomUUID().toString());
+        AccountAdjustmentReply reply = applyAdjustment(command, UUID.randomUUID().toString());
+        // Profiling: keep the account_balance row lock for a moment so pg_stat_activity shows it.
+        TransactionProfilingSupport.holdTransactionOpenForProfiling(entityManager, lockHoldSeconds);
+        return reply;
     }
 
     public List<AccountBalanceView> findBalances(List<Long> accountIds) {
