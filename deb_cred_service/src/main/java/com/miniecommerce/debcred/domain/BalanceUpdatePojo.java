@@ -65,6 +65,20 @@ public final class BalanceUpdatePojo {
     }
 
     /**
+     * Outcome of the single UPDATE that finishes approval: status/error written plus the entry
+     * counts the decision was based on, so callers do not read the entries again.
+     */
+    public record BalanceUpdateApprovalOutcome(
+            BalanceUpdateImportStatus status,
+            String error,
+            long invalidCount,
+            long warningCount,
+            long pendingCount,
+            long processedCount
+    ) {
+    }
+
+    /**
      * One row of the balance-update import list.
      */
     public record BalanceUpdateListItem(

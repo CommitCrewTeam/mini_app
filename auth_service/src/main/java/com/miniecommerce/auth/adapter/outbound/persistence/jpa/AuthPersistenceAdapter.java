@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Optional;
 
 import com.miniecommerce.auth.adapter.outbound.persistence.jpa.entity.auth.AuthEntity;
-import com.miniecommerce.auth.adapter.outbound.persistence.jpa.entity.ledger.AccountBalanceEntity;
 import com.miniecommerce.auth.adapter.outbound.persistence.jpa.mapper.AuthEntityMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -21,23 +20,15 @@ public class AuthPersistenceAdapter implements AuthRepositoryPort {
 
     private final AuthJpaRepository repository;
     private final AuthEntityMapper mapper;
-    private final AccountBalanceJpaRepository balanceRepository;
     private final String currency;
 
     public AuthPersistenceAdapter(
             AuthJpaRepository repository,
             AuthEntityMapper mapper,
-            AccountBalanceJpaRepository balanceRepository,
             @Value("${app.account.currency:VND}") String currency) {
         this.repository = repository;
         this.mapper = mapper;
-        this.balanceRepository = balanceRepository;
         this.currency = currency;
-    }
-
-    @Override
-    public boolean existsByUsername(String username) {
-        return repository.existsByUsername(username);
     }
 
     @Override
@@ -49,17 +40,15 @@ public class AuthPersistenceAdapter implements AuthRepositoryPort {
     @Transactional
     public Auth save(Auth auth) {
         try {
-            boolean isNew = auth.id() == null;
-            AuthEntity saved = repository.saveAndFlush(mapper.toEntity(auth));
-            if (isNew) {
-                balanceRepository.save(
-                        AccountBalanceEntity.builder()
-                                .accountId(saved.getId())
-                                .currency(currency)
-                                .balance(0L)
-                                .build());
-            }
-            return mapper.toDomain(saved);
+            Object[] row = repository.insertAccountWithBalance(
+                            auth.username(), auth.passwordHash(), auth.active(), currency)
+                    .stream().findFirst()
+                    .orElseThrow(() -> new IllegalStateException("Account insert returned no row"));
+            return new Auth(
+                    ((Number) row[0]).longValue(),
+                    (String) row[1],
+                    (String) row[2],
+                    (Boolean) row[3]);
         } catch (DataIntegrityViolationException ex) {
             throw new AppException(ErrorCode.CONFLICT, "Username already exists");
         }

@@ -1,22 +1,18 @@
 package com.miniecommerce.auth.app.port.outbound.persistence;
 
-import java.util.Optional;
-import java.util.UUID;
-
-import com.miniecommerce.auth.domain.LedgerPojo.HoldSnapshot;
+import com.miniecommerce.auth.domain.LedgerPojo.HoldCheck;
+import com.miniecommerce.auth.domain.LedgerPojo.HoldCheckResult;
+import com.miniecommerce.auth.domain.LedgerPojo.HoldRejection;
+import com.miniecommerce.auth.domain.LedgerPojo.HoldStatusChange;
 
 public interface LedgerHoldPort {
-    int insertIfAbsent(
-            String id,
-            String referenceId,
-            Long accountId,
-            Long settlementAccount,
-            long amount,
-            String currency);
+    /**
+     * Inserts a new HOLD_PENDING hold for HOLD commands, locks the hold row and validates its
+     * payload/state in one SQL statement.
+     */
+    HoldCheckResult check(HoldCheck check);
 
-    Optional<HoldSnapshot> findForUpdate(String id);
+    int updateStatus(HoldStatusChange change);
 
-    int updateStatus(String id, String status, UUID ledgerTxnId);
-
-    int reject(String id, String status, String failureCode);
+    int reject(HoldRejection rejection);
 }

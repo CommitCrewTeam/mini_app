@@ -1,5 +1,7 @@
 package com.miniecommerce.auth.app.port.outbound.persistence;
 
+import com.miniecommerce.auth.domain.LedgerPojo.LedgerOperation;
+
 public interface LedgerOperationPort {
-    void record(String operationKey, String holdId, String messageId, String action, String status);
+    void record(LedgerOperation operation);
 }

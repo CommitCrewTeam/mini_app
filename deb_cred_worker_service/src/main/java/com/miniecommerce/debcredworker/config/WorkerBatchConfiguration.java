@@ -1,5 +1,10 @@
 package com.miniecommerce.debcredworker.config;
 
+import com.miniecommerce.common.anotation.KeyTakeWay;
+import com.miniecommerce.common.anotation.KeyTakeWayType;
+import com.miniecommerce.common.anotation.flow.FlowNext;
+import com.miniecommerce.common.anotation.flow.FlowStep;
+import com.miniecommerce.common.anotation.flow.FlowTransport;
 import com.miniecommerce.debcredworker.app.port.inbound.ApplyBalanceUpdateUseCase;
 import com.miniecommerce.debcredworker.app.port.outbound.BalanceUpdateEntryPort;
 import com.miniecommerce.debcredworker.domain.event.BalanceUpdateCommand;
@@ -55,6 +60,8 @@ public class WorkerBatchConfiguration {
 
     @Configuration
     @ConditionalOnProperty(name = "app.worker.mode", havingValue = "poll")
+    @KeyTakeWay(type = KeyTakeWayType.FLOW,
+            message = "Mode poll only: scheduler reads QUEUED entries from the shared DB and calls worker.apply directly; no Kafka listener or outbox relay is involved.")
     static class PollBatchConfiguration {
         private static final Logger log = LoggerFactory.getLogger(PollBatchConfiguration.class);
 
@@ -92,6 +99,9 @@ public class WorkerBatchConfiguration {
         }
 
         @Scheduled(fixedDelayString = "${app.worker.poll-delay-ms:500}")
+        @FlowStep(flow = "balance_update_approval", id = "debcred.worker.poll",
+                next = @FlowNext(step = "debcred.worker.apply", via = FlowTransport.LOCAL,
+                        when = "mode=poll; for each QUEUED entry read from the shared DB"))
         public void launch() throws Exception {
             JobExecution execution = jobLauncher.run(job, new JobParametersBuilder()
                     .addLong("run.id", System.currentTimeMillis())

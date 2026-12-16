@@ -2,7 +2,6 @@ package com.miniecommerce.debcred.app.port.outbound;
 
 import com.miniecommerce.debcred.domain.BalanceUpdateEntry;
 import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateApprovalSummary;
-import com.miniecommerce.debcred.domain.enums.BalanceUpdateEntryStatus;
 
 import java.util.Collection;
 import java.util.List;
@@ -28,6 +27,14 @@ public interface BalanceUpdateEntryRepositoryPort {
     long countByImportId(Long importId);
 
     long countApprovableEntries(Long importId);
+
+    /**
+     * One statement flips the approvable entries of one validated page to QUEUED and returns
+     * exactly the rows it changed (status and version already new), so nothing is mutated in
+     * memory and no per-row version check is needed. Must be called inside a transaction; the
+     * UPDATE holds row locks until that transaction ends.
+     */
+    List<BalanceUpdateEntry> markPageQueued(Long importId, long firstEntryId, long lastEntryId);
 
     /**
      * fake_key values that appear more than once; checked per validation batch.

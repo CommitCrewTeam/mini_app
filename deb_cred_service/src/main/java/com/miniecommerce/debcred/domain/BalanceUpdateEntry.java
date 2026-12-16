@@ -188,13 +188,6 @@ public class BalanceUpdateEntry {
         }
     }
 
-    public void markQueued() {
-        if (!APPROVABLE_STATUSES.contains(status)) {
-            throw new IllegalStateException("Entry is not approvable: " + status);
-        }
-        this.status = BalanceUpdateEntryStatus.QUEUED;
-    }
-
     public void markInvalid(String error) {
         this.status = BalanceUpdateEntryStatus.INVALID;
         this.errorMessage = error;

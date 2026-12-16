@@ -35,6 +35,11 @@ class BalanceUpdateApplicationServiceTest {
     }
 
     @Test
+    void routesOutboxApprovalToOutboxJob() {
+        verifyMode("outbox", false);
+    }
+
+    @Test
     void forwardsWarningConfirmationToSelectedJob() {
         verifyMode("poll", true);
     }
@@ -60,19 +65,27 @@ class BalanceUpdateApplicationServiceTest {
     private void verifyMode(String mode, boolean warningSkip) {
         ApprovalJob poll = mock(ApprovalJob.class);
         ApprovalJob kafka = mock(ApprovalJob.class);
+        ApprovalJob outbox = mock(ApprovalJob.class);
         when(poll.supportedMode()).thenReturn("poll");
         when(kafka.supportedMode()).thenReturn("kafka");
+        when(outbox.supportedMode()).thenReturn("outbox");
         var service = new BalanceUpdateApplicationService(mock(BalanceUpdateImportRepositoryPort.class),
                 mock(BalanceUpdateEntryRepositoryPort.class), mock(BalanceImportJob.class),
                 mock(com.miniecommerce.debcred.app.job.BalanceValidationJob.class),
-                List.of(poll, kafka), mock(BalanceUpdateListMapper.class), mock(FileUtil.class), mode);
+                List.of(poll, kafka, outbox), mock(BalanceUpdateListMapper.class), mock(FileUtil.class), mode);
         var command = new ApproveBalanceUpdateCommand(10L, warningSkip);
         var result = new BalanceUpdateApprovalResult(10L, true, false, false, 0, 1, "queued");
-        ApprovalJob selected = mode.equals("poll") ? poll : kafka;
-        ApprovalJob other = mode.equals("poll") ? kafka : poll;
+        ApprovalJob selected = switch (mode) {
+            case "poll" -> poll;
+            case "kafka" -> kafka;
+            case "outbox" -> outbox;
+            default -> throw new IllegalArgumentException(mode);
+        };
         when(selected.approve(command)).thenReturn(result);
         assertSame(result, service.approve(command));
         verify(selected).approve(command);
-        verify(other, never()).approve(any());
+        for (var other : List.of(poll, kafka, outbox)) {
+            if (other != selected) verify(other, never()).approve(any());
+        }
     }
 }

@@ -4,6 +4,7 @@ import org.springframework.stereotype.Component;
 
 import com.miniecommerce.auth.adapter.outbound.persistence.jpa.entity.ledger.LedgerOperationEntity;
 import com.miniecommerce.auth.app.port.outbound.persistence.LedgerOperationPort;
+import com.miniecommerce.auth.domain.LedgerPojo.LedgerOperation;
 
 @Component
 public class LedgerOperationPersistenceAdapter implements LedgerOperationPort {
@@ -15,13 +16,13 @@ public class LedgerOperationPersistenceAdapter implements LedgerOperationPort {
     }
 
     @Override
-    public void record(String operationKey, String holdId, String messageId, String action, String status) {
+    public void record(LedgerOperation operation) {
         repository.save(LedgerOperationEntity.builder()
-                .operationKey(operationKey)
-                .holdId(holdId)
-                .messageId(messageId)
-                .action(action)
-                .status(status)
+                .operationKey(operation.operationKey())
+                .holdId(operation.holdId())
+                .messageId(operation.messageId())
+                .action(operation.action().name())
+                .status(operation.status().name())
                 .build());
     }
 }

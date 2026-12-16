@@ -6,6 +6,7 @@ import com.miniecommerce.debcred.adapter.outbound.persistence.jdbc.BalanceUpdate
 import com.miniecommerce.debcred.adapter.outbound.persistence.jpa.mapper.BalanceUpdateJpaMapper;
 import com.miniecommerce.debcred.app.port.outbound.BalanceUpdateImportRepositoryPort;
 import com.miniecommerce.debcred.domain.BalanceUpdateImport;
+import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateApprovalOutcome;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -67,6 +68,16 @@ public class BalanceUpdateImportRepositoryAdapter implements BalanceUpdateImport
     @Override
     public boolean claimImportForApproval(BalanceUpdateImport header) {
         return jdbcRepository.claimImportForApproval(header.getId(), header.getVersion()) == 1;
+    }
+
+    @Override
+    public void recordApprovalError(Long id, String error) {
+        jdbcRepository.recordApprovalError(id, error);
+    }
+
+    @Override
+    public Optional<BalanceUpdateApprovalOutcome> finishApproval(Long id) {
+        return jdbcRepository.finishApproval(id);
     }
 
     @Override

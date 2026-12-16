@@ -1,34 +1,43 @@
 package com.miniecommerce.auth.app.port.outbound.persistence;
 
 import java.util.List;
-import java.util.Map;
 
+import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountBalanceAdjustmentResult;
 import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountBalanceView;
-import com.miniecommerce.auth.domain.LedgerPojo.BalanceSnapshot;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.BalanceAdjustment;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.BalanceChangeResult;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.BalanceHold;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.BalanceRelease;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.BalanceTransfer;
 
 public interface AccountBalancePort {
-    Map<Long, BalanceSnapshot> findForUpdateByAccountIdIn(List<Long> accountIds);
-
     /**
      * Non-locking read used by the internal balance query endpoint.
      */
     List<AccountBalanceView> findViewsByAccountIdIn(List<Long> accountIds);
 
-    int holdAmount(Long accountId, long amount);
-
-    int postDebit(Long accountId, long balance, long amount);
-
-    int credit(Long accountId, long balance);
-
-    int releaseAmount(Long accountId, long amount);
+    /**
+     * Locks both accounts, validates currency/funds, charges held_amount and returns balances in one
+     * SQL statement.
+     */
+    BalanceChangeResult hold(BalanceHold hold);
 
     /**
-     * Direct debit for the perf adjustment endpoint; 0 when missing or insufficient.
+     * Locks both accounts, validates currency/held balance/overflow and moves the amount from source
+     * to settlement in one SQL statement.
      */
-    int debit(Long accountId, long amount);
+    BalanceChangeResult post(BalanceTransfer transfer);
 
     /**
-     * Direct credit for the perf adjustment endpoint; 0 when the account is missing.
+     * Locks the accounts, validates source currency/held balance and releases held_amount in one SQL
+     * statement.
      */
-    int creditAmount(Long accountId, long amount);
+    BalanceChangeResult release(BalanceRelease release);
+
+    /**
+     * Direct debit/credit for the perf adjustment endpoint in one SQL statement.
+     * Returns the new balance on success, otherwise the failure code (ACCOUNT_NOT_FOUND or
+     * INSUFFICIENT_FUNDS for DEBIT).
+     */
+    AccountBalanceAdjustmentResult adjust(BalanceAdjustment adjustment);
 }

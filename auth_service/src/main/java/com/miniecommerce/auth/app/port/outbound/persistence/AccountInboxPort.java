@@ -1,14 +1,10 @@
 package com.miniecommerce.auth.app.port.outbound.persistence;
 
-import java.util.List;
-import java.util.Optional;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountInboxClaim;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountInboxEntry;
 
 public interface AccountInboxPort {
-    int insertIfAbsent(String messageId, String operationKey, String fingerprint);
-
-    List<String> findFingerprints(String messageId, String operationKey);
-
-    Optional<String> findResponse(String operationKey);
+    AccountInboxClaim claim(AccountInboxEntry entry);
 
     int updateResponse(String operationKey, String response);
 }

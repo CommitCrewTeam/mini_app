@@ -6,6 +6,10 @@ import com.fasterxml.jackson.annotation.JsonAlias;
 import java.util.List;
 
 import com.miniecommerce.common.domain.SagaStepFail;
+import com.miniecommerce.transaction.domain.enums.AccountAction;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -20,16 +24,16 @@ public final class PaymentTransactionPojo {
     }
 
     public record AccountCommand(
-            String messageId,
+            @NotBlank @Size(max = 64) String messageId,
             String operationKey,
-            String holdId,
-            String referenceId,
-            String action,
-            Long sourceAccount,
-            Long settlementAccount,
-            long amount,
-            String currency,
-            int schemaVersion,
+            @NotBlank @Size(max = 64) String holdId,
+            @NotBlank @Size(max = 64) String referenceId,
+            @NotNull AccountAction action,
+            @NotNull @Positive Long sourceAccount,
+            @NotNull @Positive Long settlementAccount,
+            @Positive long amount,
+            @NotNull @Pattern(regexp = "[A-Z]{3}") String currency,
+            @Min(1) @Max(1) int schemaVersion,
             @JsonProperty("saga_step_fail") @JsonAlias("sagaStepFail") List<SagaStepFail> sagaStepFail) {
         public AccountCommand {
             sagaStepFail = SagaStepFail.normalize(sagaStepFail);
@@ -37,22 +41,21 @@ public final class PaymentTransactionPojo {
 
         public AccountCommand(
                 String messageId, String operationKey, String holdId,
-                String referenceId, String action, Long sourceAccount, Long settlementAccount,
+                String referenceId, AccountAction action, Long sourceAccount, Long settlementAccount,
                 long amount, String currency, int schemaVersion) {
             this(messageId, operationKey, holdId, referenceId, action, sourceAccount, settlementAccount, amount, currency, schemaVersion, List.of());
         }
 
+        @AssertTrue(message = "operationKey must equal referenceId:action")
+        public boolean isOperationKeyValid() {
+            return referenceId != null && action != null && operationKey != null
+                    && (referenceId + ":" + action.suffix()).equals(operationKey);
+        }
 
-        public void validate() {
-            if (schemaVersion != 1 || messageId == null || messageId.isBlank() || messageId.length() > 64
-                    || holdId == null || holdId.isBlank() || holdId.length() > 64
-                    || referenceId == null || referenceId.isBlank() || referenceId.length() > 64
-                    || !java.util.Set.of("HOLD", "POST", "RELEASE").contains(action == null ? "" : action)
-                    || !(referenceId + ":" + action.toLowerCase(java.util.Locale.ROOT)).equals(operationKey)
-                    || sourceAccount == null || settlementAccount == null || sourceAccount.equals(settlementAccount)
-                    || amount <= 0 || currency == null || !currency.matches("[A-Z]{3}")) {
-                throw new IllegalArgumentException("Invalid account command");
-            }
+        @AssertTrue(message = "sourceAccount and settlementAccount must differ")
+        public boolean isTransferValid() {
+            return sourceAccount == null || settlementAccount == null
+                    || !sourceAccount.equals(settlementAccount);
         }
 
         // Excludes transport ID so a redelivered business operation is still idempotent.
@@ -68,7 +71,7 @@ public final class PaymentTransactionPojo {
             String commandId,
             String operationKey,
             String holdId,
-            String action,
+            AccountAction action,
             boolean succeeded,
             String failureCode,
             Long sourceBalance,

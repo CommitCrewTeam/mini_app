@@ -1,6 +1,7 @@
 package com.miniecommerce.transaction.domain;
 
 import com.miniecommerce.transaction.domain.PaymentTransactionPojo.*;
+import com.miniecommerce.transaction.domain.enums.AccountAction;
 
 public record PaymentTransactionRecord(
         PaymentCommand command,
@@ -9,6 +10,10 @@ public record PaymentTransactionRecord(
         String ledgerTxnId,
         Long settlementAccount) {
     public AccountCommand buildBalanceCommand(String action) {
+        return buildBalanceCommand(AccountAction.valueOf(action));
+    }
+
+    public AccountCommand buildBalanceCommand(AccountAction action) {
         String hold =
                 java.util
                         .UUID
@@ -20,12 +25,12 @@ public record PaymentTransactionRecord(
                 java.util
                         .UUID
                         .nameUUIDFromBytes(
-                                ("account:" + command.orderId() + ":" + action)
+                                ("account:" + command.orderId() + ":" + action.name())
                                         .getBytes(java.nio.charset.StandardCharsets.UTF_8))
                         .toString();
         return new AccountCommand(
                 message,
-                command.orderId() + ":" + action.toLowerCase(java.util.Locale.ROOT),
+                command.orderId() + ":" + action.suffix(),
                 hold,
                 command.orderId(),
                 action,

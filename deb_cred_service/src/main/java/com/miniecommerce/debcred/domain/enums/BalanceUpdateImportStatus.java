@@ -18,7 +18,7 @@ public enum BalanceUpdateImportStatus {
      */
     VALIDATE_SUCCEEDED,
     /**
-     * At least one entry is invalid; approval is blocked.
+     * At least one entry is invalid; approval skips affected batches.
      */
     VALIDATE_FAILED,
     /**
@@ -34,7 +34,7 @@ public enum BalanceUpdateImportStatus {
      */
     APPROVE_FAILED,
     /**
-     * Approval re-check found invalid entries before queueing anything.
+     * Approval found invalid batches and queued no entries.
      */
     APPROVE_VALIDATION_FAILED
 }

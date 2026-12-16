@@ -1,16 +1,12 @@
 package com.miniecommerce.auth.app.port.outbound.persistence;
 
-import java.util.UUID;
+import java.util.List;
+
+import com.miniecommerce.auth.domain.LedgerPojo.LedgerTransactionEntry;
 
 public interface LedgerTransactionPort {
-    void recordEntry(
-            UUID transactionId,
-            Long accountId,
-            String direction,
-            long amount,
-            String currency,
-            long balanceAfter,
-            String type,
-            String idempotencyKey,
-            String referenceId);
+    /**
+     * Inserts all journal entries with one multi-row INSERT statement.
+     */
+    void recordEntries(List<LedgerTransactionEntry> entries);
 }

@@ -1,5 +1,8 @@
 package com.miniecommerce.debcredworker.app.service;
 
+import com.miniecommerce.common.anotation.flow.FlowNext;
+import com.miniecommerce.common.anotation.flow.FlowStep;
+import com.miniecommerce.common.anotation.flow.FlowTransport;
 import com.miniecommerce.common.exception.AppException;
 import com.miniecommerce.common.exception.ErrorCode;
 import com.miniecommerce.common.transaction.TransactionRunner;
@@ -44,24 +47,25 @@ public class BalanceUpdateWorkerService implements ApplyBalanceUpdateUseCase {
     }
 
     @Override
+    @FlowStep(flow = "balance_update_approval", id = "debcred.worker.apply",
+            next = @FlowNext(step = "auth.account.adjust", via = FlowTransport.HTTP,
+                    when = "Entry is claimed; POST /internal/v1/accounts/adjustments with entryId idempotency key"))
     public void apply(BalanceUpdateCommand command) {
         if (command == null || !command.isValid()) {
             log.warn("Dropping invalid balance update command: {}", command);
             return;
         }
 
-        boolean claimed = transactions.requiresNew("debcred:worker:claim", () -> attempts.claim(command));
-        if (!claimed) {
-            AdjustmentAttempt existing = attempts.findById(command.entryId()).orElse(null);
-            if (existing != null && existing.isTerminal()) {
-                log.debug("Entry {} already {}; skipping redelivery", command.entryId(), existing.getStatus());
-                return;
-            }
+        // First delivery inserts a PENDING attempt; a terminal attempt means this is a redelivery.
+        if (isAlreadyProcessed(command)) {
+            return;
         }
 
         AdjustmentOutcome outcome;
         try {
-            // Remote work never shares a transaction with the attempt/entry writes.
+            // HTTP -> auth_service: POST /internal/v1/accounts/adjustments.
+            // The service checks available funds and adjusts the balance atomically.
+            // No local DB transaction is held while waiting for the response.
             outcome = transactions.outsideTransaction(
                     () -> accountAdjustments.adjust(command, OPERATION_KEY_PREFIX + command.entryId()));
         } catch (RuntimeException error) {
@@ -74,7 +78,7 @@ public class BalanceUpdateWorkerService implements ApplyBalanceUpdateUseCase {
         }
 
         if (outcome.succeeded()) {
-            // Attempt rows and entry rows must move together.
+            // DB write: save the returned balance and mark both attempt and entry APPLIED.
             transactions.requiresNew("debcred:worker:mark-applied", () -> {
                 attempts.markApplied(command.entryId(), outcome.balanceAfter());
                 entries.markOutcome(command.entryId(), "APPLIED", null);
@@ -82,12 +86,30 @@ public class BalanceUpdateWorkerService implements ApplyBalanceUpdateUseCase {
             log.info("Applied {} {} {} for entry {}", command.direction(), command.amount(),
                     command.currency(), command.entryId());
         } else {
+            // DB write: save the rejection returned by the account service.
             transactions.requiresNew("debcred:worker:mark-rejected", () -> {
                 attempts.markRejected(command.entryId(), outcome.failureCode());
                 entries.markOutcome(command.entryId(), "REJECTED", outcome.failureCode());
             });
             log.warn("Rejected entry {}: {}", command.entryId(), outcome.failureCode());
         }
+    }
+
+    /**
+     * Inserts the attempt row on first delivery. If the row already exists, only terminal
+     * attempts (APPLIED/REJECTED) are skipped; FAILED/PENDING stay retryable.
+     */
+    private boolean isAlreadyProcessed(BalanceUpdateCommand command) {
+        boolean claimed = transactions.requiresNew("debcred:worker:claim", () -> attempts.claim(command));
+        if (claimed) {
+            return false;
+        }
+        AdjustmentAttempt existing = attempts.findById(command.entryId()).orElse(null);
+        if (existing == null || !existing.isTerminal()) {
+            return false;
+        }
+        log.debug("Entry {} already {}; skipping redelivery", command.entryId(), existing.getStatus());
+        return true;
     }
 
     @Override

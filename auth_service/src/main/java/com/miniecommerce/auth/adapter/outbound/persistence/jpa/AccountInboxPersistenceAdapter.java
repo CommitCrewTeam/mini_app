@@ -1,12 +1,11 @@
 package com.miniecommerce.auth.adapter.outbound.persistence.jpa;
 
-import java.util.List;
-import java.util.Optional;
-
 import org.springframework.stereotype.Component;
 
-import com.miniecommerce.auth.adapter.outbound.persistence.jpa.entity.ledger.AccountInboxEntity;
 import com.miniecommerce.auth.app.port.outbound.persistence.AccountInboxPort;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountInboxClaim;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountInboxEntry;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountInboxClaimRow;
 
 @Component
 public class AccountInboxPersistenceAdapter implements AccountInboxPort {
@@ -18,18 +17,19 @@ public class AccountInboxPersistenceAdapter implements AccountInboxPort {
     }
 
     @Override
-    public int insertIfAbsent(String messageId, String operationKey, String fingerprint) {
-        return repository.insertIfAbsent(messageId, operationKey, fingerprint);
-    }
-
-    @Override
-    public List<String> findFingerprints(String messageId, String operationKey) {
-        return repository.findFingerprints(messageId, operationKey);
-    }
-
-    @Override
-    public Optional<String> findResponse(String operationKey) {
-        return repository.findByOperationKey(operationKey).map(AccountInboxEntity::getResponse);
+    public AccountInboxClaim claim(AccountInboxEntry entry) {
+        AccountInboxClaimRow row = repository.claim(
+                entry.messageId(), entry.operationKey(), entry.fingerprint());
+        boolean inserted = Boolean.TRUE.equals(row.getInserted());
+        if (!inserted && (row.getVisibleCount() == null || row.getVisibleCount() == 0)) {
+            // A concurrent command committed after this statement's snapshot: read again with a fresh snapshot.
+            row = repository.readClaimState(
+                    entry.messageId(), entry.operationKey(), entry.fingerprint());
+        }
+        return new AccountInboxClaim(
+                Boolean.TRUE.equals(row.getInserted()),
+                Boolean.TRUE.equals(row.getConflict()),
+                row.getResponse());
     }
 
     @Override

@@ -34,9 +34,11 @@ app:
   auth:
     url: ${AUTH_URL:http://localhost:6003}
   worker:
+    # kafka (default): consumes execute commands published directly by deb_cred_service.
+    # outbox: consumes execute commands relayed from the outbox (same Kafka consumer as kafka).
     # poll: scheduled job reads QUEUED entries from the shared DB and calls account_service.
-    # kafka: consumes execute commands published by the leader.
-    mode: ${WORKER_MODE:poll}
+    # off: disables both the scheduled job and Kafka consumer.
+    mode: ${WORKER_MODE:kafka}
     poll-delay-ms: ${WORKER_POLL_DELAY_MS:500}
     poll-batch-size: ${WORKER_POLL_BATCH_SIZE:100}
     poll-threads: ${WORKER_POLL_THREADS:10}
