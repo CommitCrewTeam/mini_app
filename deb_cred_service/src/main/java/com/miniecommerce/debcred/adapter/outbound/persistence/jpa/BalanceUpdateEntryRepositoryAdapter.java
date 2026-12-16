@@ -2,6 +2,7 @@ package com.miniecommerce.debcred.adapter.outbound.persistence.jpa;
 
 import com.miniecommerce.common.transaction.TransactionRunner;
 import com.miniecommerce.common.transaction.profiling.TransactionProfilingSupport;
+import com.miniecommerce.debcred.adapter.outbound.persistence.jdbc.BalanceUpdateEntryJdbcRepository;
 import com.miniecommerce.debcred.adapter.outbound.persistence.jpa.mapper.BalanceUpdateJpaMapper;
 import com.miniecommerce.debcred.adapter.outbound.persistence.strategy.EntityManagerEntrySaveStrategy;
 import com.miniecommerce.debcred.adapter.outbound.persistence.strategy.EntrySaveStrategy;
@@ -37,6 +38,8 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
             BalanceUpdateEntry.approvableStatuses().stream().map(Enum::name).toList();
 
     private final BalanceUpdateEntryJpaRepository repository;
+    private final JdbcTemplate jdbcTemplate;
+    private final BalanceUpdateEntryJdbcRepository entryJdbcRepository;
     private final BalanceUpdateJpaMapper mapper;
     private final EntrySaveStrategy<Long, BalanceUpdateEntry> jpaSaveStrategy;
     private final EntrySaveStrategy<Long, BalanceUpdateEntry> jdbcSaveStrategy;
@@ -49,11 +52,14 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
     public BalanceUpdateEntryRepositoryAdapter(BalanceUpdateEntryJpaRepository repository,
                                                BalanceUpdateJpaMapper mapper,
                                                JdbcTemplate jdbcTemplate,
+                                               BalanceUpdateEntryJdbcRepository entryJdbcRepository,
                                                EntityManager entityManager,
                                                TransactionRunner transactionRunner,
                                                @Value("${app.import.entry-save-mode:entityManager}") String saveMode,
                                                @Value("${app.import.profile.tx-hold-seconds:10}") int txHoldSeconds) {
         this.repository = repository;
+        this.jdbcTemplate = jdbcTemplate;
+        this.entryJdbcRepository = entryJdbcRepository;
         this.mapper = mapper;
         this.transactionRunner = transactionRunner;
         this.entityManager = entityManager;
@@ -95,6 +101,11 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
             });
         }
         System.out.println("________________DONE");
+    }
+
+    @Override
+    public List<BalanceUpdateEntry> markPageQueued(Long importId, long firstEntryId, long lastEntryId) {
+        return entryJdbcRepository.markPageQueued(importId, firstEntryId, lastEntryId);
     }
 
     @Override
@@ -162,6 +173,7 @@ public class BalanceUpdateEntryRepositoryAdapter implements BalanceUpdateEntryRe
             if (count == 0) {
                 log.warn("Skipped validation write for entry {}: version/status changed", entry.getId());
             } else if (count == 1) {
+                entry.setVersion(entry.getVersion() + 1);
                 saved.add(entry);
             } else {
                 throw new IllegalStateException("Cannot verify optimistic update for entry " + entry.getId());

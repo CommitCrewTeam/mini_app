@@ -4,7 +4,6 @@ import com.miniecommerce.common.anotation.KeyTakeWay;
 import com.miniecommerce.common.anotation.KeyTakeWayType;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -12,20 +11,37 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.miniecommerce.auth.app.mapper.AccountBalanceMapper;
 import com.miniecommerce.auth.app.port.outbound.persistence.AccountBalancePort;
 import com.miniecommerce.auth.app.port.outbound.persistence.AccountInboxPort;
 import com.miniecommerce.auth.app.port.outbound.persistence.LedgerHoldPort;
 import com.miniecommerce.auth.app.port.outbound.persistence.LedgerOperationPort;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountAdjustmentOutcome;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountCommandOutcome;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountInboxClaim;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountInboxEntry;
 import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountAdjustmentCommand;
 import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountAdjustmentReply;
 import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountBalanceView;
 import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountCommand;
 import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountReply;
-import com.miniecommerce.auth.domain.LedgerPojo.BalanceSnapshot;
-import com.miniecommerce.auth.domain.LedgerPojo.HoldSnapshot;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.BalanceAdjustment;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.BalanceChangeResult;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.BalanceHold;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.BalanceRelease;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.BalanceTransfer;
+import com.miniecommerce.auth.domain.LedgerPojo.HoldCheck;
+import com.miniecommerce.auth.domain.LedgerPojo.HoldCheckResult;
+import com.miniecommerce.auth.domain.LedgerPojo.HoldRejection;
+import com.miniecommerce.auth.domain.LedgerPojo.HoldStatusChange;
+import com.miniecommerce.auth.domain.LedgerPojo.LedgerOperation;
+import com.miniecommerce.auth.domain.LedgerPojo.LedgerTransfer;
+import com.miniecommerce.auth.domain.enums.AccountFailureCode;
+import com.miniecommerce.auth.domain.enums.HoldStatus;
 import com.miniecommerce.common.anotation.flow.FlowStep;
 import com.miniecommerce.common.transaction.profiling.TransactionProfilingSupport;
 import jakarta.persistence.EntityManager;
+import jakarta.validation.Validator;
 import org.springframework.beans.factory.annotation.Value;
 
 @Service
@@ -36,7 +52,9 @@ public class AccountBalanceService {
     private final AccountBalancePort accountBalances;
     private final AccountJournalService journal;
     private final ObjectMapper mapper;
+    private final AccountBalanceMapper accountMapper;
     private final EntityManager entityManager;
+    private final Validator validator;
     private final int lockHoldSeconds;
 
     public AccountBalanceService(
@@ -45,16 +63,20 @@ public class AccountBalanceService {
             LedgerOperationPort ledgerOperations,
             AccountBalancePort accountBalances,
             ObjectMapper mapper,
+            AccountBalanceMapper accountMapper,
             AccountJournalService journal,
             EntityManager entityManager,
+            Validator validator,
             @Value("${app.adjustment.lock-hold-seconds:1}") int lockHoldSeconds) {
         this.accountInbox = accountInbox;
         this.ledgerHolds = ledgerHolds;
         this.ledgerOperations = ledgerOperations;
         this.accountBalances = accountBalances;
-        this.journal = journal;
         this.mapper = mapper;
+        this.accountMapper = accountMapper;
+        this.journal = journal;
         this.entityManager = entityManager;
+        this.validator = validator;
         this.lockHoldSeconds = lockHoldSeconds;
     }
 
@@ -63,89 +85,54 @@ public class AccountBalanceService {
     @KeyTakeWay(type = KeyTakeWayType.SEMANTIC_LOCK,
             message = "HOLD requires HOLD_PENDING; POST/RELEASE require HELD. Checking the hold state under its row lock prevents conflicting settlement after POSTED or RELEASED.")
     public AccountReply executeBalanceCommand(AccountCommand command) {
-        command.validate();
-        int inserted = accountInbox.insertIfAbsent(command.messageId(), command.operationKey(), command.fingerprint());
-        if (inserted == 0) {
-            List<String> fingerprints = accountInbox.findFingerprints(command.messageId(), command.operationKey());
-            if (fingerprints.isEmpty() || fingerprints.stream().anyMatch(value -> !value.equals(command.fingerprint()))) {
+        validate(command, "Invalid account command");
+        AccountInboxClaim claim = accountInbox.claim(AccountInboxEntry.of(command));
+        if (!claim.inserted()) {
+            if (claim.conflict()) {
                 throw new IllegalArgumentException("Account command idempotency conflict");
             }
-            String response = accountInbox.findResponse(command.operationKey()).orElse(null);
             try {
-                return mapper.readValue(response, AccountReply.class);
+                return mapper.readValue(claim.response(), AccountReply.class);
             } catch (JsonProcessingException error) {
                 throw new IllegalStateException("Invalid stored account reply", error);
             }
         }
 
-        if ("HOLD".equals(command.action())) {
-            ledgerHolds.insertIfAbsent(command.holdId(), command.referenceId(), command.sourceAccount(),
-                    command.settlementAccount(), command.amount(), command.currency());
+        HoldCheckResult holdResult = ledgerHolds.check(HoldCheck.of(command));
+        if (!holdResult.accepted()) {
+            return storeCommandResult(command, AccountCommandOutcome.rejected(holdResult.failureCode()));
         }
 
-        HoldSnapshot hold = ledgerHolds.findForUpdate(command.holdId()).orElse(null);
-        if (hold == null) {
-            return storeCommandResult(command, false, "HOLD_NOT_FOUND", null, null, null);
-        }
-        if (!matches(hold, command)) {
-            return storeCommandResult(command, false, "HOLD_PAYLOAD_CONFLICT", null, null, null);
-        }
-        String expected = "HOLD".equals(command.action()) ? "HOLD_PENDING" : "HELD";
-        if (!expected.equals(hold.status())) {
-            return storeCommandResult(command, false, "HOLD_STATE_CONFLICT", null, null, null);
+        BalanceChangeResult balanceResult = switch (command.action()) {
+            case HOLD -> accountBalances.hold(BalanceHold.of(command));
+            case POST -> accountBalances.post(BalanceTransfer.of(command));
+            case RELEASE -> accountBalances.release(BalanceRelease.of(command));
+        };
+        if (!balanceResult.succeeded()) {
+            return rejectBalanceCommand(command, balanceResult.failureCode());
         }
 
-        // Lock hold first, then both balances in account-ID order.
-        Map<Long, BalanceSnapshot> balances = accountBalances
-                .findForUpdateByAccountIdIn(List.of(command.sourceAccount(), command.settlementAccount()));
-        BalanceSnapshot source = balances.get(command.sourceAccount());
-        BalanceSnapshot settlement = balances.get(command.settlementAccount());
-        boolean release = "RELEASE".equals(command.action());
-        if (source == null
-                || !source.currency().trim().equals(command.currency())
-                || (!release && (settlement == null || !settlement.currency().trim().equals(command.currency())))) {
-            return rejectBalanceCommand(command, "ACCOUNT_OR_CURRENCY_INVALID");
-        }
-        if ("HOLD".equals(command.action()) && source.balance() - source.heldAmount() < command.amount()) {
-            return rejectBalanceCommand(command, "INSUFFICIENT_FUNDS");
-        }
-        if (!"HOLD".equals(command.action()) && source.heldAmount() < command.amount()) {
-            return rejectBalanceCommand(command, "HELD_BALANCE_MISMATCH");
-        }
-
-        long sourceAfter = source.balance();
-        Long settlementAfter = settlement == null ? null : settlement.balance();
         UUID transactionId = null;
-        String status;
+        HoldStatus status;
         switch (command.action()) {
-            case "HOLD" -> {
-                accountBalances.holdAmount(command.sourceAccount(), command.amount());
-                status = "HELD";
-            }
-            case "POST" -> {
-                try {
-                    settlementAfter = Math.addExact(settlement.balance(), command.amount());
-                } catch (ArithmeticException overflow) {
-                    return rejectBalanceCommand(command, "BALANCE_OVERFLOW");
-                }
-                sourceAfter = Math.subtractExact(source.balance(), command.amount());
-                accountBalances.postDebit(command.sourceAccount(), sourceAfter, command.amount());
-                accountBalances.credit(command.settlementAccount(), settlementAfter);
+            case HOLD -> status = HoldStatus.HELD;
+            case POST -> {
                 transactionId = UUID.randomUUID();
-                journal.recordTransferEntries(transactionId, command, sourceAfter, settlementAfter);
-                status = "POSTED";
+                journal.recordTransferEntries(LedgerTransfer.of(
+                        transactionId, command,
+                        balanceResult.sourceBalance(), balanceResult.settlementBalance()));
+                status = HoldStatus.POSTED;
             }
-            case "RELEASE" -> {
-                accountBalances.releaseAmount(command.sourceAccount(), command.amount());
-                status = "RELEASED";
-            }
+            case RELEASE -> status = HoldStatus.RELEASED;
             default -> throw new IllegalArgumentException("Unsupported account action");
         }
 
-        ledgerHolds.updateStatus(command.holdId(), status, transactionId);
+        ledgerHolds.updateStatus(HoldStatusChange.of(command, status, transactionId));
         recordBalanceOperation(command, true);
-        return storeCommandResult(command, true, null, sourceAfter, settlementAfter,
-                transactionId == null ? null : transactionId.toString());
+        return storeCommandResult(command, AccountCommandOutcome.success(
+                balanceResult.sourceBalance(),
+                balanceResult.settlementBalance(),
+                transactionId == null ? null : transactionId.toString()));
     }
 
     /**
@@ -155,7 +142,7 @@ public class AccountBalanceService {
      */
     @Transactional
     public AccountAdjustmentReply executeAdjustment(AccountAdjustmentCommand command) {
-        command.validate();
+        validate(command, "Invalid account adjustment command");
         AccountAdjustmentReply reply = applyAdjustment(command, UUID.randomUUID().toString());
         // Profiling: keep the account_balance row lock for a moment so pg_stat_activity shows it.
         TransactionProfilingSupport.holdTransactionOpenForProfiling(entityManager, lockHoldSeconds);
@@ -166,82 +153,36 @@ public class AccountBalanceService {
         return accountBalances.findViewsByAccountIdIn(accountIds);
     }
 
-    private AccountAdjustmentReply applyAdjustment(AccountAdjustmentCommand command, String commandId) {
-        boolean succeeded;
-        String failureCode = null;
-        Long balanceAfter = null;
-        String ledgerTxnId = null;
-        switch (command.direction()) {
-            case "CREDIT" -> {
-                if (accountBalances.creditAmount(command.accountId(), command.amount()) == 0) {
-                    failureCode = "ACCOUNT_NOT_FOUND";
-                    succeeded = false;
-                } else {
-                    succeeded = true;
-                    ledgerTxnId = UUID.randomUUID().toString();
-                }
-            }
-            case "DEBIT" -> {
-                if (accountBalances.debit(command.accountId(), command.amount()) == 0) {
-                    boolean exists = accountBalances
-                            .findViewsByAccountIdIn(List.of(command.accountId())).stream()
-                            .anyMatch(view -> view.accountId().equals(command.accountId()));
-                    failureCode = exists ? "INSUFFICIENT_FUNDS" : "ACCOUNT_NOT_FOUND";
-                    succeeded = false;
-                } else {
-                    succeeded = true;
-                    ledgerTxnId = UUID.randomUUID().toString();
-                }
-            }
-            default -> throw new IllegalArgumentException(
-                    "Unsupported direction: " + command.direction());
+    private void validate(Object command, String message) {
+        if (!validator.validate(command).isEmpty()) {
+            throw new IllegalArgumentException(message);
         }
-        if (succeeded) {
-            balanceAfter = accountBalances.findViewsByAccountIdIn(List.of(command.accountId())).stream()
-                    .findFirst()
-                    .map(AccountBalanceView::balance)
-                    .orElse(null);
-        }
-        return new AccountAdjustmentReply(command.messageId(), commandId, command.operationKey(),
-                command.accountId(), command.direction(), succeeded, failureCode, balanceAfter, ledgerTxnId,
-                1);
     }
 
-    private AccountReply rejectBalanceCommand(AccountCommand command, String reason) {
-        String status = "HOLD".equals(command.action()) ? "REJECTED" : command.action() + "_REJECTED";
-        ledgerHolds.reject(command.holdId(), status, reason);
+    private AccountAdjustmentReply applyAdjustment(AccountAdjustmentCommand command, String commandId) {
+        var result = accountBalances.adjust(BalanceAdjustment.of(command));
+        return accountMapper.toAdjustmentReply(
+                command, AccountAdjustmentOutcome.of(commandId, result));
+    }
+
+    private AccountReply rejectBalanceCommand(AccountCommand command, AccountFailureCode reason) {
+        ledgerHolds.reject(HoldRejection.of(command, reason));
         recordBalanceOperation(command, false);
-        return storeCommandResult(command, false, reason, null, null, null);
+        return storeCommandResult(command, AccountCommandOutcome.rejected(reason));
     }
 
     private void recordBalanceOperation(AccountCommand command, boolean success) {
-        ledgerOperations.record(command.operationKey(), command.holdId(), command.messageId(), command.action(),
-                success ? "SUCCEEDED" : "REJECTED");
+        ledgerOperations.record(LedgerOperation.of(command, success));
     }
 
-    private AccountReply storeCommandResult(
-            AccountCommand command,
-            boolean success,
-            String reason,
-            Long source,
-            Long settlement,
-            String transactionId) {
+    private AccountReply storeCommandResult(AccountCommand command, AccountCommandOutcome outcome) {
         String id = UUID.randomUUID().toString();
-        AccountReply reply = new AccountReply(id, command.messageId(), command.operationKey(), command.holdId(),
-                command.action(), success, reason, source, settlement, 1, command, transactionId);
+        AccountReply reply = accountMapper.toReply(command, id, outcome);
         try {
             accountInbox.updateResponse(command.operationKey(), mapper.writeValueAsString(reply));
         } catch (JsonProcessingException error) {
             throw new IllegalStateException("Cannot store account reply", error);
         }
         return reply;
-    }
-
-    private boolean matches(HoldSnapshot hold, AccountCommand c) {
-        return hold.referenceId().equals(c.referenceId())
-                && hold.accountId().equals(c.sourceAccount())
-                && hold.settlementAccount().equals(c.settlementAccount())
-                && hold.amount() == c.amount()
-                && hold.currency().equals(c.currency());
     }
 }

@@ -1,0 +1,12 @@
+package com.miniecommerce.auth.domain.enums;
+
+public enum AccountFailureCode {
+    HOLD_NOT_FOUND,
+    HOLD_PAYLOAD_CONFLICT,
+    HOLD_STATE_CONFLICT,
+    ACCOUNT_OR_CURRENCY_INVALID,
+    INSUFFICIENT_FUNDS,
+    HELD_BALANCE_MISMATCH,
+    BALANCE_OVERFLOW,
+    ACCOUNT_NOT_FOUND
+}

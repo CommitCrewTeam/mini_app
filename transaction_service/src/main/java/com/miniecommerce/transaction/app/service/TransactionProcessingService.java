@@ -8,6 +8,7 @@ import com.miniecommerce.transaction.app.port.inbound.PaymentTransactionUseCase;
 import com.miniecommerce.transaction.app.port.outbound.client.AccountBalancePort;
 import com.miniecommerce.transaction.app.port.outbound.persistence.PaymentTransactionRepositoryPort;
 import com.miniecommerce.transaction.domain.PaymentTransactionRecord;
+import com.miniecommerce.transaction.domain.enums.AccountAction;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -107,7 +108,7 @@ public class TransactionProcessingService implements PaymentTransactionUseCase {
         var paymentCommand = transaction.command();
         return switch (transaction.status()) {
             case HOLD_PENDING -> accountBalanceClient
-                    .executeBalanceCommand(transaction.buildBalanceCommand("HOLD"))
+                    .executeBalanceCommand(transaction.buildBalanceCommand(AccountAction.HOLD))
                     .switchIfEmpty(Mono.error(new IllegalStateException("Empty account response")))
                     .flatMap(
                             reply ->
@@ -117,7 +118,7 @@ public class TransactionProcessingService implements PaymentTransactionUseCase {
                                             reply.holdId(),
                                             null));
             case POST_PENDING -> accountBalanceClient
-                    .executeBalanceCommand(transaction.buildBalanceCommand("POST"))
+                    .executeBalanceCommand(transaction.buildBalanceCommand(AccountAction.POST))
                     .switchIfEmpty(Mono.error(new IllegalStateException("Empty account response")))
                     .flatMap(
                             reply ->
@@ -131,7 +132,7 @@ public class TransactionProcessingService implements PaymentTransactionUseCase {
                                             new IllegalStateException(
                                                     "Account post needs attention: " + reply.failureCode())));
             case RELEASE_PENDING -> accountBalanceClient
-                    .executeBalanceCommand(transaction.buildBalanceCommand("RELEASE"))
+                    .executeBalanceCommand(transaction.buildBalanceCommand(AccountAction.RELEASE))
                     .switchIfEmpty(Mono.error(new IllegalStateException("Empty account response")))
                     .flatMap(
                             reply ->

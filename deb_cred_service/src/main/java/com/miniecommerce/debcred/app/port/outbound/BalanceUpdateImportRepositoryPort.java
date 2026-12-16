@@ -2,6 +2,7 @@ package com.miniecommerce.debcred.app.port.outbound;
 
 import com.miniecommerce.common.query.Filter;
 import com.miniecommerce.debcred.domain.BalanceUpdateImport;
+import com.miniecommerce.debcred.domain.BalanceUpdatePojo.BalanceUpdateApprovalOutcome;
 
 import java.util.List;
 import java.util.Optional;
@@ -31,9 +32,17 @@ public interface BalanceUpdateImportRepositoryPort {
     void finishValidation(Long id);
 
     /**
-     * Atomically moves a VALIDATE_SUCCEEDED import to APPROVE_IN_PROGRESS; false when it is not claimable.
+     * Atomically moves a VALIDATE_SUCCEEDED or VALIDATE_FAILED import to APPROVE_IN_PROGRESS; false when it is not claimable.
      */
     boolean claimImportForApproval(BalanceUpdateImport header);
+
+    void recordApprovalError(Long id, String error);
+
+    /**
+     * Counts the entries, decides the final status and writes it in one statement, only while the
+     * import is APPROVE_IN_PROGRESS. Empty when the import is no longer under approval.
+     */
+    Optional<BalanceUpdateApprovalOutcome> finishApproval(Long id);
 
     Optional<BalanceUpdateImport> findById(Long id);
 

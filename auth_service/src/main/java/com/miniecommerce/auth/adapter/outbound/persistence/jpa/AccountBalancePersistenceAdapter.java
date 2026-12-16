@@ -1,15 +1,20 @@
 package com.miniecommerce.auth.adapter.outbound.persistence.jpa;
 
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
-import com.miniecommerce.auth.adapter.outbound.persistence.jpa.entity.ledger.AccountBalanceEntity;
 import com.miniecommerce.auth.app.port.outbound.persistence.AccountBalancePort;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountBalanceAdjustmentResult;
 import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountBalanceView;
-import com.miniecommerce.auth.domain.LedgerPojo.BalanceSnapshot;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.AdjustmentRow;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.BalanceChangeRow;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.BalanceAdjustment;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.BalanceChangeResult;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.BalanceHold;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.BalanceRelease;
+import com.miniecommerce.auth.domain.AccountPaymentPojo.BalanceTransfer;
+import com.miniecommerce.auth.domain.enums.AccountFailureCode;
 
 @Component
 public class AccountBalancePersistenceAdapter implements AccountBalancePort {
@@ -18,18 +23,6 @@ public class AccountBalancePersistenceAdapter implements AccountBalancePort {
 
     public AccountBalancePersistenceAdapter(AccountBalanceJpaRepository repository) {
         this.repository = repository;
-    }
-
-    @Override
-    public Map<Long, BalanceSnapshot> findForUpdateByAccountIdIn(List<Long> accountIds) {
-        return repository.findForUpdateByAccountIdIn(accountIds).stream()
-                .collect(Collectors.toMap(
-                        AccountBalanceEntity::getAccountId,
-                        entity -> new BalanceSnapshot(
-                                entity.getAccountId(),
-                                entity.getCurrency(),
-                                entity.getBalance(),
-                                entity.getHeldAmount())));
     }
 
     @Override
@@ -49,32 +42,38 @@ public class AccountBalancePersistenceAdapter implements AccountBalancePort {
     }
 
     @Override
-    public int holdAmount(Long accountId, long amount) {
-        return repository.holdAmount(accountId, amount);
+    public BalanceChangeResult hold(BalanceHold hold) {
+        return toBalanceChange(repository.hold(
+                hold.sourceAccount(), hold.settlementAccount(), hold.amount(), hold.currency()));
     }
 
     @Override
-    public int postDebit(Long accountId, long balance, long amount) {
-        return repository.postDebit(accountId, balance, amount);
+    public BalanceChangeResult post(BalanceTransfer transfer) {
+        return toBalanceChange(repository.post(
+                transfer.sourceAccount(), transfer.settlementAccount(),
+                transfer.amount(), transfer.currency()));
     }
 
     @Override
-    public int credit(Long accountId, long balance) {
-        return repository.credit(accountId, balance);
+    public BalanceChangeResult release(BalanceRelease release) {
+        return toBalanceChange(repository.release(
+                release.sourceAccount(), release.settlementAccount(),
+                release.amount(), release.currency()));
     }
 
     @Override
-    public int releaseAmount(Long accountId, long amount) {
-        return repository.releaseAmount(accountId, amount);
+    public AccountBalanceAdjustmentResult adjust(BalanceAdjustment adjustment) {
+        AdjustmentRow row = repository.adjust(
+                adjustment.accountId(), adjustment.direction().name(), adjustment.amount());
+        String failure = row.getFailureCode();
+        AccountFailureCode failureCode = failure == null ? null : AccountFailureCode.valueOf(failure);
+        return new AccountBalanceAdjustmentResult(failureCode, row.getBalanceAfter());
     }
 
-    @Override
-    public int debit(Long accountId, long amount) {
-        return repository.debit(accountId, amount);
-    }
-
-    @Override
-    public int creditAmount(Long accountId, long amount) {
-        return repository.creditAmount(accountId, amount);
+    private static BalanceChangeResult toBalanceChange(BalanceChangeRow row) {
+        String failure = row.getFailureCode();
+        AccountFailureCode failureCode = failure == null ? null : AccountFailureCode.valueOf(failure);
+        return new BalanceChangeResult(
+                failureCode, row.getSourceBalance(), row.getSettlementBalance());
     }
 }

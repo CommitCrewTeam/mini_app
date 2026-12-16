@@ -2,14 +2,16 @@ package com.miniecommerce.auth.app.job;
 
 import com.miniecommerce.common.batch.SpringBatchSupport.JobLifeCycle;
 import com.miniecommerce.auth.app.port.outbound.PasswordHasherPort;
-import com.miniecommerce.auth.app.service.AccountJournalService;
 import com.miniecommerce.auth.domain.AccountImportPojo.AccountImportRecord;
 import com.miniecommerce.auth.domain.AccountImportPojo.AccountImportRow;
+import com.miniecommerce.auth.domain.enums.Direction;
+import com.miniecommerce.auth.domain.enums.LedgerEntryType;
 import com.miniecommerce.common.storage.FileUtil;
 
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.Step;
@@ -44,14 +46,26 @@ public class AccountImportBatchConfiguration {
                     ON CONFLICT (username) DO NOTHING
                     """;
 
-    private static final String SELECT_ACCOUNT_ID_SQL =
-            "SELECT id FROM auth_accounts WHERE username = ?";
-
-    private static final String INSERT_BALANCE_SQL =
+    private static final String INSERT_BALANCE_AND_OPENING_JOURNAL_SQL =
             """
-                    INSERT INTO account_balance (account_id, currency, balance, version, updated_at)
-                    VALUES (?, ?, ?, 0, CURRENT_TIMESTAMP)
-                    ON CONFLICT (account_id) DO NOTHING
+                    WITH new_balance AS (
+                        INSERT INTO account_balance (account_id, currency, balance, version, updated_at)
+                        SELECT a.id, ?, ?, 0, CURRENT_TIMESTAMP
+                        FROM auth_accounts a
+                        WHERE a.username = ?
+                        ON CONFLICT (account_id) DO NOTHING
+                        RETURNING account_id, balance
+                    ),
+                    new_journal AS (
+                        INSERT INTO ledger_transaction
+                            (transaction_id, account_id, direction, amount, currency,
+                             balance_after, type, idempotency_key, reference_id)
+                        SELECT ?, account_id, ?, balance, ?, balance, ?,
+                               'IMPORT:' || account_id, account_id::text
+                        FROM new_balance
+                        WHERE balance <> 0
+                    )
+                    SELECT account_id FROM new_balance
                     """;
 
     @Bean
@@ -75,7 +89,6 @@ public class AccountImportBatchConfiguration {
     @Bean
     public ItemWriter<AccountImportRecord> accountImportWriter(
             JdbcTemplate jdbcTemplate,
-            AccountJournalService journal,
             @Value("${app.account.currency:VND}") String currency) {
         return chunk -> {
             List<AccountImportRecord> accounts = List.copyOf(chunk.getItems());
@@ -89,14 +102,20 @@ public class AccountImportBatchConfiguration {
                                             })
                             .toList());
             for (AccountImportRecord account : accounts) {
-                Long accountId =
-                        jdbcTemplate.queryForObject(SELECT_ACCOUNT_ID_SQL, Long.class, account.username());
                 long balance = account.balance();
-                int inserted = jdbcTemplate.update(INSERT_BALANCE_SQL, accountId, currency, balance);
-                // Opening balance and journal share the batch chunk transaction.
-                if (inserted == 1 && balance != 0) {
-                    journal.recordOpeningBalanceEntry(accountId, balance, currency);
-                }
+                // Opening balance and journal share the batch chunk transaction and one SQL statement.
+                jdbcTemplate.query(
+                        INSERT_BALANCE_AND_OPENING_JOURNAL_SQL,
+                        statement -> {
+                            statement.setString(1, currency);
+                            statement.setLong(2, balance);
+                            statement.setString(3, account.username());
+                            statement.setObject(4, UUID.randomUUID());
+                            statement.setString(5, Direction.CREDIT.name());
+                            statement.setString(6, currency);
+                            statement.setString(7, LedgerEntryType.IMPORT.name());
+                        },
+                        resultSet -> null);
             }
         };
     }

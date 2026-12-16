@@ -3,6 +3,10 @@ package com.miniecommerce.auth.adapter.inbound.rest;
 import com.miniecommerce.auth.app.service.AccountBalanceService;
 import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountCommand;
 import com.miniecommerce.auth.domain.AccountPaymentPojo.AccountReply;
+import com.miniecommerce.auth.domain.enums.AccountAction;
+
+import java.util.Locale;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -19,7 +23,7 @@ public class AccountBalanceController {
     @PostMapping
     public AccountReply reserveFunds(
             @RequestHeader("Idempotency-Key") String key, @RequestBody AccountCommand command) {
-        if (!"HOLD".equals(command.action()) || !key.equals(command.operationKey()))
+        if (command.action() != AccountAction.HOLD || !key.equals(command.operationKey()))
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "Expected HOLD with matching idempotency key");
         return executeBalanceCommand(command);
@@ -31,9 +35,15 @@ public class AccountBalanceController {
             @PathVariable String action,
             @RequestHeader("Idempotency-Key") String key,
             @RequestBody AccountCommand command) {
-        if (!java.util.Set.of("post", "release").contains(action)
+        AccountAction expected;
+        try {
+            expected = AccountAction.valueOf(action.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException error) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid settlement command", error);
+        }
+        if (expected == AccountAction.HOLD
                 || !id.equals(command.holdId())
-                || !action.toUpperCase(java.util.Locale.ROOT).equals(command.action())
+                || expected != command.action()
                 || !key.equals(command.operationKey()))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid settlement command");
         return executeBalanceCommand(command);

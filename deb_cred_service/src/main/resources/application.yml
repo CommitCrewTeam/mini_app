@@ -11,6 +11,9 @@ spring:
     hikari:
       maximum-pool-size: 10
       minimum-idle: 2
+      # Approval locks page rows with SELECT ... FOR UPDATE. Fail fast instead of hanging the
+      # HTTP request when a worker/validation transaction holds one of those rows.
+      connection-init-sql: SET lock_timeout = '${DB_LOCK_TIMEOUT:5s}'
       data-source-properties:
         # pgjdbc rewrites a JDBC batch into one multi-values INSERT (real batching).
         reWriteBatchedInserts: true
@@ -31,6 +34,8 @@ spring:
       acks: all
       properties:
         enable.idempotence: true
+        linger.ms: 10
+        batch.size: 65536
         max.block.ms: 5000
         delivery.timeout.ms: 10000
         request.timeout.ms: 5000
@@ -39,7 +44,7 @@ spring:
 
 app:
   approval:
-    batch-size: ${APPROVAL_BATCH_SIZE:200}
+    batch-size: ${APPROVAL_BATCH_SIZE:100}
   import:
     batch-size: ${IMPORT_BATCH_SIZE:20}
     # Strategy used to persist imported entries: jdbc | jpa | entityManager
@@ -51,9 +56,10 @@ app:
   auth:
     url: ${AUTH_URL:http://localhost:6003}
   worker:
-    # poll: worker picks QUEUED entries from the shared DB itself.
-    # kafka: leader publishes execute commands, worker consumes them.
-    mode: ${WORKER_MODE:poll}
+    # kafka (default): approve publishes execute commands to Kafka directly after commit.
+    # outbox: coordinator stores execute commands in an outbox, relay publishes them to Kafka.
+    # poll: worker picks QUEUED entries from the shared DB itself (direct account-service call).
+    mode: ${WORKER_MODE:kafka}
   kafka:
     topics:
       execute-command: ${KAFKA_TOPIC_DEB_CRED_EXECUTE:deb_cred.execute.command}
