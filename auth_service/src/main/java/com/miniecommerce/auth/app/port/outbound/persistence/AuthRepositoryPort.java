@@ -6,6 +6,8 @@ import java.util.Optional;
 import com.miniecommerce.auth.domain.Auth;
 
 public interface AuthRepositoryPort {
+    boolean existsByUsername(String username);
+
     Optional<Auth> findByUsername(String username);
 
     Auth save(Auth auth);
