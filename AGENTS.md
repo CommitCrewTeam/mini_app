@@ -1,0 +1,5 @@
+-hexagonal
+-đọc style repo trước khi code
+-tham khảo ý hay tận dụng các file của thư viện trước khi "sáng tạo" cái mới để solve vấn đề
+-tham khảo folder Taixuong\books1\books_outline nếu gặp vấn đề hard về system design, về low level design
+-clean code
