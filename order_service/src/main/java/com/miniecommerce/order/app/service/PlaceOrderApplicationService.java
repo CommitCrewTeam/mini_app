@@ -17,6 +17,7 @@ import com.miniecommerce.order.app.port.outbound.persistence.OrderPersistencePor
 import com.miniecommerce.order.domain.MoneyValue;
 import com.miniecommerce.order.domain.OrderAggregateRoot;
 import com.miniecommerce.order.domain.OrderFlowKeys;
+import com.miniecommerce.order.domain.OrderStatus;
 import com.miniecommerce.order.domain.OrderFlowPojo.ReserveStockCommand;
 import com.miniecommerce.order.domain.PlaceOrderDomainService;
 
@@ -74,10 +75,9 @@ public class PlaceOrderApplicationService implements CreateOrderUseCase, Execute
             throw new AppException(ErrorCode.BAD_REQUEST, "Order must contain items");
         }
 
-        // One order per Idempotency-Key: a replay returns the order created by the first request
-        // and does not reserve stock or publish anything a second time. The background saga of the
-        // original request keeps running; every later hop is keyed on the order id, so nothing
-        // duplicates even if two same-key requests race (the unique index picks one winner).
+        // One order per Idempotency-Key. Replays resume PENDING work using the same inventory key;
+        // later states are returned without restarting payment. Unique indexes and guarded state
+        // transitions arbitrate simultaneous requests.
         String idempotencyKey = normalizeKey(command.idempotencyKey());
         if (idempotencyKey != null) {
             return orderPersistence
@@ -85,7 +85,7 @@ public class PlaceOrderApplicationService implements CreateOrderUseCase, Execute
                     .flatMap(
                             existing ->
                                     samePayload(existing, command)
-                                            ? Mono.just(existing)
+                                            ? continuePlaceOrderAfterCreation(existing)
                                             : Mono.<OrderAggregateRoot>error(
                                             new AppException(
                                                     ErrorCode.CONFLICT,
@@ -114,10 +114,15 @@ public class PlaceOrderApplicationService implements CreateOrderUseCase, Execute
         return orderPersistence
                 .save(order, idempotencyKey)
                 .flatMap(
-                        saved ->
-                                publishOrderEventPort
+                        saved -> {
+                            if (!samePayload(saved, command)) {
+                                return Mono.error(new AppException(ErrorCode.CONFLICT,
+                                        "Idempotency key already used with a different order"));
+                            }
+                            return publishOrderEventPort
                                         .publishOrderCreated(OrderPlacedMapper.toOrderPlaced(saved))
-                                        .thenReturn(saved))
+                                        .thenReturn(saved);
+                        })
                 .as(transactions::transactional)
                 .flatMap(this::continuePlaceOrderAfterCreation);
     }
@@ -127,9 +132,12 @@ public class PlaceOrderApplicationService implements CreateOrderUseCase, Execute
      * then create the payment command or cancel the order. Shared with the manual batch execute flow.
      */
     public Mono<OrderAggregateRoot> continuePlaceOrderAfterCreation(OrderAggregateRoot order) {
+        if (order.getStatus() != OrderStatus.PENDING) return Mono.just(order);
         return reserveStock(toReserveStockCommand(order))
                 .flatMap(status -> applyReservation(order, status))
-                .onErrorResume(error -> paymentTracking.failOpenOrder(order.getId(), error.getMessage())
+                // A timeout does not prove Inventory rolled back. Preserve PENDING so replay can
+                // resolve the same reservation and publish the payment command exactly once.
+                .onErrorResume(error -> orderPersistence.updateError(order.getId(), error.getMessage())
                         .onErrorResume(saveError -> Mono.empty())
                         .then(Mono.error(error)));
     }

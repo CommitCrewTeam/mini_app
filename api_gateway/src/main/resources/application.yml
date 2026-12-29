@@ -15,6 +15,10 @@ spring:
       default-filters:
         - StripPrefix=1
       routes:
+        - id: flash_sale_service
+          uri: ${FLASH_SALE_SERVICE_URL:http://localhost:6019}
+          predicates:
+            - Path=/flash_sale_service/api/v1/**
         - id: auth_service
           uri: ${AUTH_SERVICE_URL:http://localhost:6003}
           predicates:

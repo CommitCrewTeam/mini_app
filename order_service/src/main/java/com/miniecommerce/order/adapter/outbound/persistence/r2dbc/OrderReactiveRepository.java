@@ -27,6 +27,7 @@ public interface OrderReactiveRepository extends Repository<OrderEntity, Long> {
             VALUES (:#{[0].customerId}, :#{[0].status}, :#{[0].shippingFee},
                     :#{[0].totalAmount}, :#{[0].createdAt}, :#{[0].updatedAt}, :#{[0].sagaStepFail},
                     :#{[0].idempotencyKey})
+            ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
             RETURNING *
             """)
     Mono<OrderEntity> insert(OrderEntity order);

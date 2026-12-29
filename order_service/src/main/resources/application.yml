@@ -75,10 +75,6 @@ security:
 app:
   payment-order:
     url: ${PAYMENT_ORDER_URL:http://localhost:6006}
-  flash-sale:
-    reservation:
-      # Only used to calculate expiresAt in Redis. No Redis key TTL is set in Phase 03.
-      hold-ttl: ${FLASH_SALE_RESERVATION_HOLD_TTL:5m}
   inventory:
     url: ${INVENTORY_URL:http://localhost:6004}
   shipping:

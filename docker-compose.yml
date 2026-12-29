@@ -27,6 +27,7 @@ services:
 
         for db in \
           inventory_service \
+          flash_sale_service \
           order_service \
           transaction_service \
           payment_order_service \

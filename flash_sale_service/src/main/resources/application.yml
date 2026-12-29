@@ -1,0 +1,23 @@
+server:
+  port: ${SERVER_PORT:6019}
+spring:
+  application:
+    name: flash_sale_service
+  r2dbc:
+    url: ${FLASH_SALE_R2DBC_URL:r2dbc:postgresql://localhost:5432/flash_sale_service}
+    username: ${DB_USER:ecommerce_user}
+    password: ${DB_PASSWORD:ecommerce_password}
+    pool:
+      max-size: 20
+      max-acquire-time: 3s
+  liquibase:
+    url: ${FLASH_SALE_JDBC_URL:jdbc:postgresql://localhost:5432/flash_sale_service}
+    user: ${DB_USER:ecommerce_user}
+    password: ${DB_PASSWORD:ecommerce_password}
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+app:
+  order:
+    url: ${ORDER_SERVICE_URL:http://localhost:6005}
+  flash-sale:
+    hold-ttl: ${FLASH_SALE_HOLD_TTL:5m}
+    recovery-delay-ms: 10000

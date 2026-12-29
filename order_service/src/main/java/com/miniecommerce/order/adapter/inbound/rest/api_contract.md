@@ -58,8 +58,11 @@ The client picks the key and reuses it for every retry of the same order. Rules:
 
 - Max 64 characters, trimmed. An empty header counts as no key.
 - One order per key (`orders.idempotency_key`, unique partial index).
-- A replay with the same key returns the order the first request created (`200 OK`) and does not
-  reserve stock or publish events a second time. The background saga of the first request goes on.
+- A replay with the same key resumes an existing `PENDING` order using the same inventory reservation
+  key. Later states are returned without restarting checkout. Unique constraints and guarded payment
+  transitions prevent duplicate stock deductions and payment commands.
+- An inventory timeout preserves `PENDING` with an error; it does not prove that stock was rejected.
+  Retry the same key to resolve the outcome. Flash Sale also retries through its durable recovery worker.
 - The same key with a different order body is `409 CONFLICT`.
 - Orders created by batch import and other internal paths have no key (`NULL`).
 

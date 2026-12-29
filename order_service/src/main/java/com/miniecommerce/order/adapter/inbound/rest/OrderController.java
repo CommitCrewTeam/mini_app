@@ -50,7 +50,7 @@ public class OrderController {
 
     /**
      * Optional {@code Idempotency-Key} header: one order per key. A replay returns the order the
-     * first request created; the same key with a different order is a 409.
+     * first request created and resumes its PENDING work; a different payload is a 409.
      */
     @PostMapping
     public reactor.core.publisher.Mono<ApiResponse<OrderResponse>> placeOrder(

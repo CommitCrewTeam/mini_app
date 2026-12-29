@@ -36,3 +36,4 @@ include 'product_service'
 
 include 'api_gateway'
 include 'config_service'
+include 'flash_sale_service'

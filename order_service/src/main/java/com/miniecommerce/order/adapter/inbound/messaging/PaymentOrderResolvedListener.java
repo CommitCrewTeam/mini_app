@@ -18,8 +18,9 @@ import reactor.core.publisher.Mono;
 /**
  * Closes the place-order saga when payment_order_service publishes the final result.
  *
- * <p>The local status update commits first. The inventory commit/release call runs after that
- * transaction, so a failing HTTP call is retried without moving the order twice.
+ * <p>Inventory settles before the terminal order status and shipment outbox commit. If HTTP fails,
+ * redelivery retries it; if the local transaction fails, the already settled HTTP operation is
+ * idempotent. A terminal order therefore also confirms that its stock has been settled.
  */
 @Component
 public class PaymentOrderResolvedListener {
@@ -53,13 +54,12 @@ public class PaymentOrderResolvedListener {
         PaymentOrderResolved result = mapper.readValue(payload, PaymentOrderResolved.class);
         validate(result);
 
-        inbox.insertIfAbsent("order.payment_result", result.orderId())
+        orders.settleStockReservation(result.orderId(), result.paid())
+                .then(Mono.defer(() -> inbox.insertIfAbsent("order.payment_result", result.orderId())
                 .flatMap(
                         inserted ->
                                 !inserted ? Mono.empty() : orders.applyPaymentResult(result))
-                .as(transactions::transactional)
-                // Remote stock settlement is idempotent; retry it on every redelivery.
-                .then(orders.settleStockReservation(result.orderId(), result.paid()))
+                .as(transactions::transactional)))
                 .block();
     }
 

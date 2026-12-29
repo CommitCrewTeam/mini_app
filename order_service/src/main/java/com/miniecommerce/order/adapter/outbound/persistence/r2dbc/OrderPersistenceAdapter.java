@@ -16,7 +16,6 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import com.miniecommerce.order.domain.OrderAggregateRoot;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.r2dbc.core.R2dbcEntityOperations;
@@ -65,13 +64,10 @@ public class OrderPersistenceAdapter implements OrderPersistencePort {
                                 Flux.fromIterable(order.getItems())
                                         .concatMap(item -> items.save(mapper.toEntity(saved.id(), item)))
                                         .then(Mono.fromSupplier(() -> mapper.toDomain(saved, order.getItems()))))
-                // Lost a same-key race: return the order the winner created, items included.
-                .onErrorResume(
-                        DuplicateKeyException.class,
-                        duplicate ->
-                                idempotencyKey == null
-                                        ? Mono.error(duplicate)
-                                        : findByIdempotencyKey(idempotencyKey).switchIfEmpty(Mono.error(duplicate)));
+                // ON CONFLICT keeps this transaction usable after losing a same-key race.
+                .switchIfEmpty(Mono.defer(() -> idempotencyKey == null
+                        ? Mono.error(new IllegalStateException("Order insert returned no row"))
+                        : findByIdempotencyKey(idempotencyKey)));
     }
 
     @Override
